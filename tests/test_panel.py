@@ -137,3 +137,20 @@ def test_diagonal_tap_goes_to_the_side_it_points_to(player, up_or_down):
     player.move_to(80, 100)
     player.tap(-1, up_or_down)
     assert player.state("CUR_X") < 80
+
+
+def test_push_interrupted_by_a_text_does_not_move_the_cursor(play):
+    player = play(do=[{"say": "@cisza"}])
+    player.verb("Otwórz")
+    player.hotspot("drzwi")
+    player.run_until(lambda: player.state("HERO_X") <= 24)
+    player.emu.joystick(1, 0, False)
+    player.wait_mode("TEXT")
+    player.emu.frame(4)
+    player.emu.joystick(0, 0, False)
+    player.emu.frame(10)
+    before = player.state("CUR_X")
+    player.click()
+    player.wait_idle()
+    player.emu.frame(5)
+    assert player.state("CUR_X") == before

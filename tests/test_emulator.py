@@ -1,6 +1,10 @@
+import subprocess
+
 import pytest
 
-from adventure_studio.emulator import Emulator, EmulatorError
+from adventure_studio import abi
+from adventure_studio.builder import build
+from adventure_studio.emulator import Emulator, EmulatorError, tool_names
 from conftest import FIXTURES
 
 
@@ -36,3 +40,40 @@ def test_screenshot_has_atari_frame_size(assemble, tmp_path):
 def test_missing_program_is_reported(tmp_path):
     with pytest.raises(EmulatorError, match="nothing.xex"):
         Emulator(tmp_path / "nothing.xex")
+
+
+@pytest.mark.parametrize(
+    "platform, names", [("win32", ("mads.exe", "atari800.dll")), ("linux", ("mads", "libatari800.so"))]
+)
+def test_tool_names(platform, names):
+    assert tool_names(platform) == names
+
+
+def test_project_path_with_spaces_and_polish_letters(mini):
+    root = mini.rename(mini.with_name("Moja gra ąę"))
+    result = build(root)
+    assert result.xex == root / "build/Moja gra ąę.xex"
+    emu = Emulator(result.xex)
+    emu.frame(150)
+    assert emu.peek(abi.STATE["MODE"])[0] == abi.MODE["IDLE"]
+
+
+def test_tools_get_only_plain_relative_paths(mini, monkeypatch):
+    """MADS and the emulator open files through the ANSI API of Windows."""
+    commands = []
+    run = subprocess.run
+    monkeypatch.setattr(subprocess, "run", lambda command, **kw: commands.append(command) or run(command, **kw))
+    build(mini.rename(mini.with_name("Moja gra ąę")))
+    assert all(argument.isascii() for argument in commands[0][1:])
+
+
+def test_step_holds_the_stick_for_one_frame_and_returns_the_picture(play):
+    player = play()
+    before = player.state("CUR_X")
+    for _ in range(20):
+        frame = player.emu.step(1, 0, False)
+    assert player.state("CUR_X") > before
+    assert frame.state == player.emu.peek(abi.STATE["FLAGS"], abi.STATE_SIZE)
+    assert len(frame.pixels) == 384 * 240
+    assert (frame.pixels, player.emu.palette) == player.emu._call("screen")
+    assert len(player.emu.palette) == 256

@@ -19,9 +19,13 @@ MAX_ITEMS = 12  # the inventory panel has 3 rows of 4 and does not scroll yet
 MAX_WALK_AREAS = 8
 MAX_OPTIONS = 4
 MAX_OBJECTS = 32
+MAX_STATES = 62  # an object's record must fit in 255 bytes
 MAX_HOTSPOTS = 20
 MAX_ROOMS = 200
 VERB_COUNT = 8
+
+CONFIG_FILES = ("project.json", "items.json", "texts.json")
+FOLDERS = {"charsets": ".fnt", "prefabs": ".json", "sprites": ".sprite.json", "rooms": ".json", "dialogs": ".json"}
 
 Byte = Annotated[int, Field(ge=0, le=255)]
 Column = Annotated[int, Field(ge=0, lt=SCREEN_COLUMNS)]
@@ -95,6 +99,8 @@ class Action(Strict):
         kinds = self.model_fields_set - {"then", "else_"}
         if len(kinds) != 1 or ("if_" not in kinds and self.model_fields_set != kinds):
             raise ValueError("każda akcja musi mieć dokładnie jedno polecenie")
+        if self.value is None:
+            raise ValueError(f"brak wartości: {self.kind}")
         return self
 
     @property
@@ -251,10 +257,19 @@ def _parse(model: type[M], data, file: str, item: str = "") -> M:
         raise ProjectError(file, names[-1] if names else item, first["msg"]) from error
 
 
-def _folder(root: Path, folder: str, suffix: str) -> list[tuple[str, str]]:
-    """(name, relative path) of every file with the suffix, sorted by name."""
-    names = sorted(p.name.removesuffix(suffix) for p in (root / folder).glob(f"*{suffix}"))
+def _folder(root: Path, folder: str) -> list[tuple[str, str]]:
+    """(name, relative path) of every project file in the folder, sorted by name."""
+    suffix = FOLDERS[folder]
+    names = sorted(
+        p.name.removesuffix(suffix) for p in (root / folder).glob(f"*{suffix}") if not p.name.startswith(".")
+    )
     return [(name, f"{folder}/{name}{suffix}") for name in names]
+
+
+def project_files(root: Path) -> list[Path]:
+    """Every file load_project reads."""
+    files = [*CONFIG_FILES, *(file for folder in FOLDERS for _, file in _folder(root, folder))]
+    return [Path(root, file) for file in files]
 
 
 def load_project(root: Path) -> Project:
@@ -265,7 +280,7 @@ def load_project(root: Path) -> Project:
         raise ProjectError("items.json", "items", "plik musi zawierać obiekt")
     items = {name: _parse(Item, raw_items[name], "items.json", name) for name in sorted(raw_items)}
     charsets = {}
-    for name, file in _folder(root, "charsets", ".fnt"):
+    for name, file in _folder(root, "charsets"):
         charsets[name] = (root / file).read_bytes()
         if len(charsets[name]) != 1024:
             raise ProjectError(file, name, f"zestaw ma {len(charsets[name])} B zamiast 1024 B")
@@ -275,10 +290,10 @@ def load_project(root: Path) -> Project:
         items=items,
         texts=_parse(Texts, _read_json(root, "texts.json"), "texts.json"),
         charsets=charsets,
-        prefabs={n: _parse(Prefab, _read_json(root, f), f) for n, f in _folder(root, "prefabs", ".json")},
-        sprites={n: load_sprites(root / f, f) for n, f in _folder(root, "sprites", ".sprite.json")},
-        rooms={n: _parse(Room, _read_json(root, f), f) for n, f in _folder(root, "rooms", ".json")},
-        dialogs={n: _parse(Dialog, _read_json(root, f), f) for n, f in _folder(root, "dialogs", ".json")},
+        prefabs={n: _parse(Prefab, _read_json(root, f), f) for n, f in _folder(root, "prefabs")},
+        sprites={n: load_sprites(root / f, f) for n, f in _folder(root, "sprites")},
+        rooms={n: _parse(Room, _read_json(root, f), f) for n, f in _folder(root, "rooms")},
+        dialogs={n: _parse(Dialog, _read_json(root, f), f) for n, f in _folder(root, "dialogs")},
     )
     _Checker(project).run()
     return project
@@ -315,6 +330,8 @@ class _Checker:
 
         self.file = "texts.json"
         for verb in p.config.verbs:
+            if p.config.verbs.count(verb) > 1:
+                self.fail(verb, "czasownik powtarza się w project.json")
             if verb not in p.texts.defaults:
                 self.fail(verb, "brak domyślnej odpowiedzi dla czasownika")
         for verb in p.texts.defaults:
@@ -372,6 +389,9 @@ class _Checker:
         for placed in room.map:
             self.known(placed.prefab, p.prefabs, "prefab")
         for obj in room.objects:
+            states = len(obj.states) + bool(obj.states[-1].conditions)  # the builder may add a hidden one
+            if states > MAX_STATES:
+                self.fail(obj.id, f"za dużo stanów; limit to {MAX_STATES} razem ze stanem ukrytym")
             for state in obj.states:
                 self.conditions(state.conditions)
                 if state.prefab is not None:

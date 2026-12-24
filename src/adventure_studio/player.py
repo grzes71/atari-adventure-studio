@@ -6,6 +6,7 @@ from . import abi
 from .assets import POLISH
 from .builder import BuildResult
 from .emulator import Emulator
+from .game_state import GameState
 from .model import Project
 
 TAP_FRAMES = 4  # shorter than the engine's hold time, so the cursor jumps
@@ -41,15 +42,18 @@ class Player:
         return self.emu.peek(abi.STATE[name])[0]
 
     @property
-    def room(self) -> str:
-        return list(self.project.rooms)[self.state("ROOM")]
+    def game(self) -> GameState:
+        return GameState.read(self.emu.peek(abi.STATE["FLAGS"], abi.STATE_SIZE), self.project)
+
+    @property
+    def room(self) -> str | None:
+        return self.game.room
 
     def flag(self, name: str) -> bool:
-        number = self.project.config.flags.index(name)
-        return bool(self.emu.peek(abi.STATE["FLAGS"] + number // 8)[0] >> number % 8 & 1)
+        return self.game.flags[name]
 
     def var(self, name: str) -> int:
-        return self.emu.peek(abi.STATE["VARS"] + list(self.project.config.vars).index(name))[0]
+        return self.game.vars[name]
 
     def item_place(self, name: str) -> int:
         return self.emu.peek(abi.STATE["ITEMS"] + list(self.project.items).index(name))[0]

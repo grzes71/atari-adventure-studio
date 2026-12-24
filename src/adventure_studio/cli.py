@@ -16,7 +16,15 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     build_command = commands.add_parser("build", help="zbuduj plik .xex z katalogu projektu")
     build_command.add_argument("project", type=Path)
+    preview_command = commands.add_parser("preview", help="uruchom grę w oknie z podglądem stanu")
+    preview_command.add_argument("project", type=Path)
+    preview_command.add_argument("--room", help="zacznij w tej lokacji")
     args = parser.parse_args(argv)
+    if args.command == "preview":
+        from .preview.session import Session
+        from .preview.window import run
+
+        return run(Session(args.project), args.room)
     try:
         result = build(args.project)
     except (ProjectError, EmulatorError) as error:

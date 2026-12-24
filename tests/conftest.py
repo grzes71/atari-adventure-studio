@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -10,6 +11,7 @@ from adventure_studio.emulator import find_mads
 from adventure_studio.model import load_project
 from adventure_studio.player import Player
 
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # windows without a screen
 FIXTURES = Path(__file__).parent / "fixtures"
 
 ROOM = "rooms/pokoj.json"

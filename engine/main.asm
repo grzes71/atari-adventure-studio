@@ -32,9 +32,9 @@ new_game
         bpl @-
         lda #1
         sta FACING
-        lda #80
+        lda #CURSOR_START_X
         sta CUR_X
-        lda #72
+        lda #CURSOR_START_Y
         sta CUR_Y
         lda #0
         sta VERB
