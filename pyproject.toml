@@ -3,8 +3,8 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "adventure-studio"
-version = "1.0.0"
+name = "atari-adventure-studio"
+version = "1.1.0"
 description = "Point-and-click adventure game generator for 8-bit Atari computers"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
@@ -17,6 +17,9 @@ dev = ["pytest>=9,<10", "pytest-xdist>=3.6"]
 
 [project.scripts]
 aas = "adventure_studio.cli:main"
+
+[project.gui-scripts]
+atari-adventure-studio = "adventure_studio.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

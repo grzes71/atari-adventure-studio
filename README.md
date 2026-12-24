@@ -10,15 +10,20 @@ Z gry zapisanej w plikach JSON powstaje plik `.xex`, a okno podglądu uruchamia 
 - Plany: [etap 1](docs/superpowers/plans/2026-12-24-etap-1-grywalny-wycinek.md), [etap 2](docs/superpowers/plans/2026-12-24-etap-2-podglad.md), [etap 3](docs/superpowers/plans/2026-12-24-etap-3-edytor-ekranow.md), [etap 4](docs/superpowers/plans/2026-12-24-etap-4-edytor-logiki.md), [etap 5](docs/superpowers/plans/2026-12-24-etap-5-wersja-1-0.md)
 - [Próba na prawdziwym Atari](docs/proba-na-atari.md)
 
-## Windows
+## Instalacja
 
-Paczka [`atari-adventure-studio-win64.zip`](https://github.com/grzes71/atari-adventure-studio/releases/latest) działa bez instalacji w Windows 10 (od wersji 1903) i 11. Rozpakuj ją w całości, zanim coś uruchomisz.
+Potrzebny jest Python 3.11 lub nowszy (64-bitowy). Ze strony [najnowszego wydania](https://github.com/grzes71/atari-adventure-studio/releases/latest) skopiuj adres pakietu `.whl` dla swojego systemu (`win_amd64` albo `linux_x86_64`) i zainstaluj go:
 
-- `Edytor.bat` pokazuje listę gier i pozwala założyć nową. Katalog gry można też na niego przeciągnąć.
-- `Podglad.bat` otwiera przykładową grę. Przeciągnij na niego katalog innej gry, żeby otworzyć właśnie ją.
-- `Zbuduj.bat` tworzy plik `.xex` w podkatalogu `build` gry. Przeciąganie działa tak samo.
+```
+pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.1.0/atari_adventure_studio-1.1.0-py3-none-win_amd64.whl
+atari-adventure-studio
+```
 
-Paczkę składają w systemie Linux `tools/build_windows_tools.sh` i `tools/package_windows.sh`.
+Polecenie `atari-adventure-studio` otwiera program: listę gier, a potem edytor, z którego uruchamia się podgląd (F5) i eksportuje plik `.xex`. Pakiet zawiera wszystko, czego potrzeba do budowania gier. Przykładowe gry kopiują się przy otwarciu do katalogu „Atari Adventure Studio” w Dokumentach.
+
+W Windows bez Pythona wystarczy rozpakować całość `atari-adventure-studio-win64.zip` z tego samego wydania i uruchomić `Atari Adventure Studio.exe`. Działa w Windows 10 (od wersji 1903) i 11.
+
+W systemie Linux dźwięk wymaga biblioteki PortAudio (`libportaudio2`); bez niej wszystko inne działa.
 
 ## Edytor
 
@@ -69,7 +74,7 @@ Sprawdzanie zna tylko reguły gry i zakłada, że bohater dojdzie do każdego ho
 - Po zapisaniu pliku projektu gra wczytuje się od nowa w tej samej lokacji, z tymi samymi flagami, zmiennymi i przedmiotami. Błąd w pliku nie przerywa gry.
 - Panel „Stan gry” pokazuje stan i pozwala go zmienić. Obiekty w lokacji i ekwipunek na ekranie gry uwzględnią zmianę po „Wczytaj ze stanem” (F6).
 
-## Instalacja w systemie Linux
+## Praca nad programem w systemie Linux
 
 Potrzebne są (także w WSL) Python 3.11 lub nowszy, `git`, `gcc`, `make`, `autoconf`, `automake` i Free Pascal (`fp-compiler`). Dźwięk w podglądzie wymaga biblioteki PortAudio (`libportaudio2`); bez niej wszystko inne działa.
 
@@ -79,6 +84,8 @@ tools/build_libatari800.sh      # emulator do testów, trafia do .tools/
 python3 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
 ```
+
+Wydanie robi GitHub Actions (`.github/workflows/ci.yml`): gdy na `main` trafi nowy numer wersji w `pyproject.toml` i przejdą testy na Linuksie i Windows, pakiety same pojawią się w nowym wydaniu. Narzędzia dla Windows składa `tools/build_windows_tools.sh`, a paczkę bez instalacji `tools/package_windows.sh`.
 
 ## Budowanie gry
 

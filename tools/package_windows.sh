@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Puts together dist/atari-adventure-studio-win64.zip on Linux: Python, libraries, tools and the
-# example games, ready to run on Windows without installing anything.
+# Puts together dist/atari-adventure-studio-win64.zip on Linux: Python, the libraries and the
+# program, ready to run on Windows without installing anything.
 # Needs curl, unzip, zip, Python 3 with pip and the files made by build_windows_tools.sh.
 set -euo pipefail
 python_version=3.13.17
@@ -10,7 +10,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 name=atari-adventure-studio
 app=$work/$name
-mkdir -p "$app/app/.tools" "$app/lib" "$root/dist"
+mkdir -p "$app/lib" "$root/dist"
 
 curl -sSfL -o "$work/python.nupkg" \
     "https://api.nuget.org/v3-flatcontainer/python/$python_version/python.$python_version.nupkg"
@@ -35,43 +35,31 @@ find . -maxdepth 1 -type f \( -name '*.dll' -o -name '*.pyd' -o -name '*.exe' -o
 rm -rf qml metatypes translations typesystems include glue resources scripts support/generate_pyi* lib
 find plugins -mindepth 1 -maxdepth 1 ! -name platforms ! -name styles -exec rm -rf {} +
 
+# The program itself, from its own wheel.
 cd "$root"
-git archive HEAD src engine examples templates README.md docs/images docs/proba-na-atari.md | tar x -C "$app/app"
-cp .tools/windows/{mads.exe,atari800.dll} "$app/app/.tools/"
+AAS_PLATFORM=windows python3 -m pip wheel -q --no-deps -w "$work/own" .
+unzip -q "$work/own/"*.whl -d "$app/lib"
 cp LICENSE "$app/LICENSE.txt"
 cp /usr/share/common-licenses/LGPL-3 "$app/LICENSE-Qt-LGPL.txt"
-cat > "$app/LICENCJE.txt" <<'TEXT'
-Atari Adventure Studio: GNU GPL v3 (LICENSE.txt), https://github.com/grzes71/atari-adventure-studio
-atari800.dll: emulator Atari800 5.2.0, GNU GPL v2 lub nowsza, https://github.com/atari800/atari800
-    Wersja źródeł, jedyna zmiana i sposób kompilacji: tools/build_windows_tools.sh w repozytorium.
-mads.exe: MADS, licencja MIT, https://github.com/tebe6502/mad-assembler
-Qt i PySide6: GNU LGPL v3 (LICENSE-Qt-LGPL.txt), https://www.qt.io ; pozostałe biblioteki: katalogi lib/*.dist-info/licenses
-sounddevice: licencja MIT; PortAudio (libportaudio64bit.dll): licencja MIT, http://www.portaudio.com
-Python: python/LICENSE.txt
-TEXT
+cp tools/LICENCJE.txt "$app/"
 
-batch() {   # NAME COMMAND...: %GRA% is the folder dropped on the file, or the example
-    {
-        echo '@echo off'
-        echo 'setlocal'
-        echo 'set "PYTHONPATH=%~dp0lib;%~dp0app\src"'
-        echo 'set "PYTHONUTF8=1"'
-        echo 'set "GRA=%~1"'
-        echo 'if not defined GRA set "GRA=%~dp0app\examples\wieza"'
-        printf '%s\n' "${@:2}"
-    } | sed 's/$/\r/' > "$app/$1"
-}
-{
-    echo '@echo off'
-    echo 'setlocal'
-    echo 'set "PYTHONPATH=%~dp0lib;%~dp0app\src"'
-    echo 'set "PYTHONUTF8=1"'
-    echo 'set GRA='
-    echo 'if not "%~1"=="" set GRA="%~1"'
-    echo 'start "" "%~dp0python\pythonw.exe" -m adventure_studio edit %GRA%'
-} | sed 's/$/\r/' > "$app/Edytor.bat"     # without a folder it shows the list of games
-batch Podglad.bat 'start "" "%~dp0python\pythonw.exe" -m adventure_studio preview "%GRA%"'
-batch Zbuduj.bat '"%~dp0python\python.exe" -m adventure_studio build "%GRA%"' 'pause'
+# One program to click: pip's launcher for windows without a console, which finds Python beside itself.
+python3 - "$app/Atari Adventure Studio.exe" <<'CODE'
+import io, sys, zipfile
+from pathlib import Path
+from pip._vendor import distlib
+code = """import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "lib"))
+if __name__ == "__main__":
+    from adventure_studio.app import main
+    sys.exit(main())
+"""
+packed = io.BytesIO()
+with zipfile.ZipFile(packed, "w") as archive:
+    archive.writestr("__main__.py", code)
+launcher = Path(distlib.__file__).with_name("w64.exe").read_bytes()
+Path(sys.argv[1]).write_bytes(launcher + b'#!"<launcher_dir>\\python\\pythonw.exe"\r\n' + packed.getvalue())
+CODE
 
 cd "$work"
 rm -f "$root/dist/$name-win64.zip"

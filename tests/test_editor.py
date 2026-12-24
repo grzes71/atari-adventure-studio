@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
@@ -11,7 +12,7 @@ from adventure_studio.cli import main
 from adventure_studio.editor import window as editor_window
 from adventure_studio.editor.document import Document
 from adventure_studio.editor.forms import HIDDEN
-from adventure_studio.editor.games import EXAMPLES, create_game, recent_games, remember_game
+from adventure_studio.editor.games import EXAMPLES, create_game, own_game, recent_games, remember_game
 from adventure_studio.editor.geometry import HANDLES
 from adventure_studio.editor.start import StartDialog
 from adventure_studio.editor.widgets import CONDITIONS, ColorGrid
@@ -569,3 +570,43 @@ def test_a_size_typed_without_enter_is_saved(window, mini):
     QTest.keyClicks(box, "7")
     window.save_action.trigger()
     assert load_project(mini).prefabs["klucz"].width == 7
+
+
+# --- the installed program -----------------------------------------------------
+
+
+@pytest.fixture
+def installed(monkeypatch, tmp_path):
+    from adventure_studio.editor import games
+
+    monkeypatch.setattr("adventure_studio.paths.INSTALLED", True)
+    monkeypatch.setattr(games, "example_copy", lambda example: tmp_path / "Dokumenty" / example.name)
+    return tmp_path / "Dokumenty"
+
+
+def test_an_example_is_copied_before_it_is_opened(settings, app, installed, mini):
+    dialog = StartDialog()
+    assert "przykład" in dialog.list.item(0).text()
+    dialog.open_button.click()
+    assert dialog.game == installed / "wieza" and load_project(dialog.game).config.title == "Wieża"
+    assert recent_games() == [installed / "wieza", EXAMPLES[1]]
+    (installed / "wieza/moje.txt").write_text("nie ruszać")
+    assert own_game(EXAMPLES[0]) == installed / "wieza" and (installed / "wieza/moje.txt").exists()
+    assert own_game(mini) == mini
+
+
+def test_an_example_that_cannot_be_copied(installed):
+    (installed / "wieza").mkdir(parents=True)
+    with pytest.raises(ProjectError, match="skopiować"):
+        own_game(EXAMPLES[0])
+
+
+@pytest.mark.parametrize("arguments, folder", [([], None), (["gra"], Path("gra"))])
+def test_the_program_opens_a_game_or_the_list(monkeypatch, arguments, folder):
+    from adventure_studio import app as program, cli
+
+    opened = []
+    monkeypatch.setattr(editor_window, "run", lambda root: opened.append(root) or 0)
+    assert program.main(arguments) == 0 and opened == [folder]
+    if not arguments:
+        assert cli.main([]) == 0 and opened == [None, None]

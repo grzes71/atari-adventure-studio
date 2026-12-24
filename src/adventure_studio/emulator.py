@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import abi
+from .paths import TOOLS
 
-TOOLS = Path(__file__).resolve().parents[2] / ".tools"
 SCREEN_WIDTH, SCREEN_HEIGHT = 384, 240
 SOUND_RATE = 44100  # 16-bit samples, one channel
 _JOY0, _TRIG0 = 8, 9  # byte offsets in input_template_t

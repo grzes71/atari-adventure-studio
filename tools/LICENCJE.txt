@@ -1,0 +1,6 @@
+Atari Adventure Studio: GNU GPL v3, https://github.com/grzes71/atari-adventure-studio
+atari800.dll, libatari800.so: emulator Atari800 5.2.0, GNU GPL v2 lub nowsza, https://github.com/atari800/atari800
+    Wersja źródeł, zmiany i sposób kompilacji: tools/build_windows_tools.sh i tools/build_libatari800.sh w repozytorium.
+mads: MADS, licencja MIT, https://github.com/tebe6502/mad-assembler
+Qt i PySide6: GNU LGPL v3, https://www.qt.io
+sounddevice i PortAudio: licencja MIT, http://www.portaudio.com

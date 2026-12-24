@@ -9,8 +9,9 @@ from PySide6.QtWidgets import (
     QDialog, QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout,
 )
 
+from .. import paths
 from ..errors import ProjectError
-from .games import create_game, is_game, recent_games
+from .games import EXAMPLES, create_game, example_copy, is_game, own_game, recent_games
 
 
 def ask_new_game(parent=None) -> Path | None:
@@ -43,7 +44,8 @@ class StartDialog(QDialog):
         self.game: Path | None = None
         self.list = QListWidget()
         for path in recent_games():
-            item = QListWidgetItem(f"{path.name}\n{path}")
+            copied = paths.INSTALLED and path in EXAMPLES
+            item = QListWidgetItem(f"{path.name}\n" + (f"przykład, skopiuje się do {example_copy(path)}" if copied else str(path)))
             item.setData(Qt.UserRole, path)
             self.list.addItem(item)
         self.list.itemActivated.connect(lambda item: self._open(item.data(Qt.UserRole)))
@@ -68,5 +70,9 @@ class StartDialog(QDialog):
 
     def _open(self, game: Path | None) -> None:
         if game:
-            self.game = game
+            try:
+                self.game = own_game(game)
+            except ProjectError as error:
+                QMessageBox.warning(self, "Atari Adventure Studio", error.message)
+                return
             self.accept()
