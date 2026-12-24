@@ -30,6 +30,7 @@ CURSOR_HEIGHT = *-cursor_shape
         lda #0
         sta ATRACT
         jsr draw_cursor
+        jsr draw_actors
         jsr read_trigger
         lda MODE
         cmp #MODE_IDLE

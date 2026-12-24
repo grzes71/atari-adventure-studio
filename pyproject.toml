@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 dependencies = ["pydantic>=2.10,<3", "zx0==2.2.0", "pillow>=11"]
 
 [project.optional-dependencies]
-dev = ["pytest>=9,<10"]
+dev = ["pytest>=9,<10", "pytest-xdist>=3.6"]
 
 [project.scripts]
 aas = "adventure_studio.cli:main"

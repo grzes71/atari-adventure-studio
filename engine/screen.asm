@@ -31,6 +31,11 @@ PANEL_TEXT = $0c
 @       sta SIZEP0,x            ; SIZEP0-3, SIZEM, GRAFP0-2
         dex
         bpl @-
+        inx                     ; no garbage in the cursor's sprite
+        txa
+@       sta MISSILES,x
+        inx
+        bne @-
         ldx #display_list_size-1
 @       lda display_list,x
         sta DLIST,x
@@ -133,6 +138,7 @@ panel   lda #>PANEL_FONT
         dex
         bpl @-
         jsr refresh_objects
+        jsr init_actors
         lda #$3e                ; normal width, players and missiles, one line
         sta SDMCTL
         rts

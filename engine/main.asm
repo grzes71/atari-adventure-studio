@@ -49,15 +49,22 @@ new_game
 
 main    lda #0
         sta clicked
-        jsr draw_panel
+again   jsr draw_panel
         lda #MODE_IDLE
         sta MODE
-@       jsr tick
-        lda clicked
-        beq @-
-        lda #MODE_LOADING       ; busy
+@       lda clicked
+        bne @+
+        jsr tick
+        jmp @-
+@       lda #MODE_LOADING       ; busy
         sta MODE
+        lda #0
+        sta clicked
+        sta walk_result
         jsr click
+        lda walk_result
+        cmp #WALK_CANCELLED     ; that click is the next thing to handle
+        beq again
         jmp main
 
 ; Reacts to the button, depending on what is under the cursor.
@@ -77,8 +84,20 @@ item    lda VERB                ; "use" and "give" wait for a target
         bne done
 hold    lda slots-FIRST_SLOT,x
         sta HELD
-scene
 done    rts
+
+scene   lda #1
+        sta walk_cancel
+        lda CUR_Y
+        lsr
+        lsr
+        lsr
+        tay
+        lda CUR_X
+        lsr
+        lsr
+        tax
+        jmp walk_to
 .endp
 
 ; Puts the hero's feet in the middle of cell A = column, X = row.
@@ -109,6 +128,7 @@ done    rts
         icl 'screen.asm'
         icl 'input.asm'
         icl 'text.asm'
+        icl 'hero.asm'
         icl 'script.asm'
 ENGINE_END
         .if * > DATA
