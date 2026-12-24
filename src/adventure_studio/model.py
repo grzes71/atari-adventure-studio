@@ -19,6 +19,7 @@ __all__ = ["Project", "ProjectError", "load_project"]
 SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS = 40, 18, 9
 MAX_ITEMS = 12  # the inventory panel has 3 rows of 4 and does not scroll yet
 MAX_WALK_AREAS = 8
+MAX_FLAGS, MAX_VARS = 256, 64
 MAX_OPTIONS = 4
 MAX_OBJECTS = 32
 MAX_STATES = 62  # an object's record must fit in 255 bytes
@@ -224,8 +225,8 @@ class Config(Strict):
     title: str
     start: Place
     hero: Hero
-    flags: Annotated[list[str], Field(max_length=256)] = []
-    vars: Annotated[dict[str, Byte], Field(max_length=64)] = {}
+    flags: Annotated[list[str], Field(max_length=MAX_FLAGS)] = []
+    vars: Annotated[dict[str, Byte], Field(max_length=MAX_VARS)] = {}
     verbs: Annotated[list[str], Field(min_length=VERB_COUNT, max_length=VERB_COUNT)]
 
 
