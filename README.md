@@ -1,37 +1,53 @@
 # Atari Adventure Studio
 
-Generator przygodówek point-and-click dla 8-bitowych komputerów Atari (65XE/800XL, 64 KB, PAL i NTSC).
+[![CI](https://github.com/grzes71/atari-adventure-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/grzes71/atari-adventure-studio/actions/workflows/ci.yml)
+[![Wydanie](https://img.shields.io/github/v/release/grzes71/atari-adventure-studio?label=wydanie)](https://github.com/grzes71/atari-adventure-studio/releases/latest)
 
-Z gry zapisanej w plikach JSON powstaje plik `.xex`, a okno podglądu uruchamia go w emulatorze. Całą grę, od lokacji po reguły i dialogi, robi się w edytorze, który sprawdza też, czy da się ją ukończyć.
+Program do tworzenia przygodówek point-and-click dla 8-bitowych komputerów Atari XL/XE (64 KB, PAL i NTSC). Lokacje, postacie, reguły, dialogi i dźwięki układa się w edytorze, od razu próbuje w emulatorze, a gotowa gra jest jednym plikiem `.xex`, który działa na prawdziwym Atari.
 
 ![Przykładowa gra „Wieża”](docs/images/wieza.png)
 
-- [Specyfikacja](docs/superpowers/specs/2026-12-24-atari-adventure-studio-design.md)
-- Plany: [etap 1](docs/superpowers/plans/2026-12-24-etap-1-grywalny-wycinek.md), [etap 2](docs/superpowers/plans/2026-12-24-etap-2-podglad.md), [etap 3](docs/superpowers/plans/2026-12-24-etap-3-edytor-ekranow.md), [etap 4](docs/superpowers/plans/2026-12-24-etap-4-edytor-logiki.md), [etap 5](docs/superpowers/plans/2026-12-24-etap-5-wersja-1-0.md)
-- [Próba na prawdziwym Atari](docs/proba-na-atari.md)
-
 ## Instalacja
 
-Potrzebny jest Python 3.11 lub nowszy (64-bitowy). Ze strony [najnowszego wydania](https://github.com/grzes71/atari-adventure-studio/releases/latest) skopiuj adres pakietu `.whl` dla swojego systemu (`win_amd64` albo `linux_x86_64`) i zainstaluj go:
+**Z Pythonem.** Potrzebny jest 64-bitowy Python 3.11 lub nowszy. Na stronie [najnowszego wydania](https://github.com/grzes71/atari-adventure-studio/releases/latest) jest gotowe polecenie dla każdego systemu, na przykład dla Windows:
 
 ```
 pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.1.0/atari_adventure_studio-1.1.0-py3-none-win_amd64.whl
+```
+
+Pakiet dla Linuksa kończy się na `linux_x86_64.whl`. Aktualizuje się tak samo, adresem nowszego wydania. Program uruchamia polecenie:
+
+```
 atari-adventure-studio
 ```
 
-Polecenie `atari-adventure-studio` otwiera program: listę gier, a potem edytor, z którego uruchamia się podgląd (F5) i eksportuje plik `.xex`. Pakiet zawiera wszystko, czego potrzeba do budowania gier. Przykładowe gry kopiują się przy otwarciu do katalogu „Atari Adventure Studio” w Dokumentach.
+**Windows bez Pythona.** Pobierz z wydania `atari-adventure-studio-win64.zip`, rozpakuj całość i uruchom `Atari Adventure Studio.exe`. Działa w Windows 10 (od wersji 1903) i 11.
 
-W Windows bez Pythona wystarczy rozpakować całość `atari-adventure-studio-win64.zip` z tego samego wydania i uruchomić `Atari Adventure Studio.exe`. Działa w Windows 10 (od wersji 1903) i 11.
+Asembler, emulator i przykładowe gry są w środku. W systemie Linux dźwięk wymaga jeszcze biblioteki PortAudio (`libportaudio2`); bez niej działa wszystko poza dźwiękiem.
 
-W systemie Linux dźwięk wymaga biblioteki PortAudio (`libportaudio2`); bez niej wszystko inne działa.
+## Pierwsze kroki
+
+1. Po uruchomieniu wybierz z listy `wieza` (3 lokacje) albo `zamek` (15 lokacji). Przykład kopiuje się do katalogu „Atari Adventure Studio” w Dokumentach, więc można go dowolnie zmieniać. „Nowa gra…” zakłada własną, najmniejszą grę, która działa.
+2. Naciśnij F5, żeby zagrać od otwartej lokacji. Podgląd odświeża się po każdym zapisie.
+3. Zmień coś w lokacji, regule albo dialogu i zapisz.
+4. „Gra” → „Eksportuj .xex…” zapisuje gotową grę.
+
+Plik `.xex` uruchomisz na Atari z 64 KB pamięci (przez SIDE, SDrive, FujiNet i podobne) albo w emulatorze, na przykład Altirra. [Próba na prawdziwym Atari](docs/proba-na-atari.md) mówi, co warto sprawdzić, i zawiera całe przejście „Zamku”.
+
+## Jak się gra
+
+Joystick w pierwszym porcie przesuwa kursor, a krótkie wychylenie przeskakuje do najbliższego celu w tym kierunku. Przycisk wybiera polecenie, przedmiot lub cel, a w rozmowie odpowiedź.
+
+```
+Idź  Mów   Patrz    Popchnij   Otwórz
+Daj  Użyj  Podnieś  Pociągnij  Zamknij
+```
+
+„Idź” jest wybrane samo na początku i po każdym poleceniu: prowadzi bohatera i przenosi do innych lokacji. „Mów” zaczyna rozmowy. Kliknięcie przedmiotu z ekwipunku przy „Idź” wybiera „Użyj”. W ekwipunku mieści się 12 przedmiotów.
 
 ## Edytor
 
 ![Edytor ekranów](docs/images/edytor.png)
-
-```bash
-.venv/bin/aas edit examples/wieza               # bez katalogu: lista gier i „Nowa gra”
-```
 
 - Warstwy (Tło, Obiekty, Hotspoty, Strefy ruchu, Postacie) wybiera się na pasku. Zaznaczony element przesuwa się myszą lub strzałkami, a Delete go usuwa.
 - Hotspoty i strefy rysuje się, przeciągając myszą po pustym miejscu.
@@ -53,11 +69,7 @@ W systemie Linux dźwięk wymaga biblioteki PortAudio (`libportaudio2`); bez nie
 
 ### Czy grę da się ukończyć?
 
-Edytor sam przegląda wszystko, co może zrobić gracz, i pokazuje wynik na liście problemów oraz na stronie „Gra” → „Sprawdzenie gry”: przejście gry krok po kroku i ruchy, po których jest już za późno. To samo robi polecenie:
-
-```bash
-.venv/bin/aas check examples/wieza
-```
+Edytor sam przegląda wszystko, co może zrobić gracz, i pokazuje wynik na liście problemów oraz na stronie „Gra” → „Sprawdzenie gry”: przejście gry krok po kroku i ruchy, po których jest już za późno. To samo robi polecenie `aas check`.
 
 Sprawdzanie zna tylko reguły gry i zakłada, że bohater dojdzie do każdego hotspotu. Gdy wiele zagadek można rozwiązywać w dowolnej kolejności, wynik bywa niepełny i program to pisze.
 
@@ -65,60 +77,51 @@ Sprawdzanie zna tylko reguły gry i zakłada, że bohater dojdzie do każdego ho
 
 ![Okno podglądu](docs/images/podglad.png)
 
-```bash
-.venv/bin/aas preview examples/wieza            # albo z opcją --room podworze
-```
-
 - Strzałki lub WSAD to joystick, a spacja lub Enter to przycisk.
 - Przycisk „Dźwięk” (M) wycisza grę.
 - Po zapisaniu pliku projektu gra wczytuje się od nowa w tej samej lokacji, z tymi samymi flagami, zmiennymi i przedmiotami. Błąd w pliku nie przerywa gry.
 - Panel „Stan gry” pokazuje stan i pozwala go zmienić. Obiekty w lokacji i ekwipunek na ekranie gry uwzględnią zmianę po „Wczytaj ze stanem” (F6).
 
-## Praca nad programem w systemie Linux
+## Polecenia w terminalu
 
-Potrzebne są (także w WSL) Python 3.11 lub nowszy, `git`, `gcc`, `make`, `autoconf`, `automake` i Free Pascal (`fp-compiler`). Dźwięk w podglądzie wymaga biblioteki PortAudio (`libportaudio2`); bez niej wszystko inne działa.
+Pakiet instaluje też polecenie `aas`, przydatne w skryptach:
+
+| Polecenie | Co robi |
+| --- | --- |
+| `aas build GRA` | tworzy `GRA/build/GRA.xex` i wypisuje raport pamięci |
+| `aas check GRA` | sprawdza, czy grę da się ukończyć, i wypisuje przejście |
+| `aas preview GRA` | otwiera sam podgląd; `--room LOKACJA` zaczyna w podanej lokacji |
+| `aas edit GRA` | otwiera edytor; bez katalogu pokazuje listę gier |
+
+`GRA` to katalog gry. Lokacje, które nie mieszczą się w zwykłej pamięci, trafiają pod ROM systemu ($C000–$CFFF i $D800–$FFF9). Loader, który sam tam mieszka, na przykład SpartaDOS X, może nie wczytać tak dużej gry. Mniejsze gry tej pamięci nie używają.
+
+## Praca nad programem
+
+Potrzebne są Linux (także WSL), Python 3.11 lub nowszy, `git`, `gcc`, `make`, `autoconf`, `automake` i Free Pascal (`fp-compiler`).
 
 ```bash
 tools/build_mads.sh             # asembler MADS, trafia do .tools/
-tools/build_libatari800.sh      # emulator do testów, trafia do .tools/
+tools/build_libatari800.sh      # emulator, trafia do .tools/
 python3 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
-```
-
-Wydanie robi GitHub Actions (`.github/workflows/ci.yml`): gdy na `main` trafi nowy numer wersji w `pyproject.toml` i przejdą testy na Linuksie i Windows, pakiety same pojawią się w nowym wydaniu. Narzędzia dla Windows składa `tools/build_windows_tools.sh`, a paczkę bez instalacji `tools/package_windows.sh`.
-
-## Budowanie gry
-
-```bash
-.venv/bin/aas build examples/wieza
-```
-
-Plik `examples/wieza/build/wieza.xex` działa na Atari z 64 KB i w emulatorze, na przykład Altirra lub atari800. Polecenie wypisuje też raport pamięci.
-
-Lokacje, które nie mieszczą się w zwykłej pamięci, trafiają pod ROM systemu ($C000–$CFFF i $D800–$FFF9). Loader, który sam tam mieszka, na przykład SpartaDOS X, może nie wczytać tak dużej gry. Mniejsze gry tej pamięci nie używają.
-
-## Sterowanie
-
-Joystick w pierwszym porcie przesuwa kursor. Krótkie wychylenie przeskakuje do najbliższego celu w tym kierunku. Przycisk wybiera czasownik, przedmiot lub cel, a „Idź” jest wybrane samo na początku i po każdym poleceniu. W rozmowie przycisk zatwierdza odpowiedź wskazaną joystickiem.
-
-## Testy
-
-```bash
+.venv/bin/atari-adventure-studio
 .venv/bin/pytest -n auto
 ```
 
 Testy uruchamiają grę w emulatorze i sterują nią joystickiem. `tests/test_wieza.py` i `tests/test_zamek.py` przechodzą całe przykładowe gry w PAL i NTSC.
 
-## Katalogi
+GitHub Actions ([ci.yml](.github/workflows/ci.yml)) przy każdym pull requeście buduje pakiety i uruchamia testy na Linuksie i Windows. **Nowe wydanie** robi się przez zmianę numeru `version` w `pyproject.toml`: gdy trafi na `main` i testy przejdą, pakiety same pojawią się w wydaniach. Pliki dla Windows składają na Linuksie `tools/build_windows_tools.sh` i `tools/package_windows.sh`.
 
 | Katalog | Zawartość |
 | --- | --- |
-| `src/adventure_studio/` | Wczytywanie projektu, kompilator, builder i sterowanie emulatorem |
+| `src/adventure_studio/` | Model gry, kompilator, analiza, edytor i podgląd |
 | `engine/` | Silnik gry w asemblerze 6502 |
-| `examples/wieza/` | Przykładowa gra z 3 lokacjami; jej grafikę rysuje `tools/draw_wieza.py` |
-| `examples/zamek/` | Większy przykład: 15 lokacji, dialogi, dźwięki; grafikę rysuje `tools/draw_zamek.py` |
-| `templates/nowa_gra/` | Wzór dla nowej gry; tworzy go `tools/draw_template.py` |
-| `tools/` | Budowanie narzędzi i czcionki |
+| `examples/wieza/` | Przykład z 3 lokacjami; grafikę rysuje `tools/draw_wieza.py` |
+| `examples/zamek/` | Przykład z 15 lokacjami, dialogami i dźwiękami; grafikę rysuje `tools/draw_zamek.py` |
+| `templates/nowa_gra/` | Wzór nowej gry; tworzy go `tools/draw_template.py` |
+| `tools/` | Budowanie narzędzi, pakietów i czcionki |
+
+Budowę programu i silnika opisuje [specyfikacja](docs/superpowers/specs/2026-12-24-atari-adventure-studio-design.md), a kolejne etapy prac [plany](docs/superpowers/plans/).
 
 ## Licencja
 
