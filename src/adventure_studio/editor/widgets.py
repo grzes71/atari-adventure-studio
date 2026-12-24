@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Callable, NamedTuple
+
 from PySide6.QtCore import QSignalBlocker, QSize, Qt, Signal
 from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import (
@@ -11,7 +13,7 @@ from PySide6.QtWidgets import (
 
 from ..assets import NEWLINE, PAGE, TEXT_LINES, TEXT_WIDTH, encode_text
 from ..errors import ProjectError
-from ..model import Condition, Project
+from ..model import Condition, Dialog, DialogNode, Item, Project
 from ..preview.wheel import ignore_wheel
 from .images import color_of
 
@@ -47,6 +49,63 @@ def names_for(kind: str, project: Project) -> list[str]:
     return list(project.config.vars if kind in ("var_eq", "var_gt") else project.items)
 
 
+NEW_NAMES = {"flags": ("Nowa flaga…", "flaga"), "vars": ("Nowa zmienna…", "zmienna"),
+             "items": ("Nowy przedmiot…", "przedmiot"), "dialogs": ("Nowy dialog…", "dialog")}
+KIND_OF = {"flag": "flags", "not_flag": "flags", "var_eq": "vars", "var_gt": "vars", "has_item": "items",
+           "item_here": "items"}  # what a condition asks about
+Ask = Callable[[str, str], "str | None"]  # a title and a suggestion -> a name
+
+
+class NewName(NamedTuple):
+    """Something to add to the project together with its first use."""
+
+    kind: str
+    name: str
+    content: object
+
+
+def new_content(kind: str, room: str = ""):
+    if kind == "items":
+        return Item(name="Nowy", start=None)
+    if kind == "dialogs":
+        return Dialog(room=room, start="start", nodes={"start": DialogNode(text="Witaj.")})
+    return 0 if kind == "vars" else None
+
+
+def ask_new(ask: Ask, kind: str, taken: list[str], room: str = "") -> NewName | None:
+    title, base = NEW_NAMES[kind]
+    number, name = 2, base
+    while name in taken:
+        number, name = number + 1, f"{base}{number}"
+    name = ask(title.rstrip("…"), name)
+    return None if name is None else NewName(kind, name, new_content(kind, room))
+
+
+class NameChoice(Choice):
+    """A list of the project's names that can also make a new one."""
+
+    picked = Signal(str, object)  # the name and, when it is new, what to add
+
+    def __init__(self, ask: Ask | None = None):
+        super().__init__()
+        self.ask, self._kind, self._names, self._current, self._room = ask, "", [], "", ""
+        self.chosen.connect(self._pick)
+
+    def show_kind(self, kind: str, names: list[str], current: str, room: str = "") -> None:
+        self._kind, self._names, self._current, self._room = kind, names, current, room
+        names = names if current in names else [*names, current]
+        self.show_names([*names, NEW_NAMES[kind][0]] if self.ask else names, current)
+
+    def _pick(self, text: str) -> None:
+        new = None
+        if self.ask and text == NEW_NAMES[self._kind][0]:
+            new = ask_new(self.ask, self._kind, self._names, self._room)
+            text = new.name if new else self._current
+        self.show_kind(self._kind, self._names, text, self._room)
+        if new or text in self._names:
+            self.picked.emit(text, new)
+
+
 def describe(conditions: list[Condition]) -> str:
     parts = []
     for condition in conditions:
@@ -59,13 +118,15 @@ class ConditionRow(QWidget):
     edited = Signal()
     removed = Signal()
 
-    def __init__(self, condition: Condition, project: Project):
+    def __init__(self, condition: Condition, project: Project, ask: Ask | None = None):
         super().__init__()
-        self.project = project
+        self.project, self.ask = project, ask
+        self.new: NewName | None = None
         self.kind = Choice()
-        kinds = [text for kind, text in CONDITIONS.items() if names_for(kind, project)]
+        kinds = [text for kind, text in CONDITIONS.items() if ask or names_for(kind, project)]
         self.kind.show_names(kinds, CONDITIONS[condition.kind])
-        self.name = Choice()
+        self._shown_kind = condition.kind
+        self.name = NameChoice(ask)
         self.number = QSpinBox(maximum=255)
         ignore_wheel(self.number)
         remove = QToolButton(text="✕", toolTip="Usuń warunek")
@@ -80,13 +141,13 @@ class ConditionRow(QWidget):
         layout.addLayout(second)
         self._show_value(condition)
         self.kind.chosen.connect(self._change_kind)
-        self.name.chosen.connect(self.edited)
+        self.name.picked.connect(self._pick)
         self.number.valueChanged.connect(self.edited)
         remove.clicked.connect(self.removed)
 
     def _show_value(self, condition: Condition) -> None:
         name, number = condition.value if condition.kind.startswith("var") else (condition.value, 0)
-        self.name.show_names(names_for(condition.kind, self.project), name)
+        self.name.show_kind(KIND_OF[condition.kind], names_for(condition.kind, self.project), name)
         with QSignalBlocker(self.number):
             self.number.setValue(number)
         self.number.setVisible(condition.kind.startswith("var"))
@@ -95,12 +156,27 @@ class ConditionRow(QWidget):
     def _kind(self) -> str:
         return next(kind for kind, text in CONDITIONS.items() if text == self.kind.currentText())
 
-    def _change_kind(self) -> None:
-        names = names_for(self._kind, self.project)
-        name = self.name.currentText()
-        self.name.show_names(names, name if name in names else names[0])
-        self.number.setVisible(self._kind.startswith("var"))
+    def _pick(self, _name: str, new: NewName | None) -> None:
+        self.new = new
         self.edited.emit()
+        self.new = None
+
+    def _change_kind(self) -> None:
+        kind = self._kind
+        names, name = names_for(kind, self.project), self.name.currentText()
+        new = None
+        if not names:
+            new = ask_new(self.ask, KIND_OF[kind], [])
+            if new is None:
+                self.kind.setCurrentText(CONDITIONS[self._shown_kind])
+                return
+            name = new.name
+        elif name not in names:
+            name = names[0]
+        self._shown_kind = kind
+        self.name.show_kind(KIND_OF[kind], names, name)
+        self.number.setVisible(kind.startswith("var"))
+        self._pick(name, new)
 
     @property
     def value(self) -> Condition:
@@ -113,8 +189,11 @@ class ConditionList(QWidget):
 
     edited = Signal()
 
-    def __init__(self):
+    def __init__(self, ask: Ask | None = None):
+        """With `ask` the lists of names also offer a new one; `new` then holds it while `edited` is sent."""
         super().__init__()
+        self.ask = ask
+        self.new: NewName | None = None
         self.project: Project | None = None
         self.rows: list[ConditionRow] = []
         self.always = QLabel("zawsze")
@@ -136,8 +215,8 @@ class ConditionList(QWidget):
             return  # most likely our own change: keep the widgets and the focus
         self.project, self._names = project, names
         self._show(conditions)
-        self.add.setEnabled(any(names))
-        self.add.setToolTip("" if any(names) else "Projekt nie ma jeszcze flag, zmiennych ani przedmiotów")
+        self.add.setEnabled(bool(self.ask) or any(names))
+        self.add.setToolTip("" if self.add.isEnabled() else "Projekt nie ma jeszcze flag, zmiennych ani przedmiotów")
 
     def _show(self, conditions: list[Condition]) -> None:
         for row in self.rows:
@@ -146,22 +225,32 @@ class ConditionList(QWidget):
             row.deleteLater()
         self.rows = []
         for condition in conditions:
-            row = ConditionRow(condition, self.project)
-            row.edited.connect(self.edited)
+            row = ConditionRow(condition, self.project, self.ask)
+            row.edited.connect(lambda row=row: self._send(row.new))
             row.removed.connect(lambda row=row: self._remove(row))
             self.rows.append(row)
             self._layout.insertWidget(len(self.rows), row)
         self.always.setVisible(not conditions)
 
-    def _add(self) -> None:
-        kind = next(kind for kind in CONDITIONS if names_for(kind, self.project))
-        name = names_for(kind, self.project)[0]
-        self._show([*self.value, Condition(**{kind: (name, 0) if kind.startswith("var") else name})])
+    def _send(self, new: NewName | None = None) -> None:
+        self.new = new
         self.edited.emit()
+        self.new = None
+
+    def _add(self) -> None:
+        kind = next((kind for kind in CONDITIONS if names_for(kind, self.project)), None)
+        new = None
+        if kind is None:
+            kind, new = "flag", ask_new(self.ask, "flags", [])
+            if new is None:
+                return
+        name = new.name if new else names_for(kind, self.project)[0]
+        self._show([*self.value, Condition(**{kind: (name, 0) if kind.startswith("var") else name})])
+        self._send(new)
 
     def _remove(self, row: ConditionRow) -> None:
         self._show([other.value for other in self.rows if other is not row])
-        self.edited.emit()
+        self._send()
 
 
 class ColorGrid(QWidget):

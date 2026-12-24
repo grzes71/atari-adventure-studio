@@ -12,7 +12,8 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDockWidget, QFileDialog, QInputDialog, QLabel, QListWidget, QListWidgetItem,
-    QMainWindow, QMessageBox, QScrollArea, QSpinBox, QStackedWidget, QTreeWidget, QTreeWidgetItem,
+    QMainWindow, QMessageBox, QScrollArea, QSpinBox, QStackedWidget, QTabWidget, QTreeWidget,
+    QTreeWidgetItem,
 )
 
 from ..errors import ProjectError
@@ -28,6 +29,7 @@ from .games import remember_game
 from .forms import FORMS, MapForm, ObjectForm, RoomForm
 from .layers import LAYERS, NEW_COLORS, cut_prefab, unique
 from .prefab_editor import CharsetView, PrefabView
+from .rules_view import RulesView, places_of
 from .sprite_view import SpriteView
 from .start import StartDialog, ask_new_game, ask_open_game
 
@@ -58,7 +60,12 @@ class EditorWindow(QMainWindow):
         self.empty = QLabel("Wybierz lokację z listy po lewej.", alignment=Qt.AlignCenter)
         self.views = QStackedWidget()
         self.views.addWidget(self.empty)
-        self.views.addWidget(self.room_view)
+        self.rules_view = RulesView(lambda title, name: self.ask_name(title, name))
+        self.rules_view.act.connect(lambda change: self.attempt(change, self.document))
+        self.room_tabs = QTabWidget(documentMode=True)
+        self.room_tabs.addTab(self.room_view, "Ekran")
+        self.room_tabs.addTab(self.rules_view, "Reguły")
+        self.views.addWidget(self.room_tabs)
         self.prefab_view, self.charset_view, self.sprite_view = PrefabView(), CharsetView(), SpriteView()
         self.prefab_view.edited.connect(self.apply)
         self.prefab_view.hovered.connect(lambda x, y: self.place_label.setText(f"kolumna {x}, wiersz {y}"))
@@ -71,6 +78,7 @@ class EditorWindow(QMainWindow):
 
         self._add_docks()
         self._add_actions()
+        self.room_tabs.currentChanged.connect(lambda _: self._show_current())
         self.place_label = QLabel()
         self.statusBar().addPermanentWidget(self.place_label)
 
@@ -111,6 +119,7 @@ class EditorWindow(QMainWindow):
             form.moved.connect(self.canvas.select)
         map_form: MapForm = self.forms["map"]
         map_form.cut_requested.connect(self._cut_prefab)
+        self.forms["hotspots"].rules_requested.connect(self.open_rules)
         object_form: ObjectForm = self.forms["objects"]
         object_form.state_shown.connect(self.canvas.show_state)
         self.item_dock = self._dock("Element", self.form_stack, Qt.RightDockWidgetArea)
@@ -278,16 +287,21 @@ class EditorWindow(QMainWindow):
         kind, name = self.current or (None, "")
         self._enable_actions()
         is_room = kind == "rooms"
-        self.item_dock.setVisible(is_room)
-        self.room_dock.setVisible(is_room)
+        on_screen = is_room and self.room_tabs.currentWidget() is self.room_view
+        self.item_dock.setVisible(on_screen)
+        self.room_dock.setVisible(on_screen)
         for action in self.layer_actions.values():
-            action.setEnabled(is_room)
+            action.setEnabled(on_screen)
         if is_room:
-            self.views.setCurrentWidget(self.room_view)
+            self.views.setCurrentWidget(self.room_tabs)
             self.room_dock.setWindowTitle("Kolory i znaki")
             self.room_form.load(self.document.project, name)
             self.canvas.show_room(self.document.project, name)
-            self._show_item()
+            if on_screen:
+                self._show_item()
+            else:
+                self.place_label.clear()
+                self.rules_view.load(self.document, name)
         else:
             self.show_other(kind, name)
 
@@ -319,6 +333,15 @@ class EditorWindow(QMainWindow):
     def set_scale(self, scale: int) -> None:
         self.canvas.set_scale(scale)
         self.prefab_view.set_scale(scale)
+
+    def open_rules(self, place: str | None = None, rule: int | None = None) -> None:
+        """Show the rules of the open room, of the selected hotspot if no place is given."""
+        spots, selection = self.document.project.rooms[self.current[1]].hotspots, self.canvas.selection
+        if place is None and self.canvas.layer == "hotspots" and selection is not None:
+            place = spots[selection].id
+        self.room_tabs.setCurrentWidget(self.rules_view)
+        if place is not None:
+            self.rules_view.select(place, rule)
 
     def _show_item(self) -> None:
         self.document.finish_selection(self.canvas.layer, self.canvas.selection)
@@ -471,23 +494,38 @@ class EditorWindow(QMainWindow):
         self.problem_list.clear()
         for problem in self.document.problems():
             item = QListWidgetItem(str(problem))
-            item.setData(Qt.UserRole, (problem.file, problem.item))
+            item.setData(Qt.UserRole, (problem.file, problem.item, problem.rule))
             self.problem_list.addItem(item)
         if not self.problem_list.count():
             self.problem_list.addItem("Brak błędów")
 
     def _open_problem(self, item) -> None:
-        file, element = item.data(Qt.UserRole) or ("", "")
+        file, element, rule = item.data(Qt.UserRole) or ("", "", None)
         kind, _, name = file.partition("/")
         if kind not in KINDS:
             return
         self.open_element(kind, name.partition(".")[0])
         if kind == "rooms":
-            for layer in ("hotspots", "objects"):
-                ids = [one.id for one in LAYERS[layer].content(self.document.project, self.canvas.room)]
-                if element in ids:
-                    self.set_layer(layer)
-                    self.canvas.select(ids.index(element))
+            self._open_place(element, rule)
+
+    def _open_place(self, element: str, rule: int | None) -> None:
+        """Show the element of the open room that a problem is about."""
+        room = self.document.project.rooms[self.canvas.room]
+        for layer in ("hotspots", "objects"):
+            ids = [one.id for one in LAYERS[layer].content(self.document.project, self.canvas.room)]
+            if element in ids and rule is None:
+                self.room_tabs.setCurrentWidget(self.room_view)
+                self.set_layer(layer)
+                self.canvas.select(ids.index(element))
+                return
+        if rule is not None:
+            self.open_rules(element, rule - 1 if rule else None)
+        elif element in ("on_enter", "on_exit"):
+            self.open_rules(element)
+        elif element:
+            place = next(places_of(room, element), None)
+            if place:
+                self.open_rules(*place)
 
     # --- the disk ------------------------------------------------------------
 

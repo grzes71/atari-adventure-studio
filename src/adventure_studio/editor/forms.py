@@ -305,6 +305,7 @@ class HotspotForm(LayerForm):
     layer = "hotspots"
     hint = ("Przeciągnij myszą po pustym miejscu, żeby narysować hotspot (z klawiszem Shift także na innym). "
             "Krzyżyk to punkt dojścia bohatera.")
+    rules_requested = Signal()
 
     def build_fields(self) -> None:
         self.id = self.text_field("id", "Identyfikator", self.check_id)
@@ -320,7 +321,7 @@ class HotspotForm(LayerForm):
         self.conditions.edited.connect(
             lambda: self.set_fields("zmiana warunków", f"spot-if-{self.index}", conditions=self.conditions.value))
         self.fields.addRow("Działa, gdy", self.conditions)
-        self.rules = QLabel()
+        self.rules = self.button("", lambda: self.rules_requested.emit())
         self.fields.addRow("Reguły", self.rules)
         self.order_buttons()
 
@@ -331,7 +332,7 @@ class HotspotForm(LayerForm):
         self.stand.setText(_place((*item.stand, *item.stand)))
         self.facing.show_names(list(FACING.values()), FACING[item.facing])
         self.conditions.show_value(item.conditions, self.project)
-        self.rules.setText(f"{len(item.rules)} (na razie w pliku JSON)")
+        self.rules.setText(f"{len(item.rules)} – pokaż")
 
 
 class WalkForm(LayerForm):

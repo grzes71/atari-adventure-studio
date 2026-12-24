@@ -175,7 +175,7 @@ def warnings(project: Project, analysis: Analysis | None) -> list[ProjectError]:
             if moves:
                 last = moves[-1]
                 found.append(ProjectError(f"rooms/{last.room}.json", last.hotspot,
-                                          f"po ruchu „{describe_move(last, project)}” (krok {len(moves)}) {text}"))
+                                          f"po ruchu „{describe_move(last, project)}” (krok {len(moves)}) {text}", rule=0))
             else:
                 found.append(ProjectError("project.json", "start", f"zaraz po starcie {text}"))
     if analysis.complete:
@@ -187,7 +187,8 @@ def warnings(project: Project, analysis: Analysis | None) -> list[ProjectError]:
             for spot in room.hotspots:
                 for number in range(len(spot.rules)):
                     if (name, spot.id, number) not in analysis.rules_run:
-                        found.append(ProjectError(file, spot.id, f"reguła {number + 1} nigdy nie działa"))
+                        found.append(ProjectError(file, spot.id, f"reguła {number + 1} nigdy nie działa",
+                                                  rule=number + 1))
     return found + _static_warnings(project)
 
 
