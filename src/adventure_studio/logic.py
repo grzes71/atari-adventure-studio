@@ -12,7 +12,8 @@ from .model import Action, Condition, Project, walk_actions
 MAX_LOCAL_TEXTS = 128
 MAX_SHARED_TEXTS = 127
 DIALOG_TEXT_LINES = 2
-PANEL_FIELD = 10  # verbs and items stand in four columns this wide
+PANEL_FIELD = 10  # items stand in four columns this wide
+PANEL_WIDTH = 38  # from cell 1; cells 0 and 39 are margins
 
 Area = tuple[int, int, int, int]
 
@@ -27,6 +28,24 @@ def panel_label(text: str, file: str, item: str) -> bytes:
     if not 0 < len(encoded) < PANEL_FIELD or max(encoded) >= 0x80:
         raise ProjectError(file, item, f"nazwa musi mieć od 1 do {PANEL_FIELD - 1} znaków")
     return encoded
+
+
+def verb_columns(verbs: list[str]) -> list[tuple[int, int]]:
+    """The first cell and the width of the panel's five columns, each as wide as the longer of its two verbs."""
+    widths = [max(len(panel_label(verbs[number], "project.json", verbs[number])) for number in pair)
+              for pair in zip(*abi.PANEL_VERBS)]
+    gaps = len(widths) - 1
+    free = PANEL_WIDTH - sum(widths)
+    if free < gaps:
+        raise ProjectError("project.json", "verbs", "czasowniki nie mieszczą się w dwóch wierszach panelu; "
+                           f"skróć najdłuższe, razem o {gaps - free}")
+    starts = [1 + sum(widths[:number]) + min(free, 2 * gaps) * number // gaps for number in range(len(widths))]
+    return list(zip(starts, widths))
+
+
+def verb_center(column: tuple[int, int]) -> int:
+    """Where the cursor stands on a verb, in its pixels, four to a cell."""
+    return column[0] * 4 + column[1] * 2
 
 
 def shared_texts(project: Project) -> list[str]:

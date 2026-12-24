@@ -2,8 +2,8 @@
 
 MAX_OBJECTS = 32
 
-row_lo  :25 dta l(SCREEN+#*40)
-row_hi  :25 dta h(SCREEN+#*40)
+row_lo  :24 dta l(SCREEN+#*40)
+row_hi  :24 dta h(SCREEN+#*40)
 
 display_list
         dta $70,$70,$70
@@ -12,7 +12,7 @@ display_list
         dta $84                 ; row 9: switch to charset B
         :8 dta $04
         dta $84                 ; row 18: switch to the panel
-        :7 dta $02              ; one line more than usual: 200 in all
+        :6 dta $02
         dta $41,a(DLIST)
 display_list_size = *-display_list
 

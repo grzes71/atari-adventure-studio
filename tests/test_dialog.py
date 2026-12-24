@@ -28,8 +28,8 @@ def panel(player):
 
 
 def inverse_rows(player):
-    codes = player.emu.peek(abi.PANEL, 280)
-    return [row for row in range(7) if any(code & 0x80 for code in codes[row * 40 : row * 40 + 40])]
+    codes = player.emu.peek(abi.PANEL, 240)
+    return [row for row in range(6) if any(code & 0x80 for code in codes[row * 40 : row * 40 + 40])]
 
 
 def option(text, do=(), next=None, **extra):
@@ -38,7 +38,7 @@ def option(text, do=(), next=None, **extra):
 
 def test_node_shows_its_text_and_options(talk):
     player = talk({"a": {"text": "Słucham?", "options": [option("Nic."), option("Cześć!")]}})
-    assert panel(player) == ["Słucham?", "", "Nic.", "Cześć!", "", "", ""]
+    assert panel(player) == ["Słucham?", "", "Nic.", "Cześć!", "", ""]
     assert inverse_rows(player) == [2]
 
 
@@ -50,7 +50,7 @@ def test_starts_at_the_start_node(talk):
 def test_hidden_option_is_not_shown(talk):
     options = [option("Tajne.", **{"if": [{"flag": "ok"}]}), option("Jawne.", do=[{"set_flag": "otwarte"}])]
     player = talk({"a": {"text": "Tak?", "options": options}})
-    assert panel(player)[2:] == ["Jawne.", "", "", "", ""]
+    assert panel(player)[2:] == ["Jawne.", "", "", ""]
     player.click()
     player.wait_idle()
     assert player.flag("otwarte")
@@ -91,7 +91,7 @@ def test_verbs_return_after_the_dialog(talk):
     player.click()
     player.wait_idle()
     player.emu.frame(2)
-    assert "Otwórz" in player.read_panel()[2]
+    assert "Otwórz" in player.read_panel()[1]
 
 
 def test_node_without_visible_options_ends_after_a_click(talk):

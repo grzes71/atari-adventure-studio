@@ -14,7 +14,7 @@ from ..abi import GIVE_VERB, GO_VERB, LOOK_VERB, TALK_VERB, USE_VERB, VERB_COUNT
 from ..analysis import Analysis, describe_move
 from ..assets import encode_text
 from ..errors import ProjectError
-from ..logic import PANEL_FIELD
+from ..logic import PANEL_FIELD, verb_columns
 from ..model import Item, Project
 from ..preview.wheel import ignore_wheel
 from ..rules import Move
@@ -92,7 +92,9 @@ class Settings(Page):
             problem = label_problem(new)
             if problem:
                 raise ProjectError("project.json", new, problem)
-            document.rename_verb(document.project.config.verbs[number], new)
+            verbs = document.project.config.verbs
+            verb_columns([*verbs[:number], new, *verbs[number + 1:]])
+            document.rename_verb(verbs[number], new)
 
         self.act.emit(rename)
 

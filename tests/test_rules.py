@@ -61,7 +61,7 @@ def test_say_waits_for_the_button(play):
     player.click()
     player.wait_idle()
     assert player.flag("ok")
-    assert "Otwórz" in player.read_panel()[2]
+    assert "Otwórz" in player.read_panel()[1]
 
 
 def test_walk_action_moves_the_hero(play):
@@ -266,7 +266,7 @@ def test_picked_up_item_disappears(play):
     assert player.emu.peek(abi.SCREEN + 16 * 40 + 30) == background
     player.click()
     player.wait_idle()
-    assert "Klucz" in player.read_panel()[4]
+    assert "Klucz" in player.read_panel()[3]
 
 
 def test_object_state_survives_room_change(play):

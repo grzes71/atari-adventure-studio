@@ -44,7 +44,8 @@ NONE = 0xFF
 NOWHERE, INVENTORY = 0xFE, 0xFF
 ANY_VERB = 0xFE
 VERB_COUNT = 10
-GO_VERB, TALK_VERB, USE_VERB, GIVE_VERB, LOOK_VERB = 0, 1, 2, 8, 9  # places in the panel; "go" is chosen by itself
+GO_VERB, TALK_VERB, USE_VERB, GIVE_VERB, LOOK_VERB = 0, 1, 2, 8, 9  # "go" is chosen by itself
+PANEL_VERBS = (0, 1, 9, 6, 4), (8, 2, 3, 7, 5)  # the two rows of the panel, by the verbs' numbers
 SHARED_TEXT = 0x80
 
 COND = {"END": 0, "FLAG": 1, "NOT_FLAG": 2, "VAR_EQ": 3, "VAR_GT": 4, "HAS_ITEM": 5, "ITEM_HERE": 6}

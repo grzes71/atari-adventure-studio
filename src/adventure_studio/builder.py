@@ -12,7 +12,7 @@ from . import abi
 from .assets import encode_sound, encode_text, render_map, zx0_pack, zx0_unpack
 from .emulator import find_mads
 from .errors import ProjectError
-from .logic import PANEL_FIELD, compile_room, panel_label, shared_text_id, shared_texts, used_animations, used_sounds
+from .logic import PANEL_FIELD, compile_room, panel_label, shared_text_id, shared_texts, used_animations, used_sounds, verb_center, verb_columns
 from .model import Place, Project, load_project
 
 ENGINE_DIR = Path(__file__).resolve().parents[2] / "engine"
@@ -134,6 +134,18 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
         panel_label(item.name, "items.json", name)
     texts = shared_texts(project)
     data.table("VERB_LABELS", verbs)
+    columns = verb_columns(config.verbs)
+    ends = [start for start, _ in columns[1:]] + [40]  # a click in the gap belongs to the column on its left
+    places = {verb: (row, column) for row, line in enumerate(abi.PANEL_VERBS) for column, verb in enumerate(line)}
+    for name, value in (
+        ("VERB_ROW", lambda row, column: row),
+        ("VERB_LEFT", lambda row, column: columns[column][0]),
+        ("VERB_WIDTH", lambda row, column: columns[column][1]),
+        ("VERB_FROM", lambda row, column: ends[column - 1] if column else 0),
+        ("VERB_END", lambda row, column: ends[column]),
+        ("VERB_X", lambda row, column: verb_center(columns[column])),
+    ):
+        data.table(name, bytes(value(*places[verb]) for verb in range(abi.VERB_COUNT)))
     data.table("FONT_PACKED", pack((ENGINE_DIR / "font.fnt").read_bytes()))
     data.pointers("SHARED", [data.add(encode_text(text, file="texts.json")) for text in texts])
 

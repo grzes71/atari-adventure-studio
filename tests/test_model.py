@@ -270,5 +270,5 @@ def test_an_old_game_gets_go_and_talk(mini):
 def test_an_old_game_that_has_such_a_verb_already(mini):
     make_old(mini, Popchnij="Idź", Zamknij="Mów")
     project = load_project(mini)
-    assert project.config.verbs[:2] == ["Podejdź", "Rozmawiaj"] and "Idź" in project.config.verbs[2:]
+    assert project.config.verbs[:2] == ["Chodź", "Gadaj"] and "Idź" in project.config.verbs[2:]
     assert set(project.texts.defaults) == set(project.config.verbs)

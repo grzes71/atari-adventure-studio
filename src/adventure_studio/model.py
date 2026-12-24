@@ -28,8 +28,8 @@ MAX_HOTSPOTS = 20
 MAX_ROOMS = 200
 MAX_SOUNDS, MAX_SOUND_STEPS = 32, 64
 NEW_VERBS = {  # added at the front to games made when there were 8 verbs; the second name when the first is taken
-    ("Idź", "Podejdź"): "Nie dojdę tam.",
-    ("Mów", "Rozmawiaj"): "Nie ma z kim rozmawiać.",
+    ("Idź", "Chodź"): "Nie dojdę tam.",
+    ("Mów", "Gadaj"): "Nie ma z kim rozmawiać.",
 }
 OLD_VERB_COUNT = 8
 

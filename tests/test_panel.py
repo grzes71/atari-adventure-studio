@@ -4,6 +4,7 @@ from adventure_studio import abi
 from adventure_studio.builder import build
 from adventure_studio.model import ProjectError, load_project
 from adventure_studio.player import Player
+from adventure_studio.problems import find_problems
 from conftest import edit_json
 
 ROOM = "rooms/pokoj.json"
@@ -18,11 +19,10 @@ def player(mini):
 
 def test_panel_shows_verbs_and_marks_the_selected_one(player):
     panel = player.read_panel()
-    assert panel[1].split() == ["Idź", "Mów", "Użyj", "Podnieś"]
-    assert panel[2].split() == ["Otwórz", "Zamknij", "Popchnij", "Pociągnij"]
-    assert panel[3].split() == ["Daj", "Patrz"]
+    assert panel[1].split() == ["Idź", "Mów", "Patrz", "Popchnij", "Otwórz"]
+    assert panel[2].split() == ["Daj", "Użyj", "Podnieś", "Pociągnij", "Zamknij"]
     row = player.emu.peek(abi.PANEL + 40, 40)
-    assert all(code & 0x80 for code in row[1:10]) and not any(code & 0x80 for code in row[10:])
+    assert all(code & 0x80 for code in row[1:4]) and not any(code & 0x80 for code in row[4:])
 
 
 def test_hover_names_the_hotspot(player):
@@ -47,7 +47,7 @@ def test_clicking_a_verb_selects_it(player):
 
 
 def test_cursor_stops_at_the_edges(player):
-    for dx, dy, corner in ((-1, -1, (0, 0)), (1, 1, (159, 199))):
+    for dx, dy, corner in ((-1, -1, (0, 0)), (1, 1, (159, 191))):
         player.emu.joystick(dx, dy, False)
         player.emu.frame(150)
         assert (player.state("CUR_X"), player.state("CUR_Y")) == corner
@@ -67,7 +67,7 @@ def test_short_tap_jumps_to_the_nearest_target(player):
 def test_tap_down_reaches_the_verbs(player):
     player.move_to(100, 140)
     player.tap(0, 1)
-    assert (player.state("CUR_X"), player.state("CUR_Y")) == (100, 156)
+    assert (player.state("CUR_X"), player.state("CUR_Y")) == (102, 156)
 
 
 def test_tap_without_a_target_leaves_the_cursor(player):
@@ -94,10 +94,10 @@ def test_inventory_shows_only_carried_items(mini):
     edit_json(mini / "items.json", lambda d: d.update(baton={"name": "Baton", "start": None}))
     with Player(build(mini), load_project(mini)) as player:
         player.wait_idle()
-        assert player.read_panel()[4].split() == []
+        assert player.read_panel()[3].split() == []
         player.emu.poke(abi.STATE["ITEMS"], bytes([abi.INVENTORY]))
         player.verb("Daj")
-        assert player.read_panel()[4].split() == ["Baton"]
+        assert player.read_panel()[3].split() == ["Baton"]
         player.item("baton")
         assert player.state("HELD") == 0
         assert player.read_panel()[0].split() == ["Daj", "Baton"]
@@ -210,11 +210,34 @@ def test_a_carried_item_clicked_with_go_is_used(play):
     assert player.read_panel()[0].split() == ["Użyj", "Klucz"]
 
 
-def test_the_empty_fields_beside_the_verbs_do_nothing(player):
-    player.move_to(100, 172)
-    player.click()
-    player.emu.frame(5)
-    assert player.state("VERB") == abi.GO_VERB and player.state("MODE") == abi.MODE["IDLE"]
+def test_every_verb_can_be_clicked_and_is_marked_whole(player):
+    for number, verb in enumerate(player.project.config.verbs):
+        player.verb(verb)
+        player.emu.frame(3)
+        assert player.state("VERB") == number and player.read_panel()[0].split() == [verb]
+        marked = [code & 0x7F for code in player.emu.peek(abi.PANEL + 40, 80) if code & 0x80]
+        assert len([code for code in marked if code]) == len(verb), verb
+
+
+def test_taps_walk_through_the_verbs(player):
+    player.verb("Idź")
+    seen = []
+    for step in [(1, 0)] * 4 + [(0, 1)] + [(-1, 0)] * 4:
+        player.tap(*step)
+        player.click()
+        player.emu.frame(3)
+        seen += player.read_panel()[0].split()
+    assert seen == ["Mów", "Patrz", "Popchnij", "Otwórz", "Zamknij", "Pociągnij", "Podnieś", "Użyj", "Daj"]
+
+
+def test_wide_verbs_are_refused(mini):
+    wide = dict(zip(load_project(mini).config.verbs, ("Wędrujemy", "Rozmawiaj", "Zastosuj")))
+    edit_json(mini / "project.json", lambda d: d.update(verbs=[wide.get(verb, verb) for verb in d["verbs"]]))
+    edit_json(mini / "texts.json", lambda d: d.update(
+        defaults={wide.get(verb, verb): text for verb, text in d["defaults"].items()}))
+    with pytest.raises(ProjectError, match="razem o 7"):
+        build(mini)
+    assert any("razem o 7" in str(one) for one in find_problems(load_project(mini)))
 
 
 def test_twelve_items_fit_the_panel(mini):
@@ -225,7 +248,7 @@ def test_twelve_items_fit_the_panel(mini):
         player.wait_idle()
         player.emu.poke(abi.STATE["ITEMS"], bytes([abi.INVENTORY] * 12))
         player.verb("Daj")
-        rows = [row.split() for row in player.read_panel()[4:]]
+        rows = [row.split() for row in player.read_panel()[3:]]
         assert [name for row in rows for name in row] == [item.name for item in project.items.values()]
         player.item("rzeczl")
         assert player.state("HELD") == 11

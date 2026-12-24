@@ -42,4 +42,4 @@ PLAYER1  = PMG+$500
 PLAYER2  = PMG+$600
 PLAYER3  = PMG+$700
 
-DLIST   = PMG+$100      ; players and missiles do not use the first 768 bytes; the game's state is there too
+DLIST   = SCREEN+960    ; the 64 bytes left in the screen's kilobyte

@@ -38,11 +38,11 @@ Zasoby są pakowane w formacie ZX0 v1. Builder po spakowaniu od razu rozpakowuje
 | --- | --- | --- | --- |
 | Gra, górna połowa | ANTIC 4 | 40 × 9 | A, 128 znaków |
 | Gra, dolna połowa | ANTIC 4 | 40 × 9 | B, 128 znaków, albo ponownie A |
-| Panel | ANTIC 2 | 40 × 7 | Czcionka z polskimi literami |
+| Panel | ANTIC 2 | 40 × 6 | Czcionka z polskimi literami |
 
 Przerwania DLI zmieniają zestaw znaków i kolory na granicach stref. Prefab należy do zestawu A lub B i można go położyć tylko w strefie, która tego zestawu używa. ANTIC 5 i panel w ANTIC 4 nie wchodzą do wersji 1.0.
 
-Panel ma wiersz statusu, trzy wiersze z dziesięcioma czasownikami i trzy wiersze ekwipunku. Podczas rozmowy zamiast nich są wypowiedź i odpowiedzi: najwyżej 2 wiersze wypowiedzi i 4 odpowiedzi po 38 znaków. Dłuższa wypowiedź jest dzielona na strony.
+Panel ma wiersz statusu, dwa wiersze z dziesięcioma czasownikami i trzy wiersze ekwipunku. Pięć kolumn czasowników ma szerokość dopasowaną do nazw, które razem z odstępami muszą się zmieścić w 38 znakach. Podczas rozmowy całe sześć wierszy zajmują wypowiedź i odpowiedzi: najwyżej 2 wiersze wypowiedzi i 4 odpowiedzi po 38 znaków. Dłuższa wypowiedź jest dzielona na strony.
 
 ## Sprite’y
 
@@ -82,10 +82,10 @@ Na spakowane lokacje zostaje około 36 KB: 22 KB w zwykłej pamięci i 14 KB pod
 | --- | --- | --- |
 | `2000–3FFF` | 8 KB | Silnik |
 | `4000–9FFF` | 24 KB | Czcionka, animacje i wspólne teksty (ok. 2 KB) oraz lokacje |
-| `A000–A7FF` | 2 KB | Pamięć sprite’ów, w wolnym początku stan gry i Display List |
+| `A000–A7FF` | 2 KB | Pamięć sprite’ów, w wolnym początku stan gry |
 | `A800–AFFF` | 2 KB | Zestawy znaków A i B |
 | `B000–B3FF` | 1 KB | Czcionka panelu |
-| `B400–B7FF` | 1 KB | Ekran |
+| `B400–B7FF` | 1 KB | Ekran i Display List |
 | `B800–BFFF` | 2 KB | Rozpakowane teksty i skrypty bieżącej lokacji |
 | `C000–CFFF`, `D800–FFFF` | 14 KB | Lokacje pod ROM-em |
 

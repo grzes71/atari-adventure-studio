@@ -67,6 +67,8 @@ def test_a_verb_must_fit_its_field(window):
     settings = page(window, "Ustawienia")
     rename(settings.verbs[2], "Wykorzystaj")
     assert "9" in window.told[-1] and window.document.project.config.verbs[2] == "Użyj"
+    rename(settings.verbs[0], "Wędrujemy")
+    assert "razem o 2" in window.told[-1] and window.document.project.config.verbs[0] == "Idź"
 
 
 def test_items(window):
