@@ -165,11 +165,11 @@ def test_end_game(game):
 def test_dialog_paths():
     rules = Game(load_project(WIEZA))
     start = rules.start()[0].state
-    talks = {step.state: step.move.options for step in steps(rules, start, "karczmarz") if step.move.verb == "Użyj"}
+    talks = {step.state: step.move.options for step in steps(rules, start, "karczmarz") if step.move.verb == "Mów"}
     assert {("wie_o_studni" in after.flags): options for after, options in talks.items()} == {
         True: (0, 0), False: (2,)}
     knows = next(after for after in talks if "wie_o_studni" in after.flags)
-    again = [step.move.options for step in steps(rules, knows, "karczmarz") if step.move.verb == "Użyj"]
+    again = [step.move.options for step in steps(rules, knows, "karczmarz") if step.move.verb == "Mów"]
     assert again == [(2,)]  # one of the two questions about the key is hidden
 
 
@@ -330,6 +330,7 @@ def test_an_item_held_with_each_verb_in_the_engine(game, mini):
             player.hotspot("drzwi")
             settle(player)
             added = engine_state(player).vars[0] - before
+            verb = "Użyj" if verb == "Idź" else verb  # nobody walks to a carried item
             assert added == (expected[verb].vars[0] if verb in expected else 0), verb
 
 

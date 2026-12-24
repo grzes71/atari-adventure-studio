@@ -322,7 +322,7 @@ def test_renaming_a_verb(busy):
     before = text_of(busy)
     busy.rename_verb("Użyj", "Zastosuj")
     project = busy.project
-    assert project.config.verbs[0] == "Zastosuj" and "Zastosuj" in project.texts.defaults
+    assert project.config.verbs[2] == "Zastosuj" and "Zastosuj" in project.texts.defaults
     assert project.rooms["pokoj"].hotspots[0].rules[0].verb == "Zastosuj" and busy.problems() == []
     busy.undo()
     assert text_of(busy) == before
@@ -381,3 +381,14 @@ def test_a_shared_text_as_the_name_of_a_hotspot(mini):
         document.delete("texts", "brama")
     document.rename("texts", "brama", "wrota")
     assert document.project.rooms["pokoj"].hotspots[0].name == "@wrota" and document.problems() == []
+
+
+def test_an_old_game_can_be_edited_and_saved(mini):
+    edit_json(mini / "project.json", lambda d: d.update(verbs=d["verbs"][2:]))
+    edit_json(mini / "texts.json", lambda d: d.update(defaults={verb: "Nie." for verb in list(d["defaults"])[2:]}))
+    document = Document(mini)
+    assert document.problems() == []
+    document.rename_verb("Idź", "Chodź")
+    document.save()
+    saved = load_project(mini)
+    assert saved.config.verbs[:3] == ["Chodź", "Mów", "Użyj"] and set(saved.texts.defaults) == set(saved.config.verbs)

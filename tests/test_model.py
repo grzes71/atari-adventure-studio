@@ -241,3 +241,34 @@ def test_names_too_long_for_the_panel_are_problems(mini):
     edit_json(mini / "texts.json", lambda t: t["defaults"].update({"Rozmawiaj z": t["defaults"].pop("Popchnij")}))
     assert {(p.file, p.item) for p in find_problems(read_project(mini))} == {
         ("project.json", "Rozmawiaj z"), ("items.json", "klucz")}
+
+
+# --- games made when there were 8 verbs ----------------------------------------
+
+
+def make_old(root, **renamed):
+    def shorten(data):
+        old = data.get("verbs") or data["defaults"]
+        names = [renamed.get(name, name) for name in list(old)[2:]]
+        if "verbs" in data:
+            data["verbs"] = names
+        else:
+            data["defaults"] = dict.fromkeys(names, "Nie.")
+
+    for file in (CONFIG, "texts.json"):
+        edit_json(root / file, shorten)
+
+
+def test_an_old_game_gets_go_and_talk(mini):
+    verbs = load_project(mini).config.verbs
+    make_old(mini)
+    project = load_project(mini)
+    assert project.config.verbs == verbs and list(project.texts.defaults) == verbs
+    assert project.texts.defaults["Idź"] == "Nie dojdę tam." and project.texts.defaults["Użyj"] == "Nie."
+
+
+def test_an_old_game_that_has_such_a_verb_already(mini):
+    make_old(mini, Popchnij="Idź", Zamknij="Mów")
+    project = load_project(mini)
+    assert project.config.verbs[:2] == ["Podejdź", "Rozmawiaj"] and "Idź" in project.config.verbs[2:]
+    assert set(project.texts.defaults) == set(project.config.verbs)

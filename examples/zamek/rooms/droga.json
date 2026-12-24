@@ -52,7 +52,7 @@
       "facing": "right",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Zamek na wzgórzu. Tam mieszka królowa."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "most", "at": [4, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "most", "at": [4, 14]}}]}
       ]
     }
   ],

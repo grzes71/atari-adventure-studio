@@ -43,7 +43,7 @@ local   pha
         rts
 .endp
 
-; Clears panel rows from X (0-5) to the end.
+; Clears panel rows from X (0-6) to the end.
 .proc clear_panel
         lda row_lo+18,x
         sta dst
@@ -55,7 +55,7 @@ local   pha
         dey
         bpl @-
         inx
-        cpx #6
+        cpx #7
         bne clear_panel
         rts
 .endp
@@ -87,8 +87,8 @@ done    ldy column
 .proc draw_panel
         ldx #0
         jsr clear_panel
-        ldx #7*FIELD_WIDTH      ; verb labels
-        ldy #7
+        ldx #[VERB_COUNT-1]*FIELD_WIDTH ; verb labels
+        ldy #VERB_COUNT-1
 verbs   stx tmp
         sty index
         lda verb_lo,y
@@ -139,7 +139,7 @@ items   ldx index
         lsr
         lsr
         clc
-        adc #3
+        adc #4
         tax
         jsr print_line
         inc slot_count
@@ -151,8 +151,8 @@ status  lda #$80                ; no state looks like this: force a redraw
         rts
 
 field_column dta 1,11,21,31
-verb_lo      :8 dta l(SCREEN+(19+#/4)*40+1+(#&3)*FIELD_WIDTH)
-verb_hi      :8 dta h(SCREEN+(19+#/4)*40+1+(#&3)*FIELD_WIDTH)
+verb_lo      :VERB_COUNT dta l(SCREEN+(19+#/4)*40+1+(#&3)*FIELD_WIDTH)
+verb_hi      :VERB_COUNT dta h(SCREEN+(19+#/4)*40+1+(#&3)*FIELD_WIDTH)
 .endp
 
 ; "verb held-item thing-under-the-cursor", redrawn only when it changes.

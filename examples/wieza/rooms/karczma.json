@@ -25,7 +25,7 @@
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Karczmarz wyciera ladę i ziewa."}]},
         {"verb": "Daj", "item": "lina", "do": [{"say": "Lepiej, żeby jej nie zauważył."}]},
-        {"verb": "Użyj", "do": [{"dialog": "karczmarz"}]}
+        {"verb": "Mów", "do": [{"dialog": "karczmarz"}]}
       ]
     },
     {
@@ -43,7 +43,7 @@
       "id": "drzwi", "name": "Drzwi", "rect": [2, 6, 7, 13], "stand": [5, 14], "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Drzwi na podwórze."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "podworze", "at": [5, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "podworze", "at": [5, 14]}}]}
       ]
     }
   ],

@@ -25,7 +25,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Schody do wielkiej sali."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "sala", "at": [30, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "sala", "at": [30, 14]}}]}
       ]
     },
     {
@@ -58,15 +58,16 @@
         },
         {"verb": "Patrz", "do": [{"say": "Spod szafy wieje chłodem."}]},
         {
-          "verb": null,
+          "verb": "Idź",
           "if": [{"flag": "szafa_odsunieta"}],
           "do": [{"goto_room": {"room": "wieza", "at": [5, 14]}}]
         },
         {
           "verb": "Popchnij",
+          "if": [{"not_flag": "szafa_odsunieta"}],
           "do": [{"set_flag": "szafa_odsunieta"}, {"sound": "drzwi"}, {"say": "Uff! Za szafą są schody."}]
         },
-        {"verb": "Otwórz", "do": [{"say": "Same suknie."}]}
+        {"verb": "Otwórz", "if": [{"not_flag": "szafa_odsunieta"}], "do": [{"say": "Same suknie."}]}
       ]
     }
   ]

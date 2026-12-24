@@ -26,7 +26,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Wyjście na dziedziniec."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "dziedziniec", "at": [35, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "dziedziniec", "at": [35, 14]}}]}
       ]
     },
     {
@@ -53,7 +53,7 @@
       "facing": "right",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Kucharka. Chochlę nosi jak berło."}]},
-        {"verb": null, "do": [{"dialog": "kucharka"}]}
+        {"verb": "Mów", "do": [{"dialog": "kucharka"}]}
       ]
     },
     {
@@ -65,21 +65,22 @@
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Drzwi do spiżarni."}]},
         {
-          "verb": null,
+          "verb": "Idź",
           "if": [{"flag": "spizarnia_otwarta"}],
           "do": [{"goto_room": {"room": "spizarnia", "at": [5, 14]}}]
         },
         {
           "verb": "Użyj",
           "item": "klucz",
+          "if": [{"not_flag": "spizarnia_otwarta"}],
           "do": [{"set_flag": "spizarnia_otwarta"}, {"sound": "klucz"}, {"say": "Kluczyk pasuje."}]
         },
         {
           "verb": "Otwórz",
-          "if": [{"has_item": "klucz"}],
+          "if": [{"has_item": "klucz"}, {"not_flag": "spizarnia_otwarta"}],
           "do": [{"set_flag": "spizarnia_otwarta"}, {"sound": "klucz"}, {"say": "Kluczyk pasuje."}]
         },
-        {"verb": null, "do": [{"say": "@zamkniete"}]}
+        {"verb": null, "if": [{"not_flag": "spizarnia_otwarta"}], "do": [{"say": "@zamkniete"}]}
       ]
     }
   ]

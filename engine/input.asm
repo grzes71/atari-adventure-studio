@@ -5,7 +5,7 @@ CURSOR_STEP = 2
 PANEL_TOP   = 144               ; first cursor line of the panel
 SCREEN_LEFT = 48
 SCREEN_TOP  = 32
-FIRST_SLOT  = 8                 ; panel_hover: 0-7 verbs, 8-19 inventory slots
+FIRST_SLOT  = 12                ; panel_hover: 0-9 verbs, 12-23 inventory slots; 10 and 11 are empty
 
 UP = 1
 DOWN = 2
@@ -112,8 +112,8 @@ done    rts
         bcc @+
         lda CUR_Y
         adc #CURSOR_STEP-1
-        cmp #192
-        scc:lda #191
+        cmp #200
+        scc:lda #199
         sta CUR_Y
 @       lsr direction
         bcc @+
@@ -180,7 +180,12 @@ verbs   lda slot_count
         sta index
 fields  dec index
         bmi finish
-        lda index               ; centre = column * 40 + 20, 156 + row * 8
+        lda index
+        cmp #VERB_COUNT
+        bcc @+
+        cmp #FIRST_SLOT
+        bcc fields
+@       lda index               ; centre = column * 40 + 20, 156 + row * 8
         and #3
         tax
         lda field_x,x
@@ -397,12 +402,13 @@ panel   sbc #PANEL_TOP+8        ; skip the status line
         bne @-
 @       txa
         ora tmp
-        sec
+        cmp #VERB_COUNT
+        bcc found
         sbc #FIRST_SLOT
-        bcc verb
+        bcc done
         cmp slot_count
         bcs done
-verb    adc #FIRST_SLOT
-        sta panel_hover
+        adc #FIRST_SLOT
+found   sta panel_hover
         rts
 .endp

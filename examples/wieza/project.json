@@ -6,5 +6,5 @@
   "hero": {"sprite": "bohater", "walk": "walk-right"},
   "flags": ["po_wstepie", "wie_o_studni", "wieza_otwarta", "latarnia_swieci"],
   "vars": {},
-  "verbs": ["Użyj", "Podnieś", "Otwórz", "Zamknij", "Popchnij", "Pociągnij", "Daj", "Patrz"]
+  "verbs": ["Idź", "Mów", "Użyj", "Podnieś", "Otwórz", "Zamknij", "Popchnij", "Pociągnij", "Daj", "Patrz"]
 }

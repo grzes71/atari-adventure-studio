@@ -14,7 +14,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Schody do komnaty."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "sypialnia", "at": [34, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "sypialnia", "at": [34, 14]}}]}
       ]
     },
     {
@@ -45,7 +45,7 @@
             {"end_game": "Królowa dotrzymała słowa. Połowa królestwa jest twoja, razem z kozą.\nKONIEC"}
           ]
         },
-        {"verb": null, "do": [{"say": "Bez korony nie zejdę do ludzi. Skarbiec jest w lochu."}]}
+        {"verb": "Mów", "do": [{"say": "Bez korony nie zejdę do ludzi. Skarbiec jest w lochu."}]}
       ]
     },
     {

@@ -49,24 +49,24 @@ def test_the_tree_has_the_game_branch(window):
 def test_settings(window):
     settings = page(window, "Ustawienia")
     type_in(settings.title, "Żółw")
-    rename(settings.verbs[0], "Zrób")
+    rename(settings.verbs[2], "Zrób")
     config = window.document.project.config
-    assert config.title == "Żółw" and config.verbs[0] == "Zrób"
+    assert config.title == "Żółw" and config.verbs[2] == "Zrób"
     assert "Zrób" in window.document.project.texts.defaults
     other = next(name for name in window.document.project.sprites["bohater"] if name != config.hero.walk)
     choose(settings.walk, other)
     assert window.document.project.config.hero.walk == other
-    rename(settings.verbs[1], "Zrób")
-    assert "już jest" in window.told[-1] and settings.verbs[1].text() == "Podnieś"
+    rename(settings.verbs[3], "Zrób")
+    assert "już jest" in window.told[-1] and settings.verbs[3].text() == "Podnieś"
     for _ in range(3):
         undo(window)
-    assert settings.title.text() == "Mini" and settings.verbs[0].text() == "Użyj"
+    assert settings.title.text() == "Mini" and settings.verbs[2].text() == "Użyj"
 
 
 def test_a_verb_must_fit_its_field(window):
     settings = page(window, "Ustawienia")
-    rename(settings.verbs[0], "Wykorzystaj")
-    assert "9" in window.told[-1] and window.document.project.config.verbs[0] == "Użyj"
+    rename(settings.verbs[2], "Wykorzystaj")
+    assert "9" in window.told[-1] and window.document.project.config.verbs[2] == "Użyj"
 
 
 def test_items(window):
@@ -176,21 +176,21 @@ def test_a_name_without_enter_is_saved(window):
 
 def test_a_name_without_enter_counts_when_closing(window):
     settings = page(window, "Ustawienia")
-    type_in(settings.verbs[1], "Weź")
+    type_in(settings.verbs[3], "Weź")
     asked = []
     window.ask_save = lambda: asked.append(1) or "cancel"
     window.close()
-    assert asked and window.isVisible() and window.document.project.config.verbs[1] == "Weź"
+    assert asked and window.isVisible() and window.document.project.config.verbs[3] == "Weź"
     window.ask_save = lambda: "discard"
 
 
 def test_a_refused_name_stops_saving_and_closing(window):
     settings = page(window, "Ustawienia")
     type_in(settings.title, "Inny")
-    type_in(settings.verbs[1], "Użyj")
+    type_in(settings.verbs[3], "Użyj")
     assert not window.save() and len(window.told) == 1
     assert window.document.changed_files() == {"project.json"}
-    type_in(settings.verbs[1], "Użyj")
+    type_in(settings.verbs[3], "Użyj")
     window.close()
     assert window.isVisible() and len(window.told) == 2
     window.ask_save = lambda: "discard"

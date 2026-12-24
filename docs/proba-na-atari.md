@@ -35,35 +35,35 @@ Potem `zamek-pod-rom.xex`:
 
 ## Najkrótsza droga przez grę
 
-1. `droga`: Podnieś – List; Użyj – Do zamku
-2. `most`: Użyj List – Strażnik; Użyj – Brama
-3. `dziedziniec`: Użyj – Drzwi wieży
-4. `sala`: Użyj – Biblioteka
-5. `biblioteka`: Pociągnij – Regał; Użyj – Regał
-6. `pracownia`: Użyj – Alchemik (odpowiedzi: 1, 1); Użyj – Biblioteka
-7. `biblioteka`: Użyj – Sala
-8. `sala`: Użyj – Dziedziniec
-9. `dziedziniec`: Użyj – Kuchnia
-10. `kuchnia`: Użyj – Kucharka (odpowiedzi: 1, 1); Użyj Kluczyk – Spiżarnia; Użyj – Spiżarnia
-11. `spizarnia`: Podnieś – Ser; Podnieś – Świeca; Użyj – Kuchnia
-12. `kuchnia`: Użyj – Dziedziniec
-13. `dziedziniec`: Użyj – Stajnia
-14. `stajnia`: Użyj Ser – Koza; Podnieś – Hak; Użyj – Dziedziniec
-15. `dziedziniec`: Użyj Hak – Studnia; Użyj – Drzwi wieży
-16. `sala`: Użyj – Kaplica
-17. `kaplica`: Pociągnij – Sznur; Pociągnij – Sznur; Pociągnij – Sznur; Użyj Świeca – Ołtarz; Użyj – Posąg; Użyj – Sala
-18. `sala`: Użyj – Biblioteka
-19. `biblioteka`: Użyj – Regał
-20. `pracownia`: Użyj Pierścień – Alchemik; Użyj – Biblioteka
-21. `biblioteka`: Użyj – Sala
-22. `sala`: Użyj Klucz – Loch; Użyj – Loch
-23. `lochy`: Użyj – Cela
-24. `cela`: Użyj Mikstura – Duch; Użyj – Duch (odpowiedzi: 1, 1); Użyj – Lochy
-25. `lochy`: Użyj – Wrota (odpowiedzi: 3); Użyj – Wrota
-26. `skarbiec`: Podnieś – Korona; Użyj – Lochy
-27. `lochy`: Użyj – Sala
-28. `sala`: Użyj – Komnata
-29. `sypialnia`: Popchnij – Szafa; Użyj – Szafa
+1. `droga`: Podnieś – List; Idź – Do zamku
+2. `most`: Użyj List – Strażnik; Idź – Brama
+3. `dziedziniec`: Idź – Drzwi wieży
+4. `sala`: Idź – Biblioteka
+5. `biblioteka`: Pociągnij – Regał; Idź – Regał
+6. `pracownia`: Mów – Alchemik (odpowiedzi: 1, 1); Idź – Biblioteka
+7. `biblioteka`: Idź – Sala
+8. `sala`: Idź – Dziedziniec
+9. `dziedziniec`: Idź – Kuchnia
+10. `kuchnia`: Mów – Kucharka (odpowiedzi: 1, 1); Użyj Kluczyk – Spiżarnia; Idź – Spiżarnia
+11. `spizarnia`: Podnieś – Ser; Podnieś – Świeca; Idź – Kuchnia
+12. `kuchnia`: Idź – Dziedziniec
+13. `dziedziniec`: Idź – Stajnia
+14. `stajnia`: Użyj Ser – Koza; Podnieś – Hak; Idź – Dziedziniec
+15. `dziedziniec`: Użyj Hak – Studnia; Idź – Drzwi wieży
+16. `sala`: Idź – Kaplica
+17. `kaplica`: Pociągnij – Sznur; Pociągnij – Sznur; Pociągnij – Sznur; Użyj Świeca – Ołtarz; Użyj – Posąg; Idź – Sala
+18. `sala`: Idź – Biblioteka
+19. `biblioteka`: Idź – Regał
+20. `pracownia`: Użyj Pierścień – Alchemik; Idź – Biblioteka
+21. `biblioteka`: Idź – Sala
+22. `sala`: Użyj Klucz – Loch; Idź – Loch
+23. `lochy`: Idź – Cela
+24. `cela`: Użyj Mikstura – Duch; Mów – Duch (odpowiedzi: 1, 1); Idź – Lochy
+25. `lochy`: Mów – Wrota (odpowiedzi: 3); Idź – Wrota
+26. `skarbiec`: Podnieś – Korona; Idź – Lochy
+27. `lochy`: Idź – Sala
+28. `sala`: Idź – Komnata
+29. `sypialnia`: Popchnij – Szafa; Idź – Szafa
 30. `wieza`: Użyj Korona – Królowa
 
 ## Gdy coś nie działa

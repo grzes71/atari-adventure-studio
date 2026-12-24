@@ -18,8 +18,9 @@ def player(mini):
 
 def test_panel_shows_verbs_and_marks_the_selected_one(player):
     panel = player.read_panel()
-    assert panel[1].split() == ["Użyj", "Podnieś", "Otwórz", "Zamknij"]
-    assert panel[2].split() == ["Popchnij", "Pociągnij", "Daj", "Patrz"]
+    assert panel[1].split() == ["Idź", "Mów", "Użyj", "Podnieś"]
+    assert panel[2].split() == ["Otwórz", "Zamknij", "Popchnij", "Pociągnij"]
+    assert panel[3].split() == ["Daj", "Patrz"]
     row = player.emu.peek(abi.PANEL + 40, 40)
     assert all(code & 0x80 for code in row[1:10]) and not any(code & 0x80 for code in row[10:])
 
@@ -41,12 +42,12 @@ def test_hidden_hotspot_is_not_hovered(player):
 
 def test_clicking_a_verb_selects_it(player):
     player.verb("Otwórz")
-    assert player.state("VERB") == 2
+    assert player.state("VERB") == 4
     assert player.read_panel()[0].split() == ["Otwórz"]
 
 
 def test_cursor_stops_at_the_edges(player):
-    for dx, dy, corner in ((-1, -1, (0, 0)), (1, 1, (159, 191))):
+    for dx, dy, corner in ((-1, -1, (0, 0)), (1, 1, (159, 199))):
         player.emu.joystick(dx, dy, False)
         player.emu.frame(150)
         assert (player.state("CUR_X"), player.state("CUR_Y")) == corner
@@ -93,10 +94,10 @@ def test_inventory_shows_only_carried_items(mini):
     edit_json(mini / "items.json", lambda d: d.update(baton={"name": "Baton", "start": None}))
     with Player(build(mini), load_project(mini)) as player:
         player.wait_idle()
-        assert player.read_panel()[3].split() == []
+        assert player.read_panel()[4].split() == []
         player.emu.poke(abi.STATE["ITEMS"], bytes([abi.INVENTORY]))
         player.verb("Daj")
-        assert player.read_panel()[3].split() == ["Baton"]
+        assert player.read_panel()[4].split() == ["Baton"]
         player.item("baton")
         assert player.state("HELD") == 0
         assert player.read_panel()[0].split() == ["Daj", "Baton"]
@@ -118,7 +119,7 @@ def test_verb_of_two_words_is_shown_whole(mini):
             if target is None:
                 data["verbs"][0] = name
             else:
-                target[name] = target.pop("Użyj")
+                target[name] = target.pop("Idź")
         return change
 
     for file in ("project.json", "texts.json"):
@@ -154,3 +155,77 @@ def test_push_interrupted_by_a_text_does_not_move_the_cursor(play):
     player.wait_idle()
     player.emu.frame(5)
     assert player.state("CUR_X") == before
+
+
+# --- "go" is the verb chosen by itself ---------------------------------------
+
+
+def test_the_game_starts_with_go(player):
+    assert player.state("VERB") == abi.GO_VERB
+    assert player.read_panel()[0].split() == ["Idź"]
+
+
+def test_go_without_a_rule_only_walks(play):
+    player = play()
+    player.hotspot("drzwi")
+    player.wait_mode("WALKING")
+    assert player.wait_mode("IDLE", "TEXT") == "IDLE"
+    assert player.state("HERO_X") == player.project.rooms["pokoj"].hotspots[0].stand[0] * 4 + 2
+
+
+def test_go_runs_its_rule(play):
+    player = play(lambda r: r["hotspots"][0]["rules"].insert(0, {"verb": "Idź", "do": [{"set_flag": "ok"}]}))
+    player.hotspot("drzwi")
+    player.wait_mode("WALKING")
+    player.wait_idle()
+    assert player.flag("ok")
+
+
+@pytest.mark.parametrize("verb", ["Otwórz", "Mów", "Patrz"])
+def test_go_returns_after_each_order(play, verb):
+    player = play()
+    player.verb(verb)
+    player.hotspot("drzwi")
+    if player.wait_mode("IDLE", "TEXT") == "TEXT":
+        player.click()
+        player.wait_idle()
+    assert player.state("VERB") == abi.GO_VERB
+
+
+def test_go_returns_after_looking_at_a_carried_item(play):
+    player = play(lambda r: r.update(on_enter=[{"take": "klucz"}]))
+    player.verb("Patrz")
+    player.item("klucz")
+    player.wait_mode("TEXT")
+    player.click()
+    player.wait_idle()
+    assert player.state("VERB") == abi.GO_VERB
+
+
+def test_a_carried_item_clicked_with_go_is_used(play):
+    player = play(lambda r: r.update(on_enter=[{"take": "klucz"}]))
+    player.item("klucz")
+    player.emu.frame(2)
+    assert player.state("VERB") == abi.USE_VERB and player.state("HELD") == 0
+    assert player.read_panel()[0].split() == ["Użyj", "Klucz"]
+
+
+def test_the_empty_fields_beside_the_verbs_do_nothing(player):
+    player.move_to(100, 172)
+    player.click()
+    player.emu.frame(5)
+    assert player.state("VERB") == abi.GO_VERB and player.state("MODE") == abi.MODE["IDLE"]
+
+
+def test_twelve_items_fit_the_panel(mini):
+    names = [f"rzecz{letter}" for letter in "abcdefghijkl"]
+    edit_json(mini / "items.json", lambda d: d.update({name: {"name": name.title(), "start": None} for name in names[1:]}))
+    project = load_project(mini)
+    with Player(build(mini), project) as player:
+        player.wait_idle()
+        player.emu.poke(abi.STATE["ITEMS"], bytes([abi.INVENTORY] * 12))
+        player.verb("Daj")
+        rows = [row.split() for row in player.read_panel()[4:]]
+        assert [name for row in rows for name in row] == [item.name for item in project.items.values()]
+        player.item("rzeczl")
+        assert player.state("HELD") == 11

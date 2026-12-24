@@ -48,7 +48,7 @@
       "id": "karczma", "name": "Karczma", "rect": [3, 9, 6, 13], "stand": [5, 14], "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "W karczmie jeszcze się świeci."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "karczma", "at": [5, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "karczma", "at": [5, 14]}}]}
       ]
     },
     {
@@ -57,11 +57,12 @@
         {"verb": "Patrz", "if": [{"flag": "wieza_otwarta"}], "do": [{"say": "Otwarte. Schody prowadzą na górę."}]},
         {"verb": "Patrz", "do": [{"say": "Solidne dębowe drzwi. Bez klucza ani rusz."}]},
         {"verb": "Zamknij", "if": [{"flag": "wieza_otwarta"}], "do": [{"say": "Dopiero co je otworzyłem!"}]},
-        {"verb": null, "if": [{"flag": "wieza_otwarta"}], "do": [{"goto_room": {"room": "wieza", "at": [5, 14]}}]},
-        {"verb": "Użyj", "item": "klucz", "do": [{"set_flag": "wieza_otwarta"}, {"say": "Zamek zgrzytnął i puścił."}]},
-        {"verb": "Otwórz", "if": [{"has_item": "klucz"}], "do": [{"set_flag": "wieza_otwarta"}, {"say": "Klucz pasuje. Zamek zgrzytnął i puścił."}]},
-        {"verb": "Otwórz", "do": [{"say": "Zamknięte na klucz."}]},
-        {"verb": "Użyj", "do": [{"say": "Zamknięte na klucz."}]}
+        {"verb": "Idź", "if": [{"flag": "wieza_otwarta"}], "do": [{"goto_room": {"room": "wieza", "at": [5, 14]}}]},
+        {"verb": "Użyj", "item": "klucz", "if": [{"not_flag": "wieza_otwarta"}], "do": [{"set_flag": "wieza_otwarta"}, {"say": "Zamek zgrzytnął i puścił."}]},
+        {"verb": "Otwórz", "if": [{"has_item": "klucz"}, {"not_flag": "wieza_otwarta"}], "do": [{"set_flag": "wieza_otwarta"}, {"say": "Klucz pasuje. Zamek zgrzytnął i puścił."}]},
+        {"verb": "Otwórz", "if": [{"not_flag": "wieza_otwarta"}], "do": [{"say": "Zamknięte na klucz."}]},
+        {"verb": "Idź", "do": [{"say": "Zamknięte na klucz."}]},
+        {"verb": "Użyj", "if": [{"not_flag": "wieza_otwarta"}], "do": [{"say": "Zamknięte na klucz."}]}
       ]
     }
   ]

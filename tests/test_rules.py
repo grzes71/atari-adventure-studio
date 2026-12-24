@@ -61,7 +61,7 @@ def test_say_waits_for_the_button(play):
     player.click()
     player.wait_idle()
     assert player.flag("ok")
-    assert "Otwórz" in player.read_panel()[1]
+    assert "Otwórz" in player.read_panel()[2]
 
 
 def test_walk_action_moves_the_hero(play):
@@ -159,8 +159,8 @@ def test_hero_stands_and_faces_as_the_hotspot_says(play):
 
 def test_new_click_cancels_pending_rule(play):
     def two_flags(room):
-        room["hotspots"][2]["rules"] = [{"verb": "Użyj", "do": [{"set_flag": "otwarte"}]}]
-        room["hotspots"][1]["rules"] = [{"verb": "Użyj", "do": [{"set_flag": "ok"}]}]
+        room["hotspots"][2]["rules"] = [{"verb": "Idź", "do": [{"set_flag": "otwarte"}]}]
+        room["hotspots"][1]["rules"] = [{"verb": "Idź", "do": [{"set_flag": "ok"}]}]
 
     player = play(two_flags)
     player.hotspot("wyjscie")
@@ -199,7 +199,7 @@ def test_default_answer(play):
     player.verb("Popchnij")
     player.hotspot("drzwi")
     player.wait_mode("TEXT")
-    assert player.state("TEXT_ID") == abi.SHARED_TEXT + 4
+    assert player.state("TEXT_ID") == abi.SHARED_TEXT + 6
 
 
 def test_look_works_without_walking(play):
@@ -251,7 +251,7 @@ def test_unreachable_hotspot_gives_the_default_answer(play):
     player.verb("Podnieś")
     player.hotspot("klucz")
     player.wait_mode("TEXT")
-    assert player.state("TEXT_ID") == abi.SHARED_TEXT + 1 and not player.has("klucz")
+    assert player.state("TEXT_ID") == abi.SHARED_TEXT + 3 and not player.has("klucz")
 
 
 # --- objects and rooms -------------------------------------------------------
@@ -266,7 +266,7 @@ def test_picked_up_item_disappears(play):
     assert player.emu.peek(abi.SCREEN + 16 * 40 + 30) == background
     player.click()
     player.wait_idle()
-    assert "Klucz" in player.read_panel()[3]
+    assert "Klucz" in player.read_panel()[4]
 
 
 def test_object_state_survives_room_change(play):

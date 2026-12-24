@@ -135,8 +135,8 @@ class Player:
 
     def item(self, name: str) -> None:
         carried = [item for item in self.project.items if self.has(item)]
-        self._field(carried.index(name), 3)
+        self._field(carried.index(name), 4)
 
     def read_panel(self) -> list[str]:
-        codes = self.emu.peek(abi.PANEL, 240)
-        return [_decode(codes[i : i + 40]) for i in range(0, 240, 40)]
+        codes = self.emu.peek(abi.PANEL, 280)
+        return [_decode(codes[i : i + 40]) for i in range(0, 280, 40)]

@@ -25,7 +25,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Wyjście do kuchni."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "kuchnia", "at": [35, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "kuchnia", "at": [35, 14]}}]}
       ]
     },
     {

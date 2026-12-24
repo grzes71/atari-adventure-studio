@@ -26,7 +26,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Droga do lasu i dalej, do domu."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "droga", "at": [35, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "droga", "at": [35, 14]}}]}
       ]
     },
     {
@@ -57,7 +57,7 @@
             {"say": "Królewska pieczęć! Podnieść kratę!"}
           ]
         },
-        {"verb": null, "do": [{"dialog": "straznik"}]}
+        {"verb": "Mów", "do": [{"dialog": "straznik"}]}
       ]
     },
     {
@@ -78,11 +78,15 @@
         {"verb": "Patrz", "if": [{"flag": "brama_otwarta"}], "do": [{"say": "Krata w górze. Droga wolna."}]},
         {"verb": "Patrz", "do": [{"say": "Ciężka żelazna krata."}]},
         {
-          "verb": null,
+          "verb": "Idź",
           "if": [{"flag": "brama_otwarta"}],
           "do": [{"goto_room": {"room": "dziedziniec", "at": [11, 14]}}]
         },
-        {"verb": null, "do": [{"say": "Krata opuszczona. Strażnik nawet nie drgnął."}]}
+        {
+          "verb": null,
+          "if": [{"not_flag": "brama_otwarta"}],
+          "do": [{"say": "Krata opuszczona. Strażnik nawet nie drgnął."}]
+        }
       ]
     }
   ]

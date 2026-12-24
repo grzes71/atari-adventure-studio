@@ -13,7 +13,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Wyjście do wielkiej sali."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "sala", "at": [10, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "sala", "at": [10, 14]}}]}
       ]
     },
     {
@@ -74,7 +74,7 @@
         },
         {"verb": "Patrz", "do": [{"say": "Kamienny rycerz. Coś ściska w dłoni."}]},
         {
-          "verb": null,
+          "verb": "Użyj",
           "if": [{"var_eq": ["uderzenia", 3]}],
           "do": [
             {"set_flag": "ma_zelazny"},
@@ -84,7 +84,20 @@
             {"say": "Rycerz otworzył dłoń. Mam stary klucz."}
           ]
         },
-        {"verb": null, "if": [{"not_flag": "ma_zelazny"}], "do": [{"say": "Zimny kamień. Rycerz śpi."}]}
+        {
+          "verb": "Podnieś",
+          "if": [{"var_eq": ["uderzenia", 3]}],
+          "do": [
+            {"set_flag": "ma_zelazny"},
+            {"set_var": ["uderzenia", 0]},
+            {"take": "zelazny"},
+            {"sound": "klucz"},
+            {"say": "Rycerz otworzył dłoń. Mam stary klucz."}
+          ]
+        },
+        {"verb": "Mów", "if": [{"not_flag": "ma_zelazny"}], "do": [{"say": "Zimny kamień. Rycerz śpi."}]},
+        {"verb": "Użyj", "if": [{"not_flag": "ma_zelazny"}], "do": [{"say": "Zimny kamień. Rycerz śpi."}]},
+        {"verb": "Podnieś", "if": [{"not_flag": "ma_zelazny"}], "do": [{"say": "Zimny kamień. Rycerz śpi."}]}
       ]
     }
   ]

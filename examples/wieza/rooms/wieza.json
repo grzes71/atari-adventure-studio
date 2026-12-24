@@ -46,7 +46,7 @@
       "id": "schody", "name": "Schody", "rect": [2, 8, 7, 13], "stand": [5, 14], "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Schody w dół."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "podworze", "at": [33, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "podworze", "at": [33, 14]}}]}
       ]
     }
   ]

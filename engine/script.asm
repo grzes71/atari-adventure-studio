@@ -342,7 +342,6 @@ done    rts
         jmp run_script
 .endp
 
-LOOK_VERB = 7
 
 ; Handles a click on the hotspot in HOVER.
 .proc use_hotspot
@@ -386,7 +385,7 @@ arrived lda spot
         sta ptr
         tya
         ora ptr
-        beq default             ; no rules
+        beq nothing             ; no rules
         tya
         clc
         adc #>ROOM_BLOCK
@@ -394,7 +393,7 @@ arrived lda spot
 next    ldy #0
         lda (ptr),y
         cmp #NONE
-        beq default
+        beq nothing
         iny
         cmp #ANY_VERB
         bne exact
@@ -432,9 +431,11 @@ skip    lda ptr
         scc:inc ptr+1
         jmp next
 
+nothing lda VERB
+        cmp #GO_VERB
+        beq finish              ; the hero has come, there is nothing to add
 default jsr default_answer
-finish  lda #NONE
-        sta HELD
+finish  jsr reset_orders
         lda #WALK_DONE
         sta walk_result
 done    rts
