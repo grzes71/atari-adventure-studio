@@ -24,6 +24,7 @@ from ..preview.watcher import Watcher
 from ..preview.wheel import ignore_wheel
 from ..preview.window import PreviewWindow
 from .analyst import Analyst
+from .background import Background
 from .canvas import RoomCanvas
 from .dialog_view import DialogView, nodes_with
 from .document import Document
@@ -31,6 +32,7 @@ from .game_view import GameView
 from .games import remember_game
 from .forms import FORMS, MapForm, ObjectForm, RoomForm
 from .layers import LAYERS, NEW_COLORS, cut_prefab, unique
+from .memory import Built, count_memory, export_game
 from .prefab_editor import CharsetView, PrefabView
 from .rules_view import RulesView, places_of
 from .sound_view import SoundView
@@ -107,6 +109,11 @@ class EditorWindow(QMainWindow):
         self.analyst.finished.connect(self._analysed)
         self.analysis_clock = QTimer(self, singleShot=True, interval=ANALYSIS_DELAY)
         self.analysis_clock.timeout.connect(lambda: self.analyst.start(self.checked))
+        self.builder = Background(self)
+        self.builder.finished.connect(self._built)
+        self.game_view.memory.counted.connect(self.count_memory)
+        self._building: Project | None = None  # the version of the game that is being built
+        self._exporting = False
         self.watcher = Watcher(document.root)
         self.watch_clock = QTimer(self, interval=WATCH_PERIOD)
         self.watch_clock.timeout.connect(self.check_files)
@@ -169,6 +176,7 @@ class EditorWindow(QMainWindow):
         self.save_action = self._action("Zapisz", self.save, QKeySequence.Save)
         self.run_action = self._action("Uruchom tu (F5)", self.run_game, "F5")
         self.run_action.setToolTip("Zapisz i uruchom grę od tej lokacji")
+        self.export_action = self._action("Eksportuj .xex…", self.export)
         self.undo_action = self._action("Cofnij", lambda: self._step(self.document.undo), QKeySequence.Undo)
         self.redo_action = self._action("Ponów", lambda: self._step(self.document.redo), QKeySequence.Redo)
         self.new_room_action = self._action("Nowa lokacja…", self.new_room)
@@ -191,7 +199,7 @@ class EditorWindow(QMainWindow):
         self.game_menu.addAction(self._action("Nowa gra…", lambda: self.open_other(ask_new_game(self))))
         self.game_menu.addAction(self._action("Otwórz…", lambda: self.open_other(ask_open_game(self)), QKeySequence.Open))
         self.game_menu.addSeparator()
-        self.game_menu.addActions([self.save_action, self.run_action])
+        self.game_menu.addActions([self.save_action, self.run_action, self.export_action])
         self.game_menu.addSeparator()
         self.game_menu.addAction(self._action("Zamknij", self.close))
         edit_menu = self.menuBar().addMenu("&Edycja")
@@ -245,6 +253,10 @@ class EditorWindow(QMainWindow):
     def ask_files(self, title: str, pattern: str) -> list[Path]:
         names, _ = QFileDialog.getOpenFileNames(self, title, "", pattern)
         return [Path(name) for name in names]
+
+    def ask_export(self, name: str) -> Path | None:
+        path, _ = QFileDialog.getSaveFileName(self, "Eksportuj grę", name, "Program Atari (*.xex)")
+        return Path(path) if path else None
 
     def _ask(self, text: str, buttons: dict[str, str], default: str) -> str:
         """One of the keys of `buttons`; closing the box means the default."""
@@ -689,6 +701,38 @@ class EditorWindow(QMainWindow):
         self.preview.raise_()
         self.preview.activateWindow()
 
+    def count_memory(self) -> None:
+        self._begin_building(count_memory, self.document.project)
+
+    def export(self) -> None:
+        """Save, then build the game and put it in the chosen place."""
+        problems = self.document.problems()
+        if problems:
+            self.tell(f"Najpierw popraw błędy w grze. Pierwszy z nich:\n\n{problems[0]}")
+            return
+        target = self.ask_export(str(self.document.root / f"{self.document.root.name}.xex"))
+        if target and self.save():
+            self.statusBar().showMessage("Buduję grę…")
+            self._begin_building(export_game, self.document.root, target)
+
+    def _begin_building(self, function, *args) -> None:
+        self._building = self.document.project
+        self._exporting = function is export_game
+        self.export_action.setEnabled(False)
+        self.game_view.memory.show_busy()
+        self.builder.run(function, *args)
+
+    def _built(self, built: Built | None) -> None:
+        built = built or Built(None, "Budowanie zostało przerwane, być może zabrakło pamięci.")
+        self.export_action.setEnabled(True)
+        self.game_view.memory.show_built(built, self._building)
+        if built.exported:
+            size = built.exported.stat().st_size / 1024
+            self.statusBar().showMessage(f"Zapisano {built.exported.name} ({size:.0f} KB)", 10000)
+        elif self._exporting:
+            self.statusBar().clearMessage()
+            self.tell(f"Nie udało się wyeksportować gry.\n\n{built.problem}")
+
     def open_other(self, root: Path | None) -> None:
         """Another game in place of this one."""
         if root is None:
@@ -717,6 +761,7 @@ class EditorWindow(QMainWindow):
         self.analysis_clock.stop()
         self.analyst.stop()
         self.sound_view.close_sound()
+        self.builder.stop()
         if self.preview:
             self.preview.close()
         super().closeEvent(event)
