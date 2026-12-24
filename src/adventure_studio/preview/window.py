@@ -12,11 +12,15 @@ from ..emulator import SCREEN_HEIGHT, SCREEN_WIDTH
 from ..errors import ProjectError
 from .session import Session
 from .state_panel import StatePanel
+from .watcher import Watcher
 
 MARGIN = 24  # the emulator adds this many empty columns on each side
 WIDTH, HEIGHT = SCREEN_WIDTH - 2 * MARGIN, SCREEN_HEIGHT
 MAX_CATCH_UP = 3  # frames run at once after a delay; the rest are dropped
 PANEL_PERIOD = 0.2
+WATCH_PERIOD = 500  # ms
+ERROR = "background: #8c1c13; color: white; padding: 8px;"
+BUSY = "background: #22577a; color: white; padding: 8px;"
 
 KEYS = {
     Qt.Key_Left: "left", Qt.Key_A: "left",
@@ -77,14 +81,13 @@ class Screen(QWidget):
 
 
 class PreviewWindow(QMainWindow):
-    def __init__(self, session: Session, room: str | None = None):
+    def __init__(self, session: Session, room: str | None = None, start: bool = True):
         super().__init__()
         self.session = session
         self.start_room = room
         self.screen = Screen(session)
         self.panel = StatePanel()
         self.error = QLabel(wordWrap=True, visible=False, textInteractionFlags=Qt.TextSelectableByMouse)
-        self.error.setStyleSheet("background: #8c1c13; color: white; padding: 8px;")
 
         layout = QVBoxLayout(self.screen)  # over the picture, so that it keeps its size
         layout.setContentsMargins(0, 0, 0, 0)
@@ -102,7 +105,12 @@ class PreviewWindow(QMainWindow):
         self._panel_due = 0.0
         self.resize(WIDTH * 2 + 300, HEIGHT * 2 + 60)
         self.screen.setFocus()
-        self.restart(room)
+        self.watcher = Watcher(session.root)
+        self.watch_clock = QTimer(self, interval=WATCH_PERIOD)
+        self.watch_clock.timeout.connect(self.check_files)
+        self.watch_clock.start()
+        if start:
+            self.restart(room)
 
     def _add_toolbar(self) -> None:
         bar = self.addToolBar("Podgląd")
@@ -136,12 +144,17 @@ class PreviewWindow(QMainWindow):
 
     def restart(self, room: str | None) -> None:
         """Build and start again; on an error the old game goes on."""
+        self.watcher.mark()  # before building, so that later changes count
+        self.show_message("Buduję grę…", BUSY)
+        self.error.repaint()
         try:
             self.session.restart(room)
         except (ProjectError, RuntimeError, OSError) as error:
             self.show_error(str(error))
         else:
             self.start_room = room
+            self.session.paused = False
+            self.pause_action.setChecked(False)
             self.show_error("")
             self._show_project()
         if self.session.emulator:
@@ -155,6 +168,16 @@ class PreviewWindow(QMainWindow):
         self.rooms.setCurrentText(self.start_room or project.config.start.room)
         self.panel.set_project(project)
         self._panel_due = 0.0
+
+    def check_files(self) -> None:
+        """Restart in the current room after the project's files have changed."""
+        if not self.watcher.changed():
+            return
+        state = self.session.state
+        room = state.room if state else self.start_room
+        if room and not (self.session.root / f"rooms/{room}.json").exists():
+            room = None
+        self.restart(room)
 
     def start_clock(self) -> None:
         self._due = time.perf_counter()
@@ -188,6 +211,10 @@ class PreviewWindow(QMainWindow):
         return True
 
     def show_error(self, text: str) -> None:
+        self.show_message(text, ERROR)
+
+    def show_message(self, text: str, style: str) -> None:
+        self.error.setStyleSheet(style)
         self.error.setText(text)
         self.error.setVisible(bool(text))
 
@@ -207,6 +234,7 @@ class PreviewWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:
         self.clock.stop()
+        self.watch_clock.stop()
         self.session.close()
         super().closeEvent(event)
 
@@ -215,6 +243,8 @@ def run(session: Session, room: str | None = None) -> int:
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication(["aas"])
-    window = PreviewWindow(session, room)
+    window = PreviewWindow(session, room, start=False)
     window.show()
+    app.processEvents()  # the first build may take a while, so the window comes first
+    window.restart(room)
     return app.exec()

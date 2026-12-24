@@ -171,3 +171,86 @@ def test_preview_command(app, mini, monkeypatch):
     [window] = [w for w in opened if isinstance(w, PreviewWindow) and w.isVisible()]
     assert window.rooms.currentText() == "sien" and "Mini" in window.windowTitle()
     window.close()
+
+
+# --- reloading ---------------------------------------------------------------
+
+
+def settle(window):
+    """The files are checked twice: once to see a change, once to see that it has ended."""
+    window.check_files()
+    window.check_files()
+
+
+def test_saved_file_restarts_the_game_in_the_same_room(window, mini):
+    window.restart("sien")
+    window.clock.stop()
+    advance_until(window, lambda state: state.mode == "IDLE")
+    old = window.session.emulator
+    settle(window)
+    assert window.session.emulator is old
+    edit_json(mini / "rooms/sien.json", lambda r: r.update(on_enter=[{"set_flag": "ok"}]))
+    window.check_files()
+    assert window.session.emulator is old  # the editor may still be writing
+    window.check_files()
+    assert window.session.emulator is not old
+    advance_until(window, lambda state: state.mode == "IDLE")
+    assert window.session.state.room == "sien" and window.session.state.flags["ok"]
+
+
+def test_broken_file_shows_an_error_until_it_is_fixed(window, mini):
+    good = (mini / ROOM).read_text(encoding="utf-8")
+    (mini / ROOM).write_text("{", encoding="utf-8")
+    settle(window)
+    assert window.error.isVisible() and "rooms/pokoj.json" in window.error.text()
+    window.advance()
+    assert window.session.state.mode == "IDLE"
+    (mini / ROOM).write_text(good, encoding="utf-8")
+    settle(window)
+    assert not window.error.isVisible()
+
+
+def test_new_and_deleted_files_count_and_build_does_not(window, mini):
+    old = window.session.emulator
+    (mini / "build").mkdir(exist_ok=True)
+    (mini / "build/cokolwiek.txt").write_text("x", encoding="utf-8")
+    settle(window)
+    assert window.session.emulator is old
+    (mini / "prefabs/nowy.json").write_text((mini / "prefabs/klucz.json").read_text(encoding="utf-8"), encoding="utf-8")
+    settle(window)
+    second = window.session.emulator
+    assert second is not old
+    (mini / "prefabs/nowy.json").unlink()
+    settle(window)
+    assert window.session.emulator is not second
+
+
+def test_deleted_room_starts_the_game_from_the_beginning(window, mini):
+    window.restart("sien")
+    window.clock.stop()
+    advance_until(window, lambda state: state.mode == "IDLE")
+    (mini / "rooms/sien.json").unlink()
+    edit_json(mini / ROOM, lambda r: r["hotspots"].pop())
+    settle(window)
+    advance_until(window, lambda state: state.mode == "IDLE")
+    assert window.session.state.room == "pokoj" and not window.error.isVisible()
+
+
+def test_files_are_checked_by_a_timer(window, mini):
+    old = window.session.emulator
+    edit_json(mini / ROOM, lambda r: r.update(on_enter=[{"set_flag": "ok"}]))
+    QTest.qWait(1600)
+    window.clock.stop()
+    assert window.session.emulator is not old
+
+
+def test_project_fixed_after_a_broken_start_opens(app, mini):
+    good = (mini / "project.json").read_text(encoding="utf-8")
+    (mini / "project.json").write_text("{", encoding="utf-8")
+    window = PreviewWindow(Session(mini))
+    window.show()
+    (mini / "project.json").write_text(good, encoding="utf-8")
+    settle(window)
+    window.clock.stop()
+    advance_until(window, lambda state: state.mode == "IDLE")
+    window.close()

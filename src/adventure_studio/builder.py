@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 import subprocess
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import abi
-from .assets import encode_text, render_map, zx0_pack
+from .assets import encode_text, render_map, zx0_pack, zx0_unpack
 from .emulator import find_mads
 from .errors import ProjectError
 from .logic import compile_room, shared_text_id, shared_texts, used_animations
@@ -71,7 +72,27 @@ def _label(text: str, file: str) -> bytes:
     return encoded
 
 
-def _pack(project: Project) -> tuple[_Data, MemoryReport]:
+class _Packer:
+    """zx0_pack with the results kept on disk, because packing a room takes about a second."""
+
+    def __init__(self, cache: Path):
+        self.cache = cache
+        cache.mkdir(parents=True, exist_ok=True)
+
+    def __call__(self, data: bytes) -> bytes:
+        file = self.cache / hashlib.sha256(data).hexdigest()
+        try:
+            packed = file.read_bytes()
+            if zx0_unpack(packed) == data:
+                return packed
+        except (OSError, IndexError):
+            pass
+        packed = zx0_pack(data)
+        file.write_bytes(packed)
+        return packed
+
+
+def _pack(project: Project, pack: _Packer) -> tuple[_Data, MemoryReport]:
     data = _Data()
     config, items = project.config, list(project.items)
     rooms = list(project.rooms)
@@ -81,7 +102,7 @@ def _pack(project: Project) -> tuple[_Data, MemoryReport]:
         _label(item.name, "items.json")
     texts = shared_texts(project)
     data.table("VERB_LABELS", verbs)
-    data.table("FONT_PACKED", zx0_pack((ENGINE_DIR / "font.fnt").read_bytes()))
+    data.table("FONT_PACKED", pack((ENGINE_DIR / "font.fnt").read_bytes()))
     data.pointers("SHARED", [data.add(encode_text(text, file="texts.json")) for text in texts])
 
     data.symbols["ITEM_COUNT"] = len(items)
@@ -121,13 +142,13 @@ def _pack(project: Project) -> tuple[_Data, MemoryReport]:
     charset_sizes, room_sizes = {}, {}
     addresses = []
     for name, charset in project.charsets.items():
-        packed = zx0_pack(charset)
+        packed = pack(charset)
         charset_sizes[name] = len(packed)
         addresses.append(data.add(packed))
     data.pointers("CHARSET", addresses)
     maps, blocks = [], []
     for name in rooms:
-        packed_map, packed_block = zx0_pack(render_map(name, project)), zx0_pack(compile_room(name, project))
+        packed_map, packed_block = pack(render_map(name, project)), pack(compile_room(name, project))
         room_sizes[name] = len(packed_map) + len(packed_block)
         maps.append(data.add(packed_map))
         blocks.append(data.add(packed_block))
@@ -157,7 +178,7 @@ def build(root: Path, start_room: str | None = None, out: Path | None = None) ->
     project = load_project(root)
     if start_room is not None:
         project = _starting_in(start_room, project)
-    data, sizes = _pack(project)
+    data, sizes = _pack(project, _Packer(root / "build/cache"))
     out = Path(out).resolve() if out else root / "build"
     out.mkdir(parents=True, exist_ok=True)
     abi.write_inc(out / "abi.inc")
