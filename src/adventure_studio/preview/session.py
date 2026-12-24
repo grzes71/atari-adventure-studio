@@ -7,7 +7,7 @@ from pathlib import Path
 from .. import abi
 from ..builder import build
 from ..emulator import Emulator, EmulatorError, Frame
-from ..game_state import GameState
+from ..game_state import INVENTORY_NAME, GameState, flag_poke, item_poke, var_poke
 from ..model import Project
 from .keys import Keys
 
@@ -23,6 +23,20 @@ def _skip_boot(emulator: Emulator) -> None:
         emulator.frame()
 
 
+def _restore(state: GameState, emulator: Emulator, project: Project) -> None:
+    """Set what still exists in the project. The engine is just unpacking the first room, so its
+    objects and its script will already see these values."""
+    for name, value in state.flags.items():
+        if name in project.config.flags:
+            emulator.poke(*flag_poke(project, name, value, emulator.peek(abi.STATE["FLAGS"], abi.STATE_SIZE)))
+    for name, value in state.vars.items():
+        if name in project.config.vars:
+            emulator.poke(*var_poke(project, name, value))
+    for name, place in state.items.items():
+        if name in project.items and (place in project.rooms or place in (None, INVENTORY_NAME)):
+            emulator.poke(*item_poke(project, name, place))
+
+
 class Session:
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
@@ -34,11 +48,16 @@ class Session:
         self._frame: Frame | None = None
         self._frame_time = 1 / 50
 
-    def restart(self, room: str | None = None) -> None:
-        """Build and start the game, in `room` if given. When it fails, the old game goes on."""
+    def restart(self, room: str | None = None, keep: GameState | None = None) -> None:
+        """Build and start the game, in `room` if given, with the flags, variables and items of `keep`.
+
+        When it fails, the old game goes on.
+        """
         result = build(self.root, start_room=room, out=self.root / "build/podglad")
         emulator = Emulator(result.xex, pal=self.pal)
         _skip_boot(emulator)
+        if keep:
+            _restore(keep, emulator, result.project)
         self.close()
         self.project, self.emulator, self._frame = result.project, emulator, None
         self._frame_time = 1 / 50 if self.pal else 1 / 60
@@ -52,6 +71,16 @@ class Session:
     @property
     def state(self) -> GameState | None:
         return self._frame and GameState.read(self._frame.state, self.project)
+
+    def set_flag(self, name: str, value: bool) -> None:
+        state = self.emulator.peek(abi.STATE["FLAGS"], abi.STATE_SIZE)
+        self.emulator.poke(*flag_poke(self.project, name, value, state))
+
+    def set_var(self, name: str, value: int) -> None:
+        self.emulator.poke(*var_poke(self.project, name, value))
+
+    def move_item(self, name: str, place: str | None) -> None:
+        self.emulator.poke(*item_poke(self.project, name, place))
 
     def step(self) -> Frame:
         if self.emulator is None:

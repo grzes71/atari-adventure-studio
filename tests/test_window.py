@@ -254,3 +254,78 @@ def test_project_fixed_after_a_broken_start_opens(app, mini):
     window.clock.stop()
     advance_until(window, lambda state: state.mode == "IDLE")
     window.close()
+
+
+# --- editing the state -------------------------------------------------------
+
+
+def edit_state(window):
+    window.panel.flags["otwarte"].click()
+    window.panel.vars["licznik"].setValue(77)
+    window.panel.items["klucz"].setCurrentText("ekwipunek")
+    window.panel.items["klucz"].textActivated.emit("ekwipunek")
+    window.advance()
+
+
+def test_panel_changes_the_game(window):
+    window.panel.show_state(window.session.state)
+    edit_state(window)
+    state = window.session.state
+    assert state.flags == {"otwarte": True, "ok": False}
+    assert state.vars == {"licznik": 77} and state.items == {"klucz": "ekwipunek"}
+    window.panel.flags["otwarte"].click()
+    window.advance()
+    assert not window.session.state.flags["otwarte"]
+
+
+def test_showing_the_state_does_not_change_the_game(window):
+    pokes = []
+    window.session.emulator.poke = lambda *args: pokes.append(args)
+    window.panel.show_state(window.session.state)
+    assert pokes == []
+
+
+def test_room_reloaded_with_the_state_shows_the_right_objects(window):
+    door = abi.SCREEN + 10 * 40 + 4
+    edit_state(window)
+    assert window.session.emulator.peek(door) == b"\x05"
+    window.keep_action.trigger()
+    advance_until(window, lambda state: state.mode == "IDLE")
+    assert window.session.emulator.peek(door) == b"\x11"
+    state = window.session.state
+    assert state.flags["otwarte"] and state.vars["licznik"] == 77 and state.items["klucz"] == "ekwipunek"
+
+
+def test_state_is_there_before_the_room_script(window, mini):
+    script = [{"if": [{"flag": "otwarte"}], "then": [{"set_flag": "ok"}]}]
+    edit_json(mini / ROOM, lambda r: r.update(on_enter=script))
+    edit_state(window)
+    window.keep_action.trigger()
+    advance_until(window, lambda state: state.mode == "IDLE")
+    assert window.session.state.flags["ok"]
+
+
+def test_changed_files_keep_the_state(window, mini):
+    edit_state(window)
+    edit_json(mini / "project.json", lambda c: c["flags"].insert(0, "nowa"))
+    settle(window)
+    advance_until(window, lambda state: state.mode == "IDLE")
+    state = window.session.state
+    assert state.flags == {"nowa": False, "otwarte": True, "ok": False} and state.vars["licznik"] == 77
+
+
+def test_item_from_a_deleted_room_starts_where_the_project_says(window, mini):
+    window.session.emulator.poke(abi.STATE["ITEMS"], b"\x01")  # the second room
+    window.advance()
+    (mini / "rooms/sien.json").unlink()
+    edit_json(mini / ROOM, lambda r: r["hotspots"].pop())
+    settle(window)
+    advance_until(window, lambda state: state.mode == "IDLE")
+    assert window.session.state.items["klucz"] == "pokoj" and not window.error.isVisible()
+
+
+def test_starting_over_forgets_the_state(window):
+    edit_state(window)
+    window.start_action.trigger()
+    advance_until(window, lambda state: state.mode == "IDLE")
+    assert not window.session.state.flags["otwarte"] and window.session.state.items["klucz"] == "pokoj"

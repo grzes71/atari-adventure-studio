@@ -8,10 +8,11 @@ from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtGui import QAction, QImage, QPainter
 from PySide6.QtWidgets import QComboBox, QDockWidget, QLabel, QMainWindow, QSizePolicy, QVBoxLayout, QWidget
 
-from ..emulator import SCREEN_HEIGHT, SCREEN_WIDTH
+from ..emulator import SCREEN_HEIGHT, SCREEN_WIDTH, EmulatorError
 from ..errors import ProjectError
+from ..game_state import GameState
 from .session import Session
-from .state_panel import StatePanel
+from .state_panel import NOWHERE_NAME, StatePanel
 from .watcher import Watcher
 
 MARGIN = 24  # the emulator adds this many empty columns on each side
@@ -87,6 +88,11 @@ class PreviewWindow(QMainWindow):
         self.start_room = room
         self.screen = Screen(session)
         self.panel = StatePanel()
+        self.panel.flag_edited.connect(lambda name, value: self._edit(session.set_flag, name, value))
+        self.panel.var_edited.connect(lambda name, value: self._edit(session.set_var, name, value))
+        self.panel.item_edited.connect(
+            lambda name, place: self._edit(session.move_item, name, None if place == NOWHERE_NAME else place)
+        )
         self.error = QLabel(wordWrap=True, visible=False, textInteractionFlags=Qt.TextSelectableByMouse)
 
         layout = QVBoxLayout(self.screen)  # over the picture, so that it keeps its size
@@ -128,9 +134,11 @@ class PreviewWindow(QMainWindow):
         self.start_action = action("Od początku", lambda: self.restart(None))
         bar.addWidget(QLabel(" Lokacja: "))
         self.rooms = QComboBox(focusPolicy=Qt.NoFocus, sizeAdjustPolicy=QComboBox.AdjustToContents)
-        self.rooms.textActivated.connect(self.restart)
+        self.rooms.textActivated.connect(lambda room: self.restart(room))
         bar.addWidget(self.rooms)
         self.reload_action = action("Wczytaj ponownie", lambda: self.restart(self.start_room), "F5")
+        self.keep_action = action("Wczytaj ze stanem", self.restart_here, "F6")
+        self.keep_action.setToolTip("Wczytaj bieżącą lokację, zachowując flagi, zmienne i przedmioty")
         self.pause_action = action("Pauza", self._pause, "P", checkable=True)
         self.ntsc_action = action("NTSC", self._change_system, checkable=True)
         self.zoom = QComboBox(focusPolicy=Qt.NoFocus)
@@ -142,13 +150,13 @@ class PreviewWindow(QMainWindow):
 
     # --- running the game ----------------------------------------------------
 
-    def restart(self, room: str | None) -> None:
+    def restart(self, room: str | None, keep: GameState | None = None) -> None:
         """Build and start again; on an error the old game goes on."""
         self.watcher.mark()  # before building, so that later changes count
         self.show_message("Buduję grę…", BUSY)
         self.error.repaint()
         try:
-            self.session.restart(room)
+            self.session.restart(room, keep)
         except (ProjectError, RuntimeError, OSError) as error:
             self.show_error(str(error))
         else:
@@ -170,14 +178,17 @@ class PreviewWindow(QMainWindow):
         self._panel_due = 0.0
 
     def check_files(self) -> None:
-        """Restart in the current room after the project's files have changed."""
-        if not self.watcher.changed():
-            return
+        """Load the changed project; the game goes on in the same room."""
+        if self.watcher.changed():
+            self.restart_here()
+
+    def restart_here(self) -> None:
+        """Start in the current room with the current flags, variables and items."""
         state = self.session.state
         room = state.room if state else self.start_room
         if room and not (self.session.root / f"rooms/{room}.json").exists():
             room = None
-        self.restart(room)
+        self.restart(room, state)
 
     def start_clock(self) -> None:
         self._due = time.perf_counter()
@@ -209,6 +220,13 @@ class PreviewWindow(QMainWindow):
             self._panel_due = now + PANEL_PERIOD
             self.panel.show_state(self.session.state)
         return True
+
+    def _edit(self, change, *values) -> None:
+        if self.session.emulator:
+            try:
+                change(*values)
+            except EmulatorError:
+                pass  # the next frame reports it
 
     def show_error(self, text: str) -> None:
         self.show_message(text, ERROR)

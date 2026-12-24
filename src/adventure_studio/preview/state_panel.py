@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from functools import partial
+
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFormLayout, QGroupBox, QLabel, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
 )
@@ -19,6 +21,10 @@ HIGHLIGHT_UPDATES = 8  # how long a change stays marked
 
 
 class StatePanel(QScrollArea):
+    flag_edited = Signal(str, bool)
+    var_edited = Signal(str, int)
+    item_edited = Signal(str, str)
+
     def __init__(self):
         super().__init__()
         self.setWidgetResizable(True)
@@ -40,19 +46,25 @@ class StatePanel(QScrollArea):
         self.room, self.mode, self.hero = QLabel(), QLabel(), QLabel()
         self._group(layout, "Gra", {"Lokacja": self.room, "Tryb": self.mode, "Bohater": self.hero})
 
-        self.flags = {name: QCheckBox() for name in project.config.flags}
+        self.flags = {name: QCheckBox(focusPolicy=Qt.NoFocus) for name in project.config.flags}
+        for name, box in self.flags.items():
+            box.toggled.connect(partial(self.flag_edited.emit, name))
         self._group(layout, "Flagi", self.flags)
 
-        self.vars = {name: QSpinBox(maximum=255) for name in project.config.vars}
+        self.vars = {
+            name: QSpinBox(maximum=255, keyboardTracking=False, focusPolicy=Qt.ClickFocus)
+            for name in project.config.vars
+        }
+        for name, box in self.vars.items():
+            box.valueChanged.connect(partial(self.var_edited.emit, name))
         self._group(layout, "Zmienne", self.vars)
 
-        self.items = {name: QComboBox() for name in project.items}
-        for box in self.items.values():
+        self.items = {name: QComboBox(focusPolicy=Qt.NoFocus) for name in project.items}
+        for name, box in self.items.items():
             box.addItems([NOWHERE_NAME, INVENTORY_NAME, *project.rooms])
+            box.textActivated.connect(partial(self.item_edited.emit, name))
         self._group(layout, "Przedmioty", self.items)
 
-        for control in [*self.flags.values(), *self.vars.values(), *self.items.values()]:
-            control.setEnabled(False)
         layout.addStretch()
         self.setWidget(content)
 
