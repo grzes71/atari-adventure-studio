@@ -1,35 +1,12 @@
 import pytest
 
 from adventure_studio import abi
-from adventure_studio.builder import build
 from adventure_studio.logic import shared_text_id
 from adventure_studio.model import ProjectError, load_project
-from adventure_studio.player import Player
-from conftest import edit_json
+from conftest import ROOM, edit_json
 
-ROOM = "rooms/pokoj.json"
 DOOR_CELL = 10 * 40 + 4
 CLOSED, OPEN = 5, 17
-
-
-@pytest.fixture
-def play(mini):
-    players = []
-
-    def run(change=None, do=None, room=ROOM, wait="IDLE") -> Player:
-        if do is not None:
-            edit_json(mini / ROOM, lambda r: r["hotspots"][0].update(rules=[{"verb": "Otwórz", "do": do}]))
-        if change:
-            edit_json(mini / room, change)
-        player = Player(build(mini), load_project(mini))
-        players.append(player)
-        player.wait_mode(wait)
-        player.emu.frame(2)
-        return player
-
-    yield run
-    for player in players:
-        player.emu.close()
 
 
 def open_door(player):

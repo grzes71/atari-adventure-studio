@@ -289,10 +289,6 @@ old     dta 0
 done    rts
 .endp
 
-.proc do_dialog
-        jmp fetch
-.endp
-
 .proc do_goto_room
         jsr fetch
         sta pending_room

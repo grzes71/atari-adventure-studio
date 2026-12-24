@@ -150,6 +150,7 @@ done    rts
         icl 'text.asm'
         icl 'hero.asm'
         icl 'script.asm'
+        icl 'dialog.asm'
 ENGINE_END
         .if * > DATA
         .error 'engine does not fit below DATA'
