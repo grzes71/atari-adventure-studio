@@ -1,0 +1,95 @@
+{
+  "colors": [0, 34, 38, 26, 28],
+  "charset_a": "stajnia_gora",
+  "charset_b": "stajnia_dol",
+  "map": [{"prefab": "stajnia_tlo_gora", "at": [0, 0]}, {"prefab": "stajnia_tlo_dol", "at": [0, 9]}],
+  "objects": [
+    {
+      "id": "hak",
+      "at": [25, 4],
+      "states": [{"if": [{"item_here": "hak"}], "prefab": "hak"}, {"prefab": null}]
+    }
+  ],
+  "npcs": [{"actor": 1, "sprite": "koza", "anim": "stoi", "at": [24, 13]}],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "wyjscie",
+      "name": "Dziedziniec",
+      "rect": [2, 8, 7, 13],
+      "stand": [5, 14],
+      "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Wyjście na dziedziniec."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "dziedziniec", "at": [5, 14]}}]}
+      ]
+    },
+    {
+      "id": "hak",
+      "name": "Hak",
+      "rect": [25, 4, 26, 5],
+      "stand": [26, 14],
+      "facing": "right",
+      "if": [{"item_here": "hak"}],
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Hak na długim sznurze. Wisi za kozą."}]},
+        {
+          "verb": "Podnieś",
+          "if": [{"not_flag": "koza_syta"}],
+          "do": [{"say": "Koza nadstawia rogi. Nie dam rady."}]
+        },
+        {
+          "verb": "Podnieś",
+          "do": [{"take": "hak"}, {"sound": "podnies"}, {"say": "Mam hak. Koza nawet nie spojrzała."}]
+        },
+        {"verb": "Użyj", "do": [{"say": "Najpierw to podniosę."}]}
+      ]
+    },
+    {
+      "id": "koza",
+      "name": "Koza",
+      "rect": [23, 12, 25, 13],
+      "stand": [21, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "if": [{"flag": "koza_syta"}], "do": [{"say": "Koza przeżuwa i jest zadowolona."}]},
+        {"verb": "Patrz", "do": [{"say": "Głodna koza. Pilnuje całej stajni."}]},
+        {
+          "verb": "Daj",
+          "item": "ser",
+          "do": [
+            {"remove_item": "ser"},
+            {"set_flag": "koza_syta"},
+            {"say": "Ser zniknął w okamgnieniu. Koza mruczy."}
+          ]
+        },
+        {
+          "verb": "Użyj",
+          "item": "ser",
+          "do": [
+            {"remove_item": "ser"},
+            {"set_flag": "koza_syta"},
+            {"say": "Ser zniknął w okamgnieniu. Koza mruczy."}
+          ]
+        },
+        {"verb": null, "do": [{"say": "Mee!"}]}
+      ]
+    },
+    {
+      "id": "koryto",
+      "name": "Koryto",
+      "rect": [13, 12, 19, 13],
+      "stand": [16, 14],
+      "facing": "right",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Puste. Biedna koza."}]}]
+    },
+    {
+      "id": "siano",
+      "name": "Siano",
+      "rect": [33, 11, 39, 13],
+      "stand": [35, 14],
+      "facing": "right",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Siano. Igły nie szukam."}]}]
+    }
+  ]
+}

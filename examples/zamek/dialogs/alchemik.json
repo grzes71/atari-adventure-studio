@@ -1,0 +1,18 @@
+{
+  "room": "pracownia",
+  "start": "witaj",
+  "nodes": {
+    "witaj": {
+      "text": "Gość? Tutaj? Mów szybko, bo kipi.",
+      "options": [
+        {"text": "Duchy... Masz coś na duchy?", "if": [{"not_flag": "zna_zlecenie"}], "next": "duchy"},
+        {"text": "Co miałem przynieść?", "if": [{"flag": "zna_zlecenie"}], "next": "duchy"},
+        {"text": "Nic, nic."}
+      ]
+    },
+    "duchy": {
+      "text": "Mam. Ale mój pierścień wpadł do studni. Przynieś go, a dostaniesz miksturę.",
+      "options": [{"text": "Zgoda.", "do": [{"set_flag": "zna_zlecenie"}]}]
+    }
+  }
+}

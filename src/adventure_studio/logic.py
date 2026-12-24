@@ -12,12 +12,21 @@ from .model import Action, Condition, Project, walk_actions
 MAX_LOCAL_TEXTS = 128
 MAX_SHARED_TEXTS = 127
 DIALOG_TEXT_LINES = 2
+PANEL_FIELD = 10  # verbs and items stand in four columns this wide
 
 Area = tuple[int, int, int, int]
 
 
 def _word(value: int) -> bytes:
     return value.to_bytes(2, "little")
+
+
+def panel_label(text: str, file: str, item: str) -> bytes:
+    """A verb or item name for one panel field."""
+    encoded = encode_text(text, file=file)[:-1]
+    if not 0 < len(encoded) < PANEL_FIELD or max(encoded) >= 0x80:
+        raise ProjectError(file, item, f"nazwa musi mieć od 1 do {PANEL_FIELD - 1} znaków")
+    return encoded
 
 
 def shared_texts(project: Project) -> list[str]:

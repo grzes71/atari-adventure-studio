@@ -12,8 +12,8 @@ from PySide6.QtWidgets import (
 
 from ..analysis import Analysis, describe_move
 from ..assets import encode_text
-from ..builder import PANEL_FIELD
 from ..errors import ProjectError
+from ..logic import PANEL_FIELD
 from ..model import Item, Project
 from ..preview.wheel import ignore_wheel
 from ..rules import Move

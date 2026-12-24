@@ -1,0 +1,68 @@
+{
+  "colors": [0, 146, 4, 152, 28],
+  "charset_a": "cela_gora",
+  "charset_b": "cela_dol",
+  "map": [{"prefab": "cela_tlo_gora", "at": [0, 0]}, {"prefab": "cela_tlo_dol", "at": [0, 9]}],
+  "npcs": [{"actor": 1, "sprite": "duch", "anim": "stoi", "at": [22, 13]}],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "wyjscie",
+      "name": "Lochy",
+      "rect": [2, 8, 7, 13],
+      "stand": [5, 14],
+      "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Wyjście do lochów."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "lochy", "at": [34, 14]}}]}
+      ]
+    },
+    {
+      "id": "duch",
+      "name": "Duch",
+      "rect": [21, 11, 23, 13],
+      "stand": [20, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Duch strażnika skarbca. Nie może zasnąć."}]},
+        {
+          "verb": "Daj",
+          "item": "mikstura",
+          "do": [
+            {"remove_item": "mikstura"},
+            {"set_flag": "duch_wolny"},
+            {"sound": "plusk"},
+            {"say": "Ach... Wreszcie cisza. Pytaj, o co chcesz."}
+          ]
+        },
+        {
+          "verb": "Użyj",
+          "item": "mikstura",
+          "do": [
+            {"remove_item": "mikstura"},
+            {"set_flag": "duch_wolny"},
+            {"sound": "plusk"},
+            {"say": "Ach... Wreszcie cisza. Pytaj, o co chcesz."}
+          ]
+        },
+        {"verb": null, "do": [{"dialog": "duch"}]}
+      ]
+    },
+    {
+      "id": "prycza",
+      "name": "Prycza",
+      "rect": [27, 9, 38, 13],
+      "stand": [30, 14],
+      "facing": "right",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Twarda prycza. Dziewięć kresek na ścianie."}]}]
+    },
+    {
+      "id": "wiadro",
+      "name": "Wiadro",
+      "rect": [11, 12, 15, 13],
+      "stand": [13, 14],
+      "facing": "right",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Wiadro. Nie zaglądam."}]}]
+    }
+  ]
+}

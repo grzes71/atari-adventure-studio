@@ -13,11 +13,10 @@ from . import abi
 from .assets import encode_sound, encode_text, render_map, zx0_pack, zx0_unpack
 from .emulator import find_mads
 from .errors import ProjectError
-from .logic import compile_room, shared_text_id, shared_texts, used_animations, used_sounds
+from .logic import PANEL_FIELD, compile_room, panel_label, shared_text_id, shared_texts, used_animations, used_sounds
 from .model import Place, Project, load_project
 
 ENGINE_DIR = Path(__file__).resolve().parents[2] / "engine"
-PANEL_FIELD = 10  # verbs and items stand in four columns this wide
 
 
 @dataclass(frozen=True)
@@ -83,14 +82,6 @@ class _Data:
         self.table(f"{name}_HI", bytes(a >> 8 for a in addresses))
 
 
-def _label(text: str, file: str) -> bytes:
-    """A verb or item name for one panel field."""
-    encoded = encode_text(text, file=file)[:-1]
-    if not 0 < len(encoded) < PANEL_FIELD or max(encoded) >= 0x80:
-        raise ProjectError(file, text, f"nazwa musi mieć od 1 do {PANEL_FIELD - 1} znaków")
-    return encoded
-
-
 class _Packer:
     """zx0_pack with the results kept on disk, because packing a room takes about a second."""
 
@@ -139,9 +130,9 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
     config, items = project.config, list(project.items)
     rooms = list(project.rooms)
 
-    verbs = b"".join(_label(v, "project.json").ljust(PANEL_FIELD, b"\0") for v in config.verbs)
-    for item in project.items.values():
-        _label(item.name, "items.json")
+    verbs = b"".join(panel_label(v, "project.json", v).ljust(PANEL_FIELD, b"\0") for v in config.verbs)
+    for name, item in project.items.items():
+        panel_label(item.name, "items.json", name)
     texts = shared_texts(project)
     data.table("VERB_LABELS", verbs)
     data.table("FONT_PACKED", pack((ENGINE_DIR / "font.fnt").read_bytes()))

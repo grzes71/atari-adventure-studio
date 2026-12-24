@@ -1,0 +1,108 @@
+{
+  "colors": [0, 4, 20, 54, 28],
+  "charset_a": "sala_gora",
+  "charset_b": "sala_dol",
+  "map": [{"prefab": "sala_tlo_gora", "at": [0, 0]}, {"prefab": "sala_tlo_dol", "at": [0, 9]}],
+  "objects": [
+    {
+      "id": "loch_gora",
+      "at": [34, 8],
+      "states": [{"if": [{"flag": "loch_otwarty"}], "prefab": "loch_otwarty_gora"}, {"prefab": "loch_gora"}]
+    },
+    {
+      "id": "loch_dol",
+      "at": [34, 9],
+      "states": [{"if": [{"flag": "loch_otwarty"}], "prefab": "loch_otwarty_dol"}, {"prefab": "loch_dol"}]
+    }
+  ],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "dziedziniec",
+      "name": "Dziedziniec",
+      "rect": [1, 8, 5, 13],
+      "stand": [4, 14],
+      "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Drzwi na dziedziniec."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "dziedziniec", "at": [19, 14]}}]}
+      ]
+    },
+    {
+      "id": "kaplica",
+      "name": "Kaplica",
+      "rect": [7, 8, 12, 13],
+      "stand": [10, 14],
+      "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Drzwi do kaplicy."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "kaplica", "at": [5, 14]}}]}
+      ]
+    },
+    {
+      "id": "tron",
+      "name": "Tron",
+      "rect": [14, 8, 20, 13],
+      "stand": [17, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Pusty tron. Królowa nie zejdzie bez korony."}]},
+        {"verb": "Użyj", "do": [{"say": "Lepiej nie. Jeszcze ktoś zobaczy."}]}
+      ]
+    },
+    {
+      "id": "biblioteka",
+      "name": "Biblioteka",
+      "rect": [22, 8, 26, 13],
+      "stand": [24, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Drzwi do biblioteki."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "biblioteka", "at": [5, 14]}}]}
+      ]
+    },
+    {
+      "id": "sypialnia",
+      "name": "Komnata",
+      "rect": [28, 8, 32, 13],
+      "stand": [30, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Schody do komnaty królowej."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "sypialnia", "at": [5, 14]}}]}
+      ]
+    },
+    {
+      "id": "loch",
+      "name": "Loch",
+      "rect": [34, 8, 38, 13],
+      "stand": [36, 14],
+      "facing": "right",
+      "rules": [
+        {
+          "verb": "Patrz",
+          "if": [{"flag": "loch_otwarty"}],
+          "do": [{"say": "Schody w dół. Ciemno jak w studni."}]
+        },
+        {"verb": "Patrz", "do": [{"say": "Żelazna krata, a za nią ciemność."}]},
+        {
+          "verb": null,
+          "if": [{"flag": "loch_otwarty"}, {"flag": "swieca_pali"}],
+          "do": [{"goto_room": {"room": "lochy", "at": [5, 14]}}]
+        },
+        {"verb": null, "if": [{"flag": "loch_otwarty"}], "do": [{"say": "Bez światła skręcę tam kark."}]},
+        {
+          "verb": "Użyj",
+          "item": "zelazny",
+          "do": [
+            {"set_flag": "loch_otwarty"},
+            {"remove_item": "zelazny"},
+            {"sound": "drzwi"},
+            {"say": "Krata otwarta. Klucz został w zamku."}
+          ]
+        },
+        {"verb": null, "do": [{"say": "@zamkniete"}]}
+      ]
+    }
+  ]
+}

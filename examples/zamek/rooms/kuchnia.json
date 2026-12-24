@@ -1,0 +1,86 @@
+{
+  "colors": [0, 20, 4, 40, 28],
+  "charset_a": "kuchnia_gora",
+  "charset_b": "kuchnia_dol",
+  "map": [{"prefab": "kuchnia_tlo_gora", "at": [0, 0]}, {"prefab": "kuchnia_tlo_dol", "at": [0, 9]}],
+  "objects": [
+    {
+      "id": "drzwi_gora",
+      "at": [33, 8],
+      "states": [{"if": [{"flag": "spizarnia_otwarta"}], "prefab": "drzwi_otwarte_gora"}, {"prefab": "drzwi_gora"}]
+    },
+    {
+      "id": "drzwi_dol",
+      "at": [33, 9],
+      "states": [{"if": [{"flag": "spizarnia_otwarta"}], "prefab": "drzwi_otwarte_dol"}, {"prefab": "drzwi_dol"}]
+    }
+  ],
+  "npcs": [{"actor": 1, "sprite": "kucharka", "anim": "stoi", "at": [25, 13]}],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "wyjscie",
+      "name": "Dziedziniec",
+      "rect": [2, 8, 7, 13],
+      "stand": [5, 14],
+      "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Wyjście na dziedziniec."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "dziedziniec", "at": [35, 14]}}]}
+      ]
+    },
+    {
+      "id": "palenisko",
+      "name": "Palenisko",
+      "rect": [13, 7, 22, 13],
+      "stand": [17, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "W kotle bulgocze zupa z rzepy."}]},
+        {
+          "verb": "Użyj",
+          "item": "swieca",
+          "if": [{"not_flag": "swieca_pali"}],
+          "do": [{"say": "Świeca by się tu cała stopiła."}]
+        }
+      ]
+    },
+    {
+      "id": "kucharka",
+      "name": "Kucharka",
+      "rect": [24, 11, 26, 13],
+      "stand": [23, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Kucharka. Chochlę nosi jak berło."}]},
+        {"verb": null, "do": [{"dialog": "kucharka"}]}
+      ]
+    },
+    {
+      "id": "spizarnia",
+      "name": "Spiżarnia",
+      "rect": [33, 8, 38, 13],
+      "stand": [35, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Drzwi do spiżarni."}]},
+        {
+          "verb": null,
+          "if": [{"flag": "spizarnia_otwarta"}],
+          "do": [{"goto_room": {"room": "spizarnia", "at": [5, 14]}}]
+        },
+        {
+          "verb": "Użyj",
+          "item": "klucz",
+          "do": [{"set_flag": "spizarnia_otwarta"}, {"sound": "klucz"}, {"say": "Kluczyk pasuje."}]
+        },
+        {
+          "verb": "Otwórz",
+          "if": [{"has_item": "klucz"}],
+          "do": [{"set_flag": "spizarnia_otwarta"}, {"sound": "klucz"}, {"say": "Kluczyk pasuje."}]
+        },
+        {"verb": null, "do": [{"say": "@zamkniete"}]}
+      ]
+    }
+  ]
+}

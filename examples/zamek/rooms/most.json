@@ -1,0 +1,89 @@
+{
+  "colors": [144, 132, 6, 22, 28],
+  "charset_a": "most_gora",
+  "charset_b": "most_dol",
+  "map": [{"prefab": "most_tlo_gora", "at": [0, 0]}, {"prefab": "most_tlo_dol", "at": [0, 9]}],
+  "objects": [
+    {
+      "id": "krata_gora",
+      "at": [23, 5],
+      "states": [{"if": [{"flag": "brama_otwarta"}], "prefab": "krata_otwarta_gora"}, {"prefab": "krata_gora"}]
+    },
+    {
+      "id": "krata_dol",
+      "at": [23, 9],
+      "states": [{"if": [{"flag": "brama_otwarta"}], "prefab": "krata_otwarta_dol"}, {"prefab": "krata_dol"}]
+    }
+  ],
+  "npcs": [{"actor": 1, "sprite": "straznik", "anim": "stoi", "at": [18, 13]}],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "droga",
+      "name": "Droga",
+      "rect": [0, 10, 3, 17],
+      "stand": [3, 14],
+      "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Droga do lasu i dalej, do domu."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "droga", "at": [35, 14]}}]}
+      ]
+    },
+    {
+      "id": "straznik",
+      "name": "Strażnik",
+      "rect": [17, 11, 19, 13],
+      "stand": [16, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Strażnik. Mruga raz na minutę."}]},
+        {
+          "verb": "Daj",
+          "item": "list",
+          "do": [
+            {"remove_item": "list"},
+            {"set_flag": "brama_otwarta"},
+            {"sound": "drzwi"},
+            {"say": "Królewska pieczęć! Podnieść kratę!"}
+          ]
+        },
+        {
+          "verb": "Użyj",
+          "item": "list",
+          "do": [
+            {"remove_item": "list"},
+            {"set_flag": "brama_otwarta"},
+            {"sound": "drzwi"},
+            {"say": "Królewska pieczęć! Podnieść kratę!"}
+          ]
+        },
+        {"verb": null, "do": [{"dialog": "straznik"}]}
+      ]
+    },
+    {
+      "id": "woda",
+      "name": "Fosa",
+      "rect": [4, 12, 13, 13],
+      "stand": [8, 14],
+      "facing": "left",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Woda w fosie jest ciemna i pachnie żabami."}]}]
+    },
+    {
+      "id": "brama",
+      "name": "Brama",
+      "rect": [22, 5, 33, 13],
+      "stand": [28, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "if": [{"flag": "brama_otwarta"}], "do": [{"say": "Krata w górze. Droga wolna."}]},
+        {"verb": "Patrz", "do": [{"say": "Ciężka żelazna krata."}]},
+        {
+          "verb": null,
+          "if": [{"flag": "brama_otwarta"}],
+          "do": [{"goto_room": {"room": "dziedziniec", "at": [11, 14]}}]
+        },
+        {"verb": null, "do": [{"say": "Krata opuszczona. Strażnik nawet nie drgnął."}]}
+      ]
+    }
+  ]
+}
