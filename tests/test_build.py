@@ -29,7 +29,7 @@ def test_start_room_is_shown(mini, pal):
 
 def test_report_adds_up(mini):
     report = build(mini).report
-    assert set(report.rooms) == {"pokoj"}
+    assert set(report.rooms) == {"pokoj", "sien"}
     assert report.data_used == sum(report.rooms.values()) + sum(report.charsets.values()) + report.shared
     assert report.data_used + report.data_free == abi.DATA_END + 1 - abi.DATA
     assert 0 < report.engine <= 0x2000

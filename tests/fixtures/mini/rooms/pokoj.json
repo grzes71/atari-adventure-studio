@@ -130,6 +130,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "wyjscie",
+      "name": "Wyjście",
+      "rect": [
+        38,
+        10,
+        39,
+        17
+      ],
+      "stand": [
+        36,
+        16
+      ],
+      "facing": "right",
+      "rules": [
+        {
+          "verb": null,
+          "do": [
+            {
+              "goto_room": {
+                "room": "sien",
+                "at": [
+                  5,
+                  16
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "on_enter": [],

@@ -57,6 +57,7 @@ def test_short_tap_jumps_to_the_nearest_target(player):
     player.tap(-1, 0)
     x, y = player.hotspot_center("drzwi")
     assert (player.state("CUR_X"), player.state("CUR_Y")) == (x, y)
+    player.move_to(80, 130)     # the key is closer here than the exit
     player.tap(1, 0)
     x, y = player.hotspot_center("klucz")
     assert (player.state("CUR_X"), player.state("CUR_Y")) == (x, y)
@@ -104,7 +105,7 @@ def test_inventory_shows_only_carried_items(mini):
 
 
 def test_too_many_hotspots_are_rejected(mini):
-    edit_json(mini / ROOM, lambda r: r.update(hotspots=r["hotspots"] * 11))
+    edit_json(mini / ROOM, lambda r: r.update(hotspots=r["hotspots"] * 7))
     with pytest.raises(ProjectError) as caught:
         load_project(mini)
     assert caught.value.item == "hotspots"

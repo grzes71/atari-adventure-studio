@@ -111,6 +111,38 @@ keep    dta 0
 planes  dta 0
 .endp
 
+; Like set_animation, but first wipes the old picture if the new one may not
+; cover it.
+.proc change_animation
+        sta new
+        ldy actor_anim,x
+        lda ANIM_HEIGHT,y
+        ldy new
+        cmp ANIM_HEIGHT,y
+        beq set
+        jsr first_player
+        tya
+        clc
+        adc #>PLAYER0
+        sta dst+1
+        stx tmp
+        ldy actor_anim,x
+        ldx ANIM_PLANES,y
+        ldy #0
+        sty dst
+        tya
+@       sta (dst),y
+        iny
+        bne @-
+        inc dst+1
+        dex
+        bne @-
+        ldx tmp
+set     lda new
+        jmp set_animation
+new     dta 0
+.endp
+
 ; X = actor, planes known from its animation -> Y = its first player.
 .proc first_player
         ldy actor_anim,x

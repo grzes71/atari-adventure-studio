@@ -10,7 +10,7 @@ ROOM, CONFIG, ITEMS, TEXTS, DIALOG = (
 
 def test_loads_the_smallest_project(mini):
     project = load_project(mini)
-    assert list(project.rooms) == ["pokoj"]
+    assert list(project.rooms) == ["pokoj", "sien"]
     assert project.rooms["pokoj"].hotspots[0].rules[0].actions[0].set_flag == "otwarte"
     assert len(project.charsets["a"]) == 1024
     assert "walk-right" in project.sprites["bohater"]

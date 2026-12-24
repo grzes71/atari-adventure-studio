@@ -239,3 +239,62 @@ item_name                       ; A = item, Y = column -> Y after a space
         iny
 done    rts
 .endp
+
+; Shows text A page by page and waits for the button after each page.
+.proc say
+        ldx #MODE_TEXT
+        jsr say_in_mode
+        jmp draw_panel
+.endp
+
+.proc say_in_mode               ; X = MODE while the text is shown
+        sta TEXT_ID
+        lda MODE
+        pha
+        txa
+        pha
+        lda TEXT_ID
+        jsr find_text
+page    ldx #0
+        jsr clear_panel
+        ldx #0
+        jsr print_page
+        sta last
+        pla
+        sta MODE
+        pha
+        jsr wait_click
+        lda last
+        cmp #TEXT_PAGE
+        beq page
+        pla
+        pla
+        sta MODE
+        rts
+last    dta 0
+.endp
+
+; Prints a page of text_src from panel row X -> A = TEXT_PAGE when more follows.
+.proc print_page
+        stx line
+@       ldx line
+        ldy #1
+        jsr print_line
+        inw text_src
+        inc line
+        cmp #TEXT_NEWLINE
+        beq @-
+        rts
+line    dta 0
+.endp
+
+.proc wait_click
+        lda #0
+        sta clicked
+@       jsr tick
+        lda clicked
+        beq @-
+        lda #0
+        sta clicked
+        rts
+.endp

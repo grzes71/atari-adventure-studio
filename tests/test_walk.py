@@ -42,10 +42,13 @@ def test_walks_around_the_corner_inside_the_areas(start):
     player.cell(31, 9)
     player.wait_mode("WALKING")
     visited = set()
-    while player.state("MODE") == abi.MODE["WALKING"]:
+
+    def arrived():
         x, y = feet(player)
         visited.add((x // 4, y // 8))
-        player.emu.frame()
+        return player.state("MODE") != abi.MODE["WALKING"]
+
+    player.run_until(arrived)
     assert feet(player) == pixels(31, 9)
     assert all(contains(U_SHAPE, cell) for cell in visited)
     assert any(contains([U_SHAPE[1]], cell) for cell in visited)

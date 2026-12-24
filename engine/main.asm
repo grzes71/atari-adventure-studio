@@ -32,11 +32,6 @@ new_game
         bpl @-
         lda #1
         sta FACING
-        lda #START_COLUMN
-        ldx #START_ROW
-        jsr place_hero
-        lda #START_ROOM
-        jsr load_room
         lda #80
         sta CUR_X
         lda #72
@@ -46,6 +41,14 @@ new_game
         lda #NONE
         sta HELD
         sta HOVER
+        sta pending_room
+        jsr draw_panel
+        lda #START_COLUMN
+        ldx #START_ROW
+        jsr place_hero
+        lda #START_ROOM
+        jsr enter_room
+        jsr change_rooms
 
 main    lda #0
         sta clicked
@@ -62,6 +65,7 @@ again   jsr draw_panel
         sta clicked
         sta walk_result
         jsr click
+        jsr change_rooms
         lda walk_result
         cmp #WALK_CANCELLED     ; that click is the next thing to handle
         beq again
@@ -78,17 +82,32 @@ again   jsr draw_panel
         lda #NONE
         sta HELD
         rts
-item    lda VERB                ; "use" and "give" wait for a target
+
+item    lda slots-FIRST_SLOT,x
+        tax
+        lda VERB                ; "use" and "give" wait for a target
         beq hold
         cmp #6
-        bne done
-hold    lda slots-FIRST_SLOT,x
-        sta HELD
-done    rts
+        beq hold
+        cmp #LOOK_VERB
+        bne answer
+        lda ITEM_LOOKS,x
+        cmp #NONE
+        beq answer
+        jmp say
+answer  jmp default_answer
+hold    stx HELD
+        rts
 
-scene   lda #1
+scene   ldx HOVER
+        cpx #NONE
+        beq ground
+        jmp use_hotspot
+ground  lda #1
         sta walk_cancel
         lda CUR_Y
+        cmp #PANEL_TOP
+        bcs done
         lsr
         lsr
         lsr
@@ -98,6 +117,7 @@ scene   lda #1
         lsr
         tax
         jmp walk_to
+done    rts
 .endp
 
 ; Puts the hero's feet in the middle of cell A = column, X = row.

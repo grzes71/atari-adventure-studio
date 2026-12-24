@@ -108,7 +108,7 @@ def test_room_block(mini):
     block = compile_room("pokoj", load_project(mini))
     assert block[:5] == bytes([0, 18, 22, 42, 14])
     spots = word(block, abi.ROOM_HOTSPOTS)
-    assert block[spots] == 2
+    assert block[spots] == 3
     door = block[spots + 1 : spots + 13]
     assert door[:7] == bytes([4, 10, 6, 13, 5, 15, 0])
     rules = word(door, 10)

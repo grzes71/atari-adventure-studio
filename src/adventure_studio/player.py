@@ -67,6 +67,14 @@ class Player:
             self.emu.frame()
         raise PlayerError(f"po {limit} ramkach MODE = {self.state('MODE')}, oczekiwano {modes}")
 
+    def run_until(self, condition, limit: int = 1500) -> int:
+        """Run frame by frame until condition() holds; return the frame count."""
+        for frame in range(limit):
+            if condition():
+                return frame
+            self.emu.frame()
+        raise PlayerError(f"warunek niespełniony po {limit} ramkach")
+
     def wait_idle(self, limit: int = 1500) -> None:
         self.wait_mode("IDLE", limit=limit)
         self.emu.frame(2)  # let the panel catch up

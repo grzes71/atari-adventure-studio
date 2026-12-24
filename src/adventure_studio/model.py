@@ -382,6 +382,8 @@ class _Checker:
                 self.conditions(rule.conditions)
                 self.actions(rule.actions, name)
         self.actions(room.on_enter, name)
+        if any(action.goto_room for action in walk_actions(room.on_exit)):
+            self.fail("on_exit", "skrypt wyjścia nie może zmieniać lokacji")
         self.actions(room.on_exit, name)
 
     def dialog(self, dialog: Dialog) -> None:
