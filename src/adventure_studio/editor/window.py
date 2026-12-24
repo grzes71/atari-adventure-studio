@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import re
 import sys
 import traceback
+import unicodedata
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
@@ -14,13 +16,15 @@ from PySide6.QtWidgets import (
 )
 
 from ..errors import ProjectError
-from ..model import Room
+from ..model import FOLDERS, Prefab, Room, file_name, parse_file
 from ..preview.watcher import Watcher
 from ..preview.wheel import ignore_wheel
 from .canvas import RoomCanvas
 from .document import Document
 from .forms import FORMS, MapForm, ObjectForm, RoomForm
 from .layers import LAYERS, cut_prefab, unique
+from .prefab_editor import CharsetView, PrefabView
+from .sprite_view import SpriteView
 
 KINDS = {"rooms": "Lokacje", "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
 LAYER_NAMES = {"map": "Tło", "objects": "Obiekty", "hotspots": "Hotspoty", "walk": "Strefy ruchu",
@@ -50,6 +54,12 @@ class EditorWindow(QMainWindow):
         self.views = QStackedWidget()
         self.views.addWidget(self.empty)
         self.views.addWidget(self.room_view)
+        self.prefab_view, self.charset_view, self.sprite_view = PrefabView(), CharsetView(), SpriteView()
+        self.prefab_view.edited.connect(self.apply)
+        self.prefab_view.hovered.connect(lambda x, y: self.place_label.setText(f"kolumna {x}, wiersz {y}"))
+        self.sprite_view.edited.connect(self.apply)
+        for view in (self.prefab_view, self.charset_view, self.sprite_view):
+            self.views.addWidget(view)
         self.setCentralWidget(self.views)
 
         self._add_docks()
@@ -121,18 +131,24 @@ class EditorWindow(QMainWindow):
         self.undo_action = self._action("Cofnij", lambda: self._step(self.document.undo), QKeySequence.Undo)
         self.redo_action = self._action("Ponów", lambda: self._step(self.document.redo), QKeySequence.Redo)
         self.new_room_action = self._action("Nowa lokacja…", self.new_room)
+        self.new_prefab_action = self._action("Nowy prefab…", self.new_prefab)
+        self.add_charset_action = self._action("Dodaj zestaw znaków…", lambda: self.add_files("charsets"))
+        self.add_sprites_action = self._action("Dodaj sprite'y…", lambda: self.add_files("sprites"))
+        new = [self.new_room_action, self.new_prefab_action, self.add_charset_action, self.add_sprites_action]
         self.duplicate_action = self._action("Duplikuj…", self.duplicate)
         self.rename_action = self._action("Zmień nazwę…", self.rename, "F2")
         self.delete_action = self._action("Usuń…", self.delete)
         element = [self.duplicate_action, self.rename_action, self.delete_action]
-        self.tree.addActions([self.new_room_action, *element])
+        separator = QAction(self)
+        separator.setSeparator(True)
+        self.tree.addActions([*new, separator, *element])
 
         self.game_menu = self.menuBar().addMenu("&Gra")
         self.game_menu.addAction(self.save_action)
         edit_menu = self.menuBar().addMenu("&Edycja")
         edit_menu.addActions([self.undo_action, self.redo_action])
         self.project_menu = self.menuBar().addMenu("&Projekt")
-        self.project_menu.addAction(self.new_room_action)
+        self.project_menu.addActions(new)
         self.project_menu.addSeparator()
         self.project_menu.addActions(element)
         view_menu = self.menuBar().addMenu("&Widok")
@@ -158,7 +174,7 @@ class EditorWindow(QMainWindow):
         self.zoom = QComboBox(focusPolicy=Qt.NoFocus)
         self.zoom.addItems(["1×", "2×", "3×", "4×", "5×"])
         self.zoom.setCurrentIndex(self.canvas.scale - 1)
-        self.zoom.activated.connect(lambda index: self.canvas.set_scale(index + 1))
+        self.zoom.activated.connect(lambda index: self.set_scale(index + 1))
         ignore_wheel(self.zoom)
         bar.addWidget(QLabel(" Powiększenie: "))
         bar.addWidget(self.zoom)
@@ -253,7 +269,23 @@ class EditorWindow(QMainWindow):
             self.show_other(kind, name)
 
     def show_other(self, kind: str | None, name: str) -> None:
-        self.views.setCurrentWidget(self.empty)
+        project, like = self.document.project, self.canvas.room
+        self.place_label.clear()
+        if kind == "prefabs":
+            self.prefab_view.load(project, name, like)
+            self.views.setCurrentWidget(self.prefab_view)
+        elif kind == "charsets":
+            self.charset_view.load(project, name, like)
+            self.views.setCurrentWidget(self.charset_view)
+        elif kind == "sprites":
+            self.sprite_view.load(project, name)
+            self.views.setCurrentWidget(self.sprite_view)
+        else:
+            self.views.setCurrentWidget(self.empty)
+
+    def set_scale(self, scale: int) -> None:
+        self.canvas.set_scale(scale)
+        self.prefab_view.set_scale(scale)
 
     def _show_item(self) -> None:
         self.document.finish_selection(self.canvas.layer, self.canvas.selection)
@@ -326,6 +358,39 @@ class EditorWindow(QMainWindow):
         room = Room(colors=like.colors if like else NEW_COLORS, charset_a=like.charset_a if like else charset,
                     charset_b=like.charset_b if like else charset, map=[], walk=[NEW_WALK])
         self.create("rooms", name, room)
+
+    def new_prefab(self) -> None:
+        project = self.document.project
+        if not project.charsets:
+            self.tell("Najpierw dodaj zestaw znaków.")
+            return
+        name = self.ask_name("Nowy prefab", unique("prefab", project.prefabs))
+        if name is not None:
+            room = project.rooms.get(self.canvas.room)
+            charset = self.current[1] if self.current and self.current[0] == "charsets" else room and room.charset_a
+            if charset not in project.charsets:
+                charset = next(iter(project.charsets))
+            self.create("prefabs", name, Prefab(charset=charset, width=4, height=4, tiles=[[0] * 4] * 4))
+
+    def add_files(self, kind: str) -> None:
+        """Copy files made in other programs into the project, byte for byte."""
+        titles = {"charsets": ("Dodaj zestaw znaków", "Zestawy znaków (*.fnt)"),
+                  "sprites": ("Dodaj sprite'y", "Pliki Sprite Editora (*.json)")}
+        for path in self.ask_files(*titles[kind]):
+            name = plain_name(path.name.removesuffix(FOLDERS[kind]))
+            file = file_name(kind, name)
+            known = name in self.document.names(kind)
+            if known and not self.ask_yes(f"{name}: taki plik już jest w projekcie. Zastąpić go?"):
+                continue
+            try:
+                content = parse_file(file, path.read_bytes())
+                if not known:
+                    self.document.check_name(kind, name)
+            except (ProjectError, OSError) as error:
+                self.tell(f"{path.name}: {error.message if isinstance(error, ProjectError) else error}")
+                continue
+            self.apply(f"dodanie pliku {path.name}", {file: content})
+            self.open_element(kind, name)
 
     def create(self, kind: str, name: str, content) -> bool:
         if not self.attempt(self.document.create, kind, name, content):
@@ -423,6 +488,13 @@ class EditorWindow(QMainWindow):
         finally:
             self.watch_clock.start()
         return True
+
+
+def plain_name(text: str) -> str:
+    """A name allowed in the project, made of any file name."""
+    text = unicodedata.normalize("NFKD", text.lower().replace("ł", "l"))
+    text = text.encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "_", text.removesuffix(".json").removesuffix(".fnt")).strip("_")[:40] or "plik"
 
 
 def report(text: str) -> None:
