@@ -1,0 +1,145 @@
+"""Headless Atari 800XL built on libatari800.
+
+The library keeps all of its state in globals, so every Emulator runs in its
+own process and is driven through a pipe.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import multiprocessing
+import os
+import shutil
+import tempfile
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parents[2] / ".tools"
+SCREEN_WIDTH, SCREEN_HEIGHT = 384, 240
+_JOY0, _TRIG0 = 8, 9  # byte offsets in input_template_t
+
+
+class EmulatorError(RuntimeError):
+    pass
+
+
+def _find(env: str, name: str, on_path: bool) -> Path:
+    candidates = [os.environ.get(env), TOOLS / name, shutil.which(name) if on_path else None]
+    for candidate in candidates:
+        if candidate and Path(candidate).is_file():
+            return Path(candidate)
+    raise EmulatorError(f"Nie znaleziono {name}. Uruchom skrypty z katalogu tools/ albo ustaw {env}.")
+
+
+def find_mads() -> Path:
+    return _find("AAS_MADS", "mads", on_path=True)
+
+
+def find_libatari800() -> Path:
+    return _find("AAS_LIBATARI800", "libatari800.so", on_path=False)
+
+
+def _serve(pipe, library: str, xex: str, pal: bool) -> None:
+    # The emulator is chatty and writes a config file: give it a scratch home.
+    null = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(null, 1)
+    os.dup2(null, 2)
+    with tempfile.TemporaryDirectory() as home:
+        os.environ["HOME"] = home
+        lib = ctypes.CDLL(library)
+        for name in ("main_memory", "screen"):
+            getattr(lib, f"libatari800_get_{name}_ptr").restype = ctypes.POINTER(ctypes.c_ubyte)
+        args = [b"atari800", b"-xl", b"-pal" if pal else b"-ntsc", b"-nobasic", os.fsencode(xex)]
+        ok = lib.libatari800_init(len(args), (ctypes.c_char_p * len(args))(*args))
+        pipe.send(bool(ok))
+        if not ok:
+            return
+        inputs = (ctypes.c_ubyte * 64)()
+        lib.libatari800_clear_input_array(inputs)
+        memory = lib.libatari800_get_main_memory_ptr()
+        while True:
+            try:
+                command, *values = pipe.recv()
+            except EOFError:
+                return
+            if command == "frame":
+                for _ in range(values[0]):
+                    lib.libatari800_next_frame(inputs)
+                pipe.send(None)
+            elif command == "joystick":
+                inputs[_JOY0], inputs[_TRIG0] = values
+                pipe.send(None)
+            elif command == "peek":
+                start, size = values
+                pipe.send(bytes(memory[start : start + size]))
+            elif command == "poke":
+                start, data = values
+                for offset, value in enumerate(data):
+                    memory[start + offset] = value
+                pipe.send(None)
+            elif command == "screen":
+                size = SCREEN_WIDTH * SCREEN_HEIGHT
+                pixels = bytes(lib.libatari800_get_screen_ptr()[:size])
+                palette = (ctypes.c_int * 256).in_dll(lib, "Colours_table")
+                pipe.send((pixels, [c & 0xFFFFFF for c in palette]))
+
+
+class Emulator:
+    def __init__(self, xex: Path, pal: bool = True):
+        if not Path(xex).is_file():
+            raise EmulatorError(f"Brak pliku programu: {xex}")
+        context = multiprocessing.get_context("spawn")
+        self._pipe, child = context.Pipe()
+        self._process = context.Process(
+            target=_serve, args=(child, str(find_libatari800()), str(xex), pal), daemon=True
+        )
+        self._process.start()
+        child.close()
+        if not self._reply():
+            raise EmulatorError(f"Emulator nie uruchomił pliku {xex}")
+
+    def _reply(self):
+        try:
+            return self._pipe.recv()
+        except (EOFError, ConnectionError) as error:
+            raise EmulatorError("Proces emulatora zakończył się nieoczekiwanie") from error
+
+    def _call(self, *message):
+        try:
+            self._pipe.send(message)
+        except OSError as error:
+            raise EmulatorError("Proces emulatora już nie działa") from error
+        return self._reply()
+
+    def frame(self, n: int = 1) -> None:
+        self._call("frame", n)
+
+    def joystick(self, dx: int, dy: int, fire: bool) -> None:
+        """Hold the stick: dx and dy are -1, 0 or 1; positive is right and down."""
+        bits = (dy < 0) | (dy > 0) << 1 | (dx < 0) << 2 | (dx > 0) << 3
+        self._call("joystick", bits, int(fire))
+
+    def peek(self, addr: int, n: int = 1) -> bytes:
+        return self._call("peek", addr, n)
+
+    def poke(self, addr: int, data: bytes) -> None:
+        self._call("poke", addr, data)
+
+    def screenshot(self, path: Path) -> None:
+        from PIL import Image
+
+        pixels, palette = self._call("screen")
+        image = Image.frombytes("P", (SCREEN_WIDTH, SCREEN_HEIGHT), pixels)
+        image.putpalette([c >> shift & 255 for c in palette for shift in (16, 8, 0)])
+        image.save(path)
+
+    def close(self) -> None:
+        self._pipe.close()
+        self._process.join(timeout=2)
+        if self._process.is_alive():
+            self._process.terminate()
+
+    def __enter__(self) -> "Emulator":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()

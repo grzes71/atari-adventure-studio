@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "target": "xl64",
+  "title": "Wieża",
+  "start": {"room": "karczma", "at": [8, 16]},
+  "hero": {"sprite": "bohater", "walk": "walk-right"},
+  "flags": ["po_wstepie", "wie_o_studni", "wieza_otwarta", "latarnia_swieci"],
+  "vars": {},
+  "verbs": ["Użyj", "Podnieś", "Otwórz", "Zamknij", "Popchnij", "Pociągnij", "Daj", "Patrz"]
+}

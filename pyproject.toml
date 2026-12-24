@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adventure-studio"
+version = "0.1.0"
+description = "Point-and-click adventure game generator for 8-bit Atari computers"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.10,<3", "zx0==2.2.0", "pillow>=11"]
+
+[project.optional-dependencies]
+dev = ["pytest>=9,<10", "pytest-xdist>=3.6"]
+
+[project.scripts]
+aas = "adventure_studio.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

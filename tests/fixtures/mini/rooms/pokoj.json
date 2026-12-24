@@ -1,0 +1,168 @@
+{
+  "colors": [
+    0,
+    18,
+    22,
+    42,
+    14
+  ],
+  "charset_a": "a",
+  "charset_b": "a",
+  "map": [
+    {
+      "prefab": "sciana",
+      "at": [
+        0,
+        0
+      ]
+    },
+    {
+      "prefab": "podloga",
+      "at": [
+        0,
+        14
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": "drzwi",
+      "at": [
+        4,
+        10
+      ],
+      "states": [
+        {
+          "if": [
+            {
+              "flag": "otwarte"
+            }
+          ],
+          "prefab": "drzwi_otwarte"
+        },
+        {
+          "prefab": "drzwi_zamkniete"
+        }
+      ]
+    },
+    {
+      "id": "klucz",
+      "at": [
+        30,
+        16
+      ],
+      "states": [
+        {
+          "if": [
+            {
+              "item_here": "klucz"
+            }
+          ],
+          "prefab": "klucz"
+        }
+      ]
+    }
+  ],
+  "npcs": [],
+  "walk": [
+    [
+      2,
+      14,
+      37,
+      17
+    ]
+  ],
+  "hotspots": [
+    {
+      "id": "drzwi",
+      "name": "Drzwi",
+      "rect": [
+        4,
+        10,
+        6,
+        13
+      ],
+      "stand": [
+        5,
+        15
+      ],
+      "facing": "left",
+      "rules": [
+        {
+          "verb": "Otwórz",
+          "do": [
+            {
+              "set_flag": "otwarte"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "klucz",
+      "name": "Klucz",
+      "rect": [
+        30,
+        16,
+        30,
+        16
+      ],
+      "stand": [
+        28,
+        16
+      ],
+      "facing": "right",
+      "if": [
+        {
+          "item_here": "klucz"
+        }
+      ],
+      "rules": [
+        {
+          "verb": "Podnieś",
+          "do": [
+            {
+              "take": "klucz"
+            },
+            {
+              "say": "Przyda się."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wyjscie",
+      "name": "Wyjście",
+      "rect": [
+        38,
+        10,
+        39,
+        17
+      ],
+      "stand": [
+        36,
+        16
+      ],
+      "facing": "right",
+      "rules": [
+        {
+          "verb": null,
+          "do": [
+            {
+              "goto_room": {
+                "room": "sien",
+                "at": [
+                  5,
+                  16
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "on_enter": [],
+  "on_exit": []
+}

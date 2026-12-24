@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "target": "xl64",
+  "title": "Mini",
+  "start": {
+    "room": "pokoj",
+    "at": [
+      10,
+      16
+    ]
+  },
+  "hero": {
+    "sprite": "bohater",
+    "walk": "walk-right"
+  },
+  "flags": [
+    "otwarte",
+    "ok"
+  ],
+  "vars": {
+    "licznik": 0
+  },
+  "verbs": [
+    "Użyj",
+    "Podnieś",
+    "Otwórz",
+    "Zamknij",
+    "Popchnij",
+    "Pociągnij",
+    "Daj",
+    "Patrz"
+  ]
+}

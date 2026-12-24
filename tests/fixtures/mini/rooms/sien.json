@@ -1,0 +1,72 @@
+{
+  "colors": [
+    0,
+    18,
+    22,
+    42,
+    14
+  ],
+  "charset_a": "a",
+  "charset_b": "a",
+  "map": [
+    {
+      "prefab": "sciana",
+      "at": [
+        0,
+        0
+      ]
+    },
+    {
+      "prefab": "podloga",
+      "at": [
+        0,
+        14
+      ]
+    }
+  ],
+  "objects": [],
+  "npcs": [],
+  "walk": [
+    [
+      2,
+      14,
+      37,
+      17
+    ]
+  ],
+  "hotspots": [
+    {
+      "id": "powrot",
+      "name": "Pokój",
+      "rect": [
+        0,
+        10,
+        1,
+        17
+      ],
+      "stand": [
+        3,
+        16
+      ],
+      "facing": "left",
+      "rules": [
+        {
+          "verb": null,
+          "do": [
+            {
+              "goto_room": {
+                "room": "pokoj",
+                "at": [
+                  30,
+                  15
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "on_enter": [],
+  "on_exit": []
+}
