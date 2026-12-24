@@ -71,6 +71,11 @@ def _serve(pipe, library: str, xex: str, pal: bool) -> None:
             elif command == "peek":
                 start, size = values
                 pipe.send(bytes(memory[start : start + size]))
+            elif command == "poke":
+                start, data = values
+                for offset, value in enumerate(data):
+                    memory[start + offset] = value
+                pipe.send(None)
             elif command == "screen":
                 size = SCREEN_WIDTH * SCREEN_HEIGHT
                 pixels = bytes(lib.libatari800_get_screen_ptr()[:size])
@@ -115,6 +120,9 @@ class Emulator:
 
     def peek(self, addr: int, n: int = 1) -> bytes:
         return self._call("peek", addr, n)
+
+    def poke(self, addr: int, data: bytes) -> None:
+        self._call("poke", addr, data)
 
     def screenshot(self, path: Path) -> None:
         from PIL import Image

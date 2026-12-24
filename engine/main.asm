@@ -37,9 +37,49 @@ new_game
         jsr place_hero
         lda #START_ROOM
         jsr load_room
+        lda #80
+        sta CUR_X
+        lda #72
+        sta CUR_Y
+        lda #0
+        sta VERB
+        lda #NONE
+        sta HELD
+        sta HOVER
+
+main    lda #0
+        sta clicked
+        jsr draw_panel
         lda #MODE_IDLE
         sta MODE
-forever jmp forever
+@       jsr tick
+        lda clicked
+        beq @-
+        lda #MODE_LOADING       ; busy
+        sta MODE
+        jsr click
+        jmp main
+
+; Reacts to the button, depending on what is under the cursor.
+.proc click
+        ldx panel_hover
+        cpx #NONE
+        beq scene
+        cpx #FIRST_SLOT
+        bcs item
+        stx VERB
+        lda #NONE
+        sta HELD
+        rts
+item    lda VERB                ; "use" and "give" wait for a target
+        beq hold
+        cmp #6
+        bne done
+hold    lda slots-FIRST_SLOT,x
+        sta HELD
+scene
+done    rts
+.endp
 
 ; Puts the hero's feet in the middle of cell A = column, X = row.
 .proc place_hero
@@ -67,6 +107,8 @@ forever jmp forever
 
         icl 'zx0.asm'
         icl 'screen.asm'
+        icl 'input.asm'
+        icl 'text.asm'
         icl 'script.asm'
 ENGINE_END
         .if * > DATA

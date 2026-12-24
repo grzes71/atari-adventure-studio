@@ -19,6 +19,7 @@ MAX_ITEMS = 12  # the inventory panel has 3 rows of 4 and does not scroll yet
 MAX_WALK_AREAS = 8
 MAX_OPTIONS = 4
 MAX_OBJECTS = 32
+MAX_HOTSPOTS = 20
 MAX_ROOMS = 200
 VERB_COUNT = 8
 
@@ -153,7 +154,7 @@ class Room(Strict):
     objects: Annotated[list[RoomObject], Field(max_length=MAX_OBJECTS)] = []
     npcs: Annotated[list[Npc], Field(max_length=2)] = []
     walk: Annotated[list[Rect], Field(min_length=1, max_length=MAX_WALK_AREAS)]
-    hotspots: list[Hotspot] = []
+    hotspots: Annotated[list[Hotspot], Field(max_length=MAX_HOTSPOTS)] = []
     on_enter: list[Action] = []
     on_exit: list[Action] = []
 
