@@ -2,16 +2,37 @@
 
 Generator przygodówek point-and-click dla 8-bitowych komputerów Atari (65XE/800XL, 64 KB, PAL i NTSC).
 
-Gotowy jest etap 1: z gry zapisanej w plikach JSON powstaje plik `.xex`. Edytora graficznego jeszcze nie ma.
+Z gry zapisanej w plikach JSON powstaje plik `.xex`, a okno podglądu uruchamia go w emulatorze. Edytora graficznego jeszcze nie ma.
 
 ![Przykładowa gra „Wieża”](docs/images/wieza.png)
 
 - [Specyfikacja](docs/superpowers/specs/2026-12-24-atari-adventure-studio-design.md)
-- [Plan etapu 1](docs/superpowers/plans/2026-12-24-etap-1-grywalny-wycinek.md)
+- Plany: [etap 1](docs/superpowers/plans/2026-12-24-etap-1-grywalny-wycinek.md), [etap 2](docs/superpowers/plans/2026-12-24-etap-2-podglad.md)
 
-## Instalacja
+## Windows
 
-Potrzebne są Linux (także WSL), Python 3.11 lub nowszy, `git`, `gcc`, `make`, `autoconf`, `automake` i Free Pascal (`fp-compiler`).
+Paczka `atari-adventure-studio-win64.zip` działa bez instalacji w Windows 10 (od wersji 1903) i 11. Rozpakuj ją w całości, zanim coś uruchomisz.
+
+- `Podglad.bat` otwiera przykładową grę. Przeciągnij na niego katalog innej gry, żeby otworzyć właśnie ją.
+- `Zbuduj.bat` tworzy plik `.xex` w podkatalogu `build` gry. Przeciąganie działa tak samo.
+
+Paczkę składają w systemie Linux `tools/build_windows_tools.sh` i `tools/package_windows.sh`.
+
+## Podgląd
+
+![Okno podglądu](docs/images/podglad.png)
+
+```bash
+.venv/bin/aas preview examples/wieza            # albo z opcją --room podworze
+```
+
+- Strzałki lub WSAD to joystick, a spacja lub Enter to przycisk.
+- Po zapisaniu pliku projektu gra wczytuje się od nowa w tej samej lokacji, z tymi samymi flagami, zmiennymi i przedmiotami. Błąd w pliku nie przerywa gry.
+- Panel „Stan gry” pokazuje stan i pozwala go zmienić. Obiekty w lokacji uwzględnią zmianę po „Wczytaj ze stanem” (F6).
+
+## Instalacja w systemie Linux
+
+Potrzebne są (także w WSL) Python 3.11 lub nowszy, `git`, `gcc`, `make`, `autoconf`, `automake` i Free Pascal (`fp-compiler`).
 
 ```bash
 tools/build_mads.sh             # asembler MADS, trafia do .tools/
@@ -48,3 +69,7 @@ Testy uruchamiają grę w emulatorze i sterują nią joystickiem. `tests/test_wi
 | `engine/` | Silnik gry w asemblerze 6502 |
 | `examples/wieza/` | Przykładowa gra; jej grafikę rysuje `tools/draw_wieza.py` |
 | `tools/` | Budowanie narzędzi i czcionki |
+
+## Licencja
+
+GNU GPL v3, zobacz [LICENSE](LICENSE). Podgląd korzysta z emulatora [Atari800](https://github.com/atari800/atari800) (GPL v2 lub nowsza), a grę składa [MADS](https://github.com/tebe6502/mad-assembler) (MIT).

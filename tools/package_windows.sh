@@ -29,7 +29,7 @@ cd "$app/lib/PySide6"
 find . -maxdepth 1 -type f \( -name '*.dll' -o -name '*.pyd' -o -name '*.exe' -o -name '*.pyi' \) \
     ! -name 'Qt6Core.dll' ! -name 'Qt6Gui.dll' ! -name 'Qt6Widgets.dll' \
     ! -name 'QtCore.pyd' ! -name 'QtGui.pyd' ! -name 'QtWidgets.pyd' \
-    ! -name 'pyside6*.dll' ! -name 'msvcp*.dll' ! -name 'vcruntime*.dll' ! -name 'concrt*.dll' -delete
+    ! -name "pyside6.abi3.dll" ! -name 'msvcp*.dll' ! -name 'vcruntime*.dll' ! -name 'concrt*.dll' -delete
 rm -rf qml metatypes translations typesystems include glue resources scripts support/generate_pyi* lib
 find plugins -mindepth 1 -maxdepth 1 ! -name platforms ! -name styles -exec rm -rf {} +
 
@@ -52,7 +52,6 @@ batch() {   # NAME COMMAND...: %GRA% is the folder dropped on the file, or the e
         echo 'setlocal'
         echo 'set "PYTHONPATH=%~dp0lib;%~dp0app\src"'
         echo 'set "PYTHONUTF8=1"'
-        echo 'set "PYTHONDONTWRITEBYTECODE=1"'
         echo 'set "GRA=%~1"'
         echo 'if not defined GRA set "GRA=%~dp0app\examples\wieza"'
         printf '%s\n' "${@:2}"
