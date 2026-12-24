@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, Iterator, Literal, TypeVar
+from typing import Annotated, Iterator, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError, model_validator
 
 from .errors import ProjectError
-from .sprites import Animation, load_sprites
+from .sprites import Animation, parse_sprites
 
 __all__ = ["Project", "ProjectError", "load_project"]
 
@@ -189,6 +191,10 @@ class Item(Strict):
     look: str | None = None
 
 
+class Items(RootModel[dict[str, Item]]):
+    pass
+
+
 class Texts(Strict):
     defaults: dict[str, str]
     shared: dict[str, str] = {}
@@ -236,67 +242,113 @@ class Project:
     dialogs: dict[str, Dialog]
 
 
-M = TypeVar("M", bound=BaseModel)
+Files = dict[str, BaseModel | bytes]  # by relative path; sprites and charsets stay as bytes
+MODELS = {"project.json": Config, "items.json": Items, "texts.json": Texts}
+FOLDER_MODELS = {"prefabs": Prefab, "rooms": Room, "dialogs": Dialog}
 
 
-def _read_json(root: Path, file: str):
+def _parse(model: type[BaseModel], data: bytes, file: str) -> BaseModel:
     try:
-        return json.loads((root / file).read_text(encoding="utf-8"))
-    except FileNotFoundError as error:
-        raise ProjectError(file, "", "brak pliku") from error
-    except (OSError, ValueError) as error:
+        raw = json.loads(data.decode("utf-8-sig"))
+    except ValueError as error:
         raise ProjectError(file, "", f"nie można wczytać pliku: {error}") from error
-
-
-def _parse(model: type[M], data, file: str, item: str = "") -> M:
+    if model is Items and not isinstance(raw, dict):
+        raise ProjectError(file, "items", "plik musi zawierać obiekt")
     try:
-        return model.model_validate(data)
+        return model.model_validate(raw)
     except ValidationError as error:
         first = error.errors()[0]
         names = [part for part in first["loc"] if isinstance(part, str)]
-        raise ProjectError(file, names[-1] if names else item, first["msg"]) from error
+        raise ProjectError(file, names[0 if model is Items else -1] if names else "", first["msg"]) from error
 
 
-def _folder(root: Path, folder: str) -> list[tuple[str, str]]:
-    """(name, relative path) of every project file in the folder, sorted by name."""
-    suffix = FOLDERS[folder]
-    names = sorted(
-        p.name.removesuffix(suffix) for p in (root / folder).glob(f"*{suffix}") if not p.name.startswith(".")
-    )
-    return [(name, f"{folder}/{name}{suffix}") for name in names]
+def file_name(folder: str, name: str) -> str:
+    return f"{folder}/{name}{FOLDERS[folder]}"
 
 
 def project_files(root: Path) -> list[Path]:
-    """Every file load_project reads."""
-    files = [*CONFIG_FILES, *(file for folder in FOLDERS for _, file in _folder(root, folder))]
-    return [Path(root, file) for file in files]
+    """Every file the project is read from."""
+    files = [Path(root, file) for file in CONFIG_FILES]
+    for folder, suffix in FOLDERS.items():
+        found = [p for p in Path(root, folder).glob(f"*{suffix}") if not p.name.startswith(".")]
+        files += sorted(found, key=lambda p: p.name.removesuffix(suffix))
+    return files
+
+
+def read_file(root: Path, file: str) -> BaseModel | bytes:
+    """One file of the project, its own content checked."""
+    try:
+        data = Path(root, file).read_bytes()
+    except FileNotFoundError as error:
+        raise ProjectError(file, "", "brak pliku") from error
+    except OSError as error:
+        raise ProjectError(file, "", f"nie można wczytać pliku: {error}") from error
+    return parse_file(file, data)
+
+
+def parse_file(file: str, data: bytes) -> BaseModel | bytes:
+    folder, _, name = file.partition("/")
+    model = MODELS.get(file) or FOLDER_MODELS.get(folder)
+    if model:
+        return _parse(model, data, file)
+    if folder == "sprites":
+        _animations(data, file)
+    elif len(data) != 1024:
+        raise ProjectError(file, name.removesuffix(".fnt"), f"zestaw ma {len(data)} B zamiast 1024 B")
+    return data
+
+
+@lru_cache(maxsize=256)
+def _animations(data: bytes, file: str) -> dict[str, Animation]:
+    return parse_sprites(data, file)
+
+
+def assemble(root: Path, files: Files) -> Project:
+    """The project made of these files; references between them are not checked."""
+
+    def folder(folder: str) -> dict[str, tuple[str, BaseModel | bytes]]:
+        found = {}
+        for file, content in files.items():
+            if file.startswith(f"{folder}/"):
+                found[file.removeprefix(f"{folder}/").removesuffix(FOLDERS[folder])] = file, content
+        return dict(sorted(found.items()))
+
+    return Project(
+        root=root,
+        config=files["project.json"],
+        items=dict(sorted(files["items.json"].root.items())),
+        texts=files["texts.json"],
+        charsets={name: content for name, (_, content) in folder("charsets").items()},
+        prefabs={name: content for name, (_, content) in folder("prefabs").items()},
+        sprites={name: _animations(content, file) for name, (file, content) in folder("sprites").items()},
+        rooms={name: content for name, (_, content) in folder("rooms").items()},
+        dialogs={name: content for name, (_, content) in folder("dialogs").items()},
+    )
+
+
+def read_files(root: Path) -> Files:
+    root = Path(root)
+    return {file: read_file(root, file) for file in (p.relative_to(root).as_posix() for p in project_files(root))}
+
+
+def read_project(root: Path) -> Project:
+    """The project as it is on disk, possibly with wrong references."""
+    return assemble(Path(root), read_files(root))
 
 
 def load_project(root: Path) -> Project:
-    root = Path(root)
-    config = _parse(Config, _read_json(root, "project.json"), "project.json")
-    raw_items = _read_json(root, "items.json")
-    if not isinstance(raw_items, dict):
-        raise ProjectError("items.json", "items", "plik musi zawierać obiekt")
-    items = {name: _parse(Item, raw_items[name], "items.json", name) for name in sorted(raw_items)}
-    charsets = {}
-    for name, file in _folder(root, "charsets"):
-        charsets[name] = (root / file).read_bytes()
-        if len(charsets[name]) != 1024:
-            raise ProjectError(file, name, f"zestaw ma {len(charsets[name])} B zamiast 1024 B")
-    project = Project(
-        root=root,
-        config=config,
-        items=items,
-        texts=_parse(Texts, _read_json(root, "texts.json"), "texts.json"),
-        charsets=charsets,
-        prefabs={n: _parse(Prefab, _read_json(root, f), f) for n, f in _folder(root, "prefabs")},
-        sprites={n: load_sprites(root / f, f) for n, f in _folder(root, "sprites")},
-        rooms={n: _parse(Room, _read_json(root, f), f) for n, f in _folder(root, "rooms")},
-        dialogs={n: _parse(Dialog, _read_json(root, f), f) for n, f in _folder(root, "dialogs")},
-    )
-    _Checker(project).run()
+    """A project fit for building; raises its first problem."""
+    project = read_project(root)
+    for problem in reference_problems(project):
+        raise problem
     return project
+
+
+def reference_problems(project: Project) -> list[ProjectError]:
+    """Exceeded limits and wrong references, at most one for each element."""
+    checker = _Checker(project)
+    checker.run()
+    return checker.problems
 
 
 def contains(areas: list[Rect], cell: Cell) -> bool:
@@ -309,9 +361,18 @@ class _Checker:
     def __init__(self, project: Project):
         self.p = project
         self.file = ""
+        self.problems: list[ProjectError] = []
 
     def fail(self, item: str, message: str):
         raise ProjectError(self.file, item, message)
+
+    @contextmanager
+    def element(self):
+        """A mistake ends the checks of one element only."""
+        try:
+            yield
+        except ProjectError as problem:
+            self.problems.append(problem)
 
     def known(self, name: str, names, what: str) -> None:
         if name not in names:
@@ -320,43 +381,54 @@ class _Checker:
     def run(self) -> None:
         p = self.p
         self.file = "items.json"
-        if len(p.items) > MAX_ITEMS:
-            self.fail("items", f"{len(p.items)} przedmiotów; limit to {MAX_ITEMS}")
+        with self.element():
+            if len(p.items) > MAX_ITEMS:
+                self.fail("items", f"{len(p.items)} przedmiotów; limit to {MAX_ITEMS}")
         for item in p.items.values():
-            if item.start is not None:
-                self.known(item.start, p.rooms, "lokacja")
-            if item.look is not None:
-                self.text(item.look)
+            with self.element():
+                if item.start is not None:
+                    self.known(item.start, p.rooms, "lokacja")
+                if item.look is not None:
+                    self.text(item.look)
 
         self.file = "texts.json"
-        for verb in p.config.verbs:
-            if p.config.verbs.count(verb) > 1:
-                self.fail(verb, "czasownik powtarza się w project.json")
-            if verb not in p.texts.defaults:
-                self.fail(verb, "brak domyślnej odpowiedzi dla czasownika")
+        for verb in dict.fromkeys(p.config.verbs):
+            with self.element():
+                if p.config.verbs.count(verb) > 1:
+                    self.fail(verb, "czasownik powtarza się w project.json")
+                if verb not in p.texts.defaults:
+                    self.fail(verb, "brak domyślnej odpowiedzi dla czasownika")
         for verb in p.texts.defaults:
-            self.known(verb, p.config.verbs, "czasownik")
+            with self.element():
+                self.known(verb, p.config.verbs, "czasownik")
 
         for name, prefab in p.prefabs.items():
             self.file = f"prefabs/{name}.json"
-            self.known(prefab.charset, p.charsets, "zestaw znaków")
+            with self.element():
+                self.known(prefab.charset, p.charsets, "zestaw znaków")
 
         self.file = "project.json"
-        if len(p.rooms) > MAX_ROOMS:
-            self.fail("rooms", f"{len(p.rooms)} lokacji; limit to {MAX_ROOMS}")
-        self.animation(p.config.hero.sprite, p.config.hero.walk)
-        self.known(p.config.start.room, p.rooms, "lokacja")
-        if not contains(p.rooms[p.config.start.room].walk, p.config.start.at):
-            self.fail("start", "pozycja startowa leży poza strefami ruchu")
+        with self.element():
+            if len(p.rooms) > MAX_ROOMS:
+                self.fail("rooms", f"{len(p.rooms)} lokacji; limit to {MAX_ROOMS}")
+        with self.element():
+            self.animation(p.config.hero.sprite, p.config.hero.walk)
+        with self.element():
+            self.known(p.config.start.room, p.rooms, "lokacja")
+            if not contains(p.rooms[p.config.start.room].walk, p.config.start.at):
+                self.fail("start", "pozycja startowa leży poza strefami ruchu")
 
         for name, room in p.rooms.items():
             self.file = f"rooms/{name}.json"
             self.room(name, room)
+        before = len(self.problems)
         for name, dialog in p.dialogs.items():
             self.file = f"dialogs/{name}.json"
             self.dialog(dialog)
-        for name in p.dialogs:
-            self.dialog_cycle(name, [])
+        if len(self.problems) == before:
+            for name in p.dialogs:
+                with self.element():
+                    self.dialog_cycle(name, [])
 
     def dialog_cycle(self, name: str, path: list[str]) -> None:
         """Each dialog started inside another one takes engine stack until both end."""
@@ -381,58 +453,76 @@ class _Checker:
 
     def room(self, name: str, room: Room) -> None:
         p = self.p
-        self.known(room.charset_a, p.charsets, "zestaw znaków")
-        self.known(room.charset_b, p.charsets, "zestaw znaków")
+        for charset in (room.charset_a, room.charset_b):
+            with self.element():
+                self.known(charset, p.charsets, "zestaw znaków")
         for area in room.walk:
-            if area[0] > area[2] or area[1] > area[3]:
-                self.fail("walk", f"odwrócony prostokąt {list(area)}")
+            with self.element():
+                if area[0] > area[2] or area[1] > area[3]:
+                    self.fail("walk", f"odwrócony prostokąt {list(area)}")
         for placed in room.map:
-            self.known(placed.prefab, p.prefabs, "prefab")
+            with self.element():
+                self.known(placed.prefab, p.prefabs, "prefab")
         for obj in room.objects:
-            states = len(obj.states) + bool(obj.states[-1].conditions)  # the builder may add a hidden one
-            if states > MAX_STATES:
-                self.fail(obj.id, f"za dużo stanów; limit to {MAX_STATES} razem ze stanem ukrytym")
-            for state in obj.states:
-                self.conditions(state.conditions)
-                if state.prefab is not None:
-                    self.known(state.prefab, p.prefabs, "prefab")
-        if len({npc.actor for npc in room.npcs}) != len(room.npcs):
-            self.fail("npcs", "dwie postacie mają ten sam numer actor")
+            with self.element():
+                states = len(obj.states) + bool(obj.states[-1].conditions)  # the builder may add a hidden one
+                if states > MAX_STATES:
+                    self.fail(obj.id, f"za dużo stanów; limit to {MAX_STATES} razem ze stanem ukrytym")
+                for state in obj.states:
+                    self.conditions(state.conditions)
+                    if state.prefab is not None:
+                        self.known(state.prefab, p.prefabs, "prefab")
+        with self.element():
+            if len({npc.actor for npc in room.npcs}) != len(room.npcs):
+                self.fail("npcs", "dwie postacie mają ten sam numer actor")
         for npc in room.npcs:
-            if self.animation(npc.sprite, npc.anim).two_players and len(room.npcs) > 1:
-                self.fail(npc.sprite, "postać w 3 kolorach musi być jedynym NPC w lokacji")
+            with self.element():
+                if self.animation(npc.sprite, npc.anim).two_players and len(room.npcs) > 1:
+                    self.fail(npc.sprite, "postać w 3 kolorach musi być jedynym NPC w lokacji")
         for spot in room.hotspots:
-            x1, y1, x2, y2 = spot.rect
-            if x1 > x2 or y1 > y2:
-                self.fail(spot.id, "odwrócony prostokąt rect")
-            if spot.rules and not contains(room.walk, spot.stand):
-                self.fail(spot.id, "punkt dojścia leży poza strefami ruchu")
-            self.conditions(spot.conditions)
-            for rule in spot.rules:
-                if rule.verb is not None:
-                    self.known(rule.verb, p.config.verbs, "czasownik")
-                if rule.item is not None:
-                    self.known(rule.item, p.items, "przedmiot")
-                self.conditions(rule.conditions)
-                self.actions(rule.actions, name)
-        self.actions(room.on_enter, name)
-        if any(action.goto_room for action in walk_actions(room.on_exit)):
-            self.fail("on_exit", "skrypt wyjścia nie może zmieniać lokacji")
-        self.actions(room.on_exit, name)
+            with self.element():
+                self.hotspot(spot, name, room)
+        with self.element():
+            self.actions(room.on_enter, name)
+        with self.element():
+            if any(action.goto_room for action in walk_actions(room.on_exit)):
+                self.fail("on_exit", "skrypt wyjścia nie może zmieniać lokacji")
+            self.actions(room.on_exit, name)
+
+    def hotspot(self, spot: Hotspot, name: str, room: Room) -> None:
+        x1, y1, x2, y2 = spot.rect
+        if x1 > x2 or y1 > y2:
+            self.fail(spot.id, "odwrócony prostokąt rect")
+        if spot.rules and not contains(room.walk, spot.stand):
+            self.fail(spot.id, "punkt dojścia leży poza strefami ruchu")
+        self.conditions(spot.conditions)
+        for rule in spot.rules:
+            if rule.verb is not None:
+                self.known(rule.verb, self.p.config.verbs, "czasownik")
+            if rule.item is not None:
+                self.known(rule.item, self.p.items, "przedmiot")
+            self.conditions(rule.conditions)
+            self.actions(rule.actions, name)
 
     def dialog(self, dialog: Dialog) -> None:
-        self.known(dialog.room, self.p.rooms, "lokacja")
-        self.known(dialog.start, dialog.nodes, "węzeł")
+        before = len(self.problems)
+        with self.element():
+            self.known(dialog.room, self.p.rooms, "lokacja")
+        if len(self.problems) > before:
+            return
+        with self.element():
+            self.known(dialog.start, dialog.nodes, "węzeł")
         for name, node in dialog.nodes.items():
-            if len(node.options) > MAX_OPTIONS:
-                self.fail(name, f"{len(node.options)} odpowiedzi; limit to {MAX_OPTIONS}")
-            self.text(node.text)
-            for option in node.options:
-                self.text(option.text)
-                self.conditions(option.conditions)
-                self.actions(option.actions, dialog.room)
-                if option.next is not None:
-                    self.known(option.next, dialog.nodes, "węzeł")
+            with self.element():
+                if len(node.options) > MAX_OPTIONS:
+                    self.fail(name, f"{len(node.options)} odpowiedzi; limit to {MAX_OPTIONS}")
+                self.text(node.text)
+                for option in node.options:
+                    self.text(option.text)
+                    self.conditions(option.conditions)
+                    self.actions(option.actions, dialog.room)
+                    if option.next is not None:
+                        self.known(option.next, dialog.nodes, "węzeł")
 
     def conditions(self, conditions: list[Condition]) -> None:
         for condition in conditions:

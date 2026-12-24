@@ -80,11 +80,15 @@ def _animation(name: str, raw: _Sprite) -> Animation:
     return Animation(name, duration, raw.animation.loop, color, color2, frames)
 
 
-def load_sprites(path: Path, label: str | None = None) -> dict[str, Animation]:
-    file = label or path.name
+def load_sprites(path: Path) -> dict[str, Animation]:
+    return parse_sprites(path.read_bytes(), path.name)
+
+
+def parse_sprites(content: bytes, file: str) -> dict[str, Animation]:
+    """The animations by name; `file` names the source in errors."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
+        data = json.loads(content.decode("utf-8-sig"))
+    except ValueError as error:
         raise ProjectError(file, "", f"nie można wczytać pliku: {error}") from error
     if not isinstance(data, dict) or data.get("version") != 1:
         raise ProjectError(file, "version", "obsługiwana jest tylko wersja 1")

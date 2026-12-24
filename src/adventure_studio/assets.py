@@ -108,7 +108,7 @@ def encode_text(text: str, width: int = TEXT_WIDTH, lines: int = TEXT_LINES, fil
     return bytes(out)
 
 
-def _draw(tiles: bytearray, placed: PlacedPrefab, room_name: str, project: Project) -> None:
+def draw_prefab(tiles: bytearray, placed: PlacedPrefab, room_name: str, project: Project) -> None:
     room, prefab = project.rooms[room_name], project.prefabs[placed.prefab]
     file = f"rooms/{room_name}.json"
     column, row = placed.at
@@ -128,7 +128,7 @@ def render_map(room_name: str, project: Project) -> bytes:
     """The 40 × 18 background without objects."""
     tiles = bytearray(SCREEN_COLUMNS * SCREEN_ROWS)
     for placed in project.rooms[room_name].map:
-        _draw(tiles, placed, room_name, project)
+        draw_prefab(tiles, placed, room_name, project)
     return bytes(tiles)
 
 
@@ -143,16 +143,35 @@ def object_tiles(
     names = [state.prefab for state in obj.states]
     if obj.states[-1].conditions:
         names.append(None)
-    prefabs = [project.prefabs[name] for name in names if name is not None]
-    column, row = obj.at
-    width = max((prefab.width for prefab in prefabs), default=1)
-    height = max((prefab.height for prefab in prefabs), default=1)
+    column, row, width, height = object_rect(obj, project)
     states = []
     for name in names:
         tiles = bytearray(background)
         if name is not None:
-            _draw(tiles, PlacedPrefab(prefab=name, at=obj.at), room_name, project)
+            draw_prefab(tiles, PlacedPrefab(prefab=name, at=obj.at), room_name, project)
         states.append(
             b"".join(tiles[y * SCREEN_COLUMNS + column :][:width] for y in range(row, row + height))
         )
     return (column, row, width, height), states
+
+
+def object_rect(obj: RoomObject, project: Project) -> tuple[int, int, int, int]:
+    """(x, y, width, height) that every state of the object fits in."""
+    prefabs = [project.prefabs[state.prefab] for state in obj.states if state.prefab is not None]
+    width = max((prefab.width for prefab in prefabs), default=1)
+    height = max((prefab.height for prefab in prefabs), default=1)
+    return (*obj.at, width, height)
+
+
+def check_overlaps(room_name: str, project: Project) -> None:
+    """Objects must not overlap: hiding one of them would also erase the other."""
+    placed = []
+    for obj in project.rooms[room_name].objects:
+        x, y, width, height = rect = object_rect(obj, project)
+        for other, (left, top, columns, rows) in placed:
+            if x < left + columns and left < x + width and y < top + rows and top < y + height:
+                raise ProjectError(
+                    f"rooms/{room_name}.json", obj.id,
+                    f"obiekt zachodzi na {other}; zrób z nich jeden obiekt o kilku stanach",
+                )
+        placed.append((obj.id, rect))

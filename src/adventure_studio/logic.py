@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import deque
 
 from . import abi
-from .assets import NEWLINE, PAGE, TEXT_LINES, encode_text, object_tiles
+from .assets import NEWLINE, PAGE, TEXT_LINES, check_overlaps, encode_text, object_tiles
 from .errors import ProjectError
 from .model import Action, Condition, Project, walk_actions
 
@@ -238,17 +238,9 @@ class RoomCompiler:
 
     def _objects(self) -> int:
         out = bytearray([len(self.room.objects)])
-        placed = []
+        check_overlaps(self.name, self.project)
         for obj in self.room.objects:
             rect, tiles = object_tiles(obj, self.name, self.project)
-            x, y, width, height = rect
-            for other, (left, top, columns, rows) in placed:
-                if x < left + columns and left < x + width and y < top + rows and top < y + height:
-                    # hiding one of them would also erase the other
-                    raise ProjectError(
-                        self.file, obj.id, f"obiekt zachodzi na {other}; zrób z nich jeden obiekt o kilku stanach"
-                    )
-            placed.append((obj.id, rect))
             conditions = [self.conditions(state.conditions) for state in obj.states]
             conditions += [0] * (len(tiles) - len(conditions))
             out += bytes([*rect, len(tiles)])
