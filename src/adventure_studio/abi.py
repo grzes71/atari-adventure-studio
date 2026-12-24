@@ -31,6 +31,7 @@ STATE = {
     "HELD": 0xA0B5,
     "TEXT_ID": 0xA0B6,
 }
+STATE_SIZE = STATE["TEXT_ID"] + 1 - STATE["FLAGS"]
 MODE = {"LOADING": 0, "IDLE": 1, "WALKING": 2, "TEXT": 3, "DIALOG": 4, "ENDED": 5}
 
 NONE = 0xFF

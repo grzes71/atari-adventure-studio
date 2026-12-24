@@ -13,10 +13,18 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
+
+from . import abi
 
 TOOLS = Path(__file__).resolve().parents[2] / ".tools"
 SCREEN_WIDTH, SCREEN_HEIGHT = 384, 240
 _JOY0, _TRIG0 = 8, 9  # byte offsets in input_template_t
+
+
+class Frame(NamedTuple):
+    pixels: bytes  # SCREEN_WIDTH x SCREEN_HEIGHT palette numbers
+    state: bytes  # abi.STATE_SIZE bytes of the game's state
 
 
 class EmulatorError(RuntimeError):
@@ -73,6 +81,11 @@ def _run(pipe, library: str, pal: bool) -> None:
     inputs = (ctypes.c_ubyte * 64)()
     lib.libatari800_clear_input_array(inputs)
     memory = lib.libatari800_get_main_memory_ptr()
+    palette = [c & 0xFFFFFF for c in (ctypes.c_int * 256).in_dll(lib, "Colours_table")]
+
+    def pixels() -> bytes:
+        return ctypes.string_at(lib.libatari800_get_screen_ptr(), SCREEN_WIDTH * SCREEN_HEIGHT)
+
     while True:
         try:
             command, *values = pipe.recv()
@@ -94,10 +107,16 @@ def _run(pipe, library: str, pal: bool) -> None:
                 memory[start + offset] = value
             pipe.send(None)
         elif command == "screen":
-            size = SCREEN_WIDTH * SCREEN_HEIGHT
-            pixels = bytes(lib.libatari800_get_screen_ptr()[:size])
-            palette = (ctypes.c_int * 256).in_dll(lib, "Colours_table")
-            pipe.send((pixels, [c & 0xFFFFFF for c in palette]))
+            pipe.send((pixels(), palette))
+        elif command == "step":
+            inputs[_JOY0], inputs[_TRIG0] = values
+            lib.libatari800_next_frame(inputs)
+            state = memory[abi.STATE["FLAGS"] : abi.STATE["FLAGS"] + abi.STATE_SIZE]
+            pipe.send(Frame(pixels(), bytes(state)))
+
+
+def _stick(dx: int, dy: int, fire: bool) -> tuple[int, int]:
+    return (dy < 0) | (dy > 0) << 1 | (dx < 0) << 2 | (dx > 0) << 3, int(fire)
 
 
 class Emulator:
@@ -113,6 +132,7 @@ class Emulator:
         child.close()
         if not self._reply():
             raise EmulatorError(f"Emulator nie uruchomił pliku {xex}")
+        self.palette: list[int] = self._call("screen")[1]  # 256 colours, 0xRRGGBB
 
     def _reply(self):
         try:
@@ -132,8 +152,11 @@ class Emulator:
 
     def joystick(self, dx: int, dy: int, fire: bool) -> None:
         """Hold the stick: dx and dy are -1, 0 or 1; positive is right and down."""
-        bits = (dy < 0) | (dy > 0) << 1 | (dx < 0) << 2 | (dx > 0) << 3
-        self._call("joystick", bits, int(fire))
+        self._call("joystick", *_stick(dx, dy, fire))
+
+    def step(self, dx: int, dy: int, fire: bool) -> Frame:
+        """Run one frame with the stick held this way."""
+        return self._call("step", *_stick(dx, dy, fire))
 
     def peek(self, addr: int, n: int = 1) -> bytes:
         return self._call("peek", addr, n)

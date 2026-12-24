@@ -65,3 +65,15 @@ def test_tools_get_only_plain_relative_paths(mini, monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda command, **kw: commands.append(command) or run(command, **kw))
     build(mini.rename(mini.with_name("Moja gra ąę")))
     assert all(argument.isascii() for argument in commands[0][1:])
+
+
+def test_step_holds_the_stick_for_one_frame_and_returns_the_picture(play):
+    player = play()
+    before = player.state("CUR_X")
+    for _ in range(20):
+        frame = player.emu.step(1, 0, False)
+    assert player.state("CUR_X") > before
+    assert frame.state == player.emu.peek(abi.STATE["FLAGS"], abi.STATE_SIZE)
+    assert len(frame.pixels) == 384 * 240
+    assert (frame.pixels, player.emu.palette) == player.emu._call("screen")
+    assert len(player.emu.palette) == 256
