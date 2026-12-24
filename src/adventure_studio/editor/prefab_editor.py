@@ -123,11 +123,18 @@ class PrefabGrid(TileWidget):
 class ColorSource(Choice):
     """Which room lends its colours: neither prefabs nor charsets have their own."""
 
-    def show_rooms(self, project: Project, like: str) -> list[int]:
-        """The colours to use; `like` is the room to start with."""
-        names = list(project.rooms)
-        current = self.currentText()
-        self.show_names(names, current if current in names else like if like in names else names[0])
+    _element = None
+
+    def start_with(self, element: str, project: Project, charset: str, room: str) -> None:
+        """For another element: this room if it uses the charset, else the first that does."""
+        if element != self._element:
+            self._element = element
+            fitting = [name for name, one in project.rooms.items() if charset in (one.charset_a, one.charset_b)]
+            self.show_names(list(project.rooms), room if room in fitting or not fitting else fitting[0])
+
+    def show_rooms(self, project: Project) -> list[int]:
+        names, current = list(project.rooms), self.currentText()
+        self.show_names(names, current if current in names else names[0])
         return project.rooms[self.currentText()].colors
 
 
@@ -138,7 +145,7 @@ class PrefabView(QWidget):
     def __init__(self):
         super().__init__()
         self.project: Project | None = None
-        self.name = self.like = ""
+        self.name = ""
         self._strokes = 0
         self.grid = PrefabGrid(3)
         self.grid.painted.connect(self._paint)
@@ -183,8 +190,9 @@ class PrefabView(QWidget):
         return self.project.prefabs[self.name]
 
     def load(self, project: Project, name: str, like: str) -> None:
-        """`like` is the room whose colours are used first."""
-        self.project, self.name, self.like = project, name, like
+        """`like` is the room whose colours are used first, if it can hold the prefab."""
+        self.project, self.name = project, name
+        self.colors.start_with(name, project, self.prefab.charset, like)
         self.charset.show_names(list(project.charsets), self.prefab.charset)
         for box, value in ((self.width_box, self.prefab.width), (self.height_box, self.prefab.height)):
             with QSignalBlocker(box):
@@ -192,7 +200,7 @@ class PrefabView(QWidget):
         self._draw()
 
     def _draw(self) -> None:
-        colors = self.colors.show_rooms(self.project, self.like)
+        colors = self.colors.show_rooms(self.project)
         charset = self.project.charsets.get(self.prefab.charset, bytes(1024))
         self.grid.show_tiles(self.prefab.tiles, charset, colors)
         self.table.show_charset(charset, colors)
@@ -248,7 +256,8 @@ class CharsetView(QWidget):
         layout.addStretch()
 
     def load(self, project: Project, name: str, like: str) -> None:
-        self.project, self.name, self.like = project, name, like
+        self.project, self.name = project, name
+        self.colors.start_with(name, project, name, like)
         self._draw()
 
     def _choose(self, tile: int) -> None:
@@ -257,6 +266,6 @@ class CharsetView(QWidget):
 
     def _draw(self) -> None:
         charset = self.project.charsets[self.name]
-        self.table.show_charset(charset, self.colors.show_rooms(self.project, self.like))
+        self.table.show_charset(charset, self.colors.show_rooms(self.project))
         used = len({bytes(charset[n : n + 8]) for n in range(0, 1024, 8)})
         self.text.setText(f"Znak {self.table.tile}. Różnych znaków w zestawie: {used}.")

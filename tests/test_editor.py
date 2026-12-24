@@ -6,14 +6,20 @@ from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
+from adventure_studio.builder import build
 from adventure_studio.cli import main
+from adventure_studio.editor import window as editor_window
 from adventure_studio.editor.document import Document
 from adventure_studio.editor.forms import HIDDEN
+from adventure_studio.editor.games import EXAMPLE, create_game, recent_games, remember_game
 from adventure_studio.editor.geometry import HANDLES
+from adventure_studio.editor.start import StartDialog
 from adventure_studio.editor.widgets import CONDITIONS, ColorGrid
 from adventure_studio.editor.window import EditorWindow
-from adventure_studio.model import Condition, load_project
+from adventure_studio.errors import ProjectError
+from adventure_studio.model import Condition, load_project, read_project
 from adventure_studio.picture import PALETTE
+from adventure_studio.problems import find_problems
 from conftest import ROOM, edit_json
 
 
@@ -387,3 +393,88 @@ def test_room_charsets_and_the_colour_grid(window, app):
     grid.chosen.connect(chosen.append)
     QTest.mouseClick(grid, Qt.LeftButton, pos=QPoint(3 * grid.SIDE + 5, 9 * grid.SIDE + 5))
     assert chosen == [0x96]
+
+
+# --- running and closing -----------------------------------------------------
+
+
+def test_run_saves_and_follows_later_saves(window, mini):
+    window.open_element("rooms", "sien")
+    window.room_form.colors[0].chosen.emit(6)
+    window.run_action.trigger()
+    preview = window.preview
+    preview.clock.stop()
+    preview.watch_clock.stop()
+    assert load_project(mini).rooms["sien"].colors[0] == 6
+    assert preview.session.state.room == "sien" and not preview.error.isVisible()
+    window.room_form.colors[0].chosen.emit(8)
+    window.save()
+    preview.check_files()
+    preview.check_files()
+    assert preview.session.project.rooms["sien"].colors[0] == 8
+    process = preview.session.emulator._process
+    window.close()
+    assert not preview.isVisible() and not process.is_alive()
+
+
+def test_running_a_game_with_a_mistake_shows_it(window):
+    window.open_element("rooms", "pokoj")
+    window.canvas.select(0)
+    window.document.change("x", {ROOM: room(window).model_copy(update={"charset_a": "brak"})})
+    window.run_action.trigger()
+    assert "brak" in window.preview.error.text()
+
+
+@pytest.mark.parametrize("answer, closed, color", [("save", True, 6), ("discard", True, 0), ("cancel", False, 0)])
+def test_closing_with_changes_asks(window, mini, answer, closed, color):
+    window.room_form.colors[0].chosen.emit(6)
+    window.ask_save = lambda: answer
+    assert window.close() == closed
+    assert load_project(mini).rooms["pokoj"].colors[0] == color
+
+
+def test_closing_after_a_failed_save_is_refused(window, monkeypatch):
+    def broken(*_):
+        raise OSError(28, "Brak miejsca")
+
+    window.room_form.colors[0].chosen.emit(6)
+    window.ask_save = lambda: "save"
+    monkeypatch.setattr("os.replace", broken)
+    assert not window.close()
+
+
+@pytest.fixture
+def settings(tmp_path):
+    from PySide6.QtCore import QSettings
+
+    QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path / "ustawienia"))
+
+
+def test_new_game_builds(tmp_path):
+    folder = tmp_path / "Moja gra ąę"
+    create_game(folder)
+    assert build(folder).xex.exists() and load_project(folder).config.title == "Moja gra ąę"
+    assert find_problems(read_project(folder)) == []
+    with pytest.raises(ProjectError, match="nie jest pusty"):
+        create_game(folder)
+
+
+def test_recent_games(settings, app, mini, tmp_path):
+    assert recent_games() == [EXAMPLE]
+    remember_game(mini)
+    create_game(tmp_path / "nowa")
+    remember_game(tmp_path / "nowa")
+    remember_game(tmp_path / "skasowana")
+    assert recent_games() == [tmp_path / "nowa", mini, EXAMPLE]
+    dialog = StartDialog()
+    dialog.list.setCurrentRow(1)
+    dialog.open_button.click()
+    assert dialog.game == mini
+
+
+def test_open_another_game(window, settings, tmp_path):
+    create_game(tmp_path / "nowa")
+    window.open_other(tmp_path / "nowa")
+    other = editor_window._open[0]
+    assert not window.isVisible() and other.isVisible() and other.document.project.config.title == "nowa"
+    other.close()

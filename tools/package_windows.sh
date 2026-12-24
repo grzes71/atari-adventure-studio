@@ -34,7 +34,7 @@ rm -rf qml metatypes translations typesystems include glue resources scripts sup
 find plugins -mindepth 1 -maxdepth 1 ! -name platforms ! -name styles -exec rm -rf {} +
 
 cd "$root"
-git archive HEAD src engine examples README.md docs/images | tar x -C "$app/app"
+git archive HEAD src engine examples templates README.md docs/images | tar x -C "$app/app"
 cp .tools/windows/{mads.exe,atari800.dll} "$app/app/.tools/"
 cp LICENSE "$app/LICENSE.txt"
 cp /usr/share/common-licenses/LGPL-3 "$app/LICENSE-Qt-LGPL.txt"
@@ -58,6 +58,15 @@ batch() {   # NAME COMMAND...: %GRA% is the folder dropped on the file, or the e
         printf '%s\n' "${@:2}"
     } | sed 's/$/\r/' > "$app/$1"
 }
+{
+    echo '@echo off'
+    echo 'setlocal'
+    echo 'set "PYTHONPATH=%~dp0lib;%~dp0app\src"'
+    echo 'set "PYTHONUTF8=1"'
+    echo 'set GRA='
+    echo 'if not "%~1"=="" set GRA="%~1"'
+    echo 'start "" "%~dp0python\pythonw.exe" -m adventure_studio edit %GRA%'
+} | sed 's/$/\r/' > "$app/Edytor.bat"     # without a folder it shows the list of games
 batch Podglad.bat 'start "" "%~dp0python\pythonw.exe" -m adventure_studio preview "%GRA%"'
 batch Zbuduj.bat '"%~dp0python\python.exe" -m adventure_studio build "%GRA%"' 'pause'
 

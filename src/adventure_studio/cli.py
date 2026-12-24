@@ -20,7 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     preview_command.add_argument("project", type=Path)
     preview_command.add_argument("--room", help="zacznij w tej lokacji")
     edit_command = commands.add_parser("edit", help="otwórz edytor ekranów")
-    edit_command.add_argument("project", type=Path)
+    edit_command.add_argument("project", type=Path, nargs="?", help="bez katalogu: lista gier")
     args = parser.parse_args(argv)
     if args.command == "edit":
         from .editor.window import run as run_editor

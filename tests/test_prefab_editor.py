@@ -118,3 +118,22 @@ def test_the_animation_plays_and_follows_the_file(window, mini):
 @pytest.mark.parametrize("text, name", [("Zażółć gęślą.fnt", "zazolc_gesla"), ("a b--c", "a_b_c"), ("ĄĘ", "ae"), ("***", "plik")])
 def test_plain_names(text, name):
     assert plain_name(text) == name
+
+
+def test_colours_come_from_a_room_that_uses_the_charset(window):
+    project = window.document.project
+    window.document.create("charsets", "b", bytes(1024))
+    window.document.change("x", {"rooms/sien.json": project.rooms["sien"].model_copy(update={"charset_b": "b"})})
+    window.refresh()
+    window.open_element("charsets", "b")
+    assert window.charset_view.colors.currentText() == "sien"
+    window.open_element("charsets", "a")
+    assert window.charset_view.colors.currentText() == "pokoj"
+
+
+def test_an_unknown_room_does_not_matter(window):
+    window.open_element("prefabs", "klucz")
+    window.names = ["parter"]
+    window.document.rename("rooms", "pokoj", "parter")
+    window.refresh()
+    assert window.prefab_view.colors.currentText() == "parter"

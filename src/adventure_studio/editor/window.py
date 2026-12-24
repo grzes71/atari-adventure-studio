@@ -17,14 +17,18 @@ from PySide6.QtWidgets import (
 
 from ..errors import ProjectError
 from ..model import FOLDERS, Prefab, Room, file_name, parse_file
+from ..preview.session import Session
 from ..preview.watcher import Watcher
 from ..preview.wheel import ignore_wheel
+from ..preview.window import PreviewWindow
 from .canvas import RoomCanvas
 from .document import Document
+from .games import remember_game
 from .forms import FORMS, MapForm, ObjectForm, RoomForm
 from .layers import LAYERS, cut_prefab, unique
 from .prefab_editor import CharsetView, PrefabView
 from .sprite_view import SpriteView
+from .start import StartDialog, ask_new_game, ask_open_game
 
 KINDS = {"rooms": "Lokacje", "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
 LAYER_NAMES = {"map": "Tło", "objects": "Obiekty", "hotspots": "Hotspoty", "walk": "Strefy ruchu",
@@ -41,6 +45,7 @@ class EditorWindow(QMainWindow):
         self.document = document
         self.current: tuple[str, str] | None = None  # kind and name of the open element
         self._names = None
+        self.preview: PreviewWindow | None = None
 
         self.canvas = RoomCanvas()
         self.canvas.changed.connect(self.apply)
@@ -128,6 +133,8 @@ class EditorWindow(QMainWindow):
 
     def _add_actions(self) -> None:
         self.save_action = self._action("Zapisz", self.save, QKeySequence.Save)
+        self.run_action = self._action("Uruchom tu (F5)", self.run_game, "F5")
+        self.run_action.setToolTip("Zapisz i uruchom grę od tej lokacji")
         self.undo_action = self._action("Cofnij", lambda: self._step(self.document.undo), QKeySequence.Undo)
         self.redo_action = self._action("Ponów", lambda: self._step(self.document.redo), QKeySequence.Redo)
         self.new_room_action = self._action("Nowa lokacja…", self.new_room)
@@ -144,7 +151,12 @@ class EditorWindow(QMainWindow):
         self.tree.addActions([*new, separator, *element])
 
         self.game_menu = self.menuBar().addMenu("&Gra")
-        self.game_menu.addAction(self.save_action)
+        self.game_menu.addAction(self._action("Nowa gra…", lambda: self.open_other(ask_new_game(self))))
+        self.game_menu.addAction(self._action("Otwórz…", lambda: self.open_other(ask_open_game(self)), QKeySequence.Open))
+        self.game_menu.addSeparator()
+        self.game_menu.addActions([self.save_action, self.run_action])
+        self.game_menu.addSeparator()
+        self.game_menu.addAction(self._action("Zamknij", self.close))
         edit_menu = self.menuBar().addMenu("&Edycja")
         edit_menu.addActions([self.undo_action, self.redo_action])
         self.project_menu = self.menuBar().addMenu("&Projekt")
@@ -178,6 +190,8 @@ class EditorWindow(QMainWindow):
         ignore_wheel(self.zoom)
         bar.addWidget(QLabel(" Powiększenie: "))
         bar.addWidget(self.zoom)
+        bar.addSeparator()
+        bar.addAction(self.run_action)
 
     # --- questions; tests replace these --------------------------------------
 
@@ -210,6 +224,10 @@ class EditorWindow(QMainWindow):
         return self._ask(
             "Te pliki zmienił inny program, a w edytorze mają niezapisane zmiany:\n\n" + "\n".join(files),
             {"mine": "Zachowaj moje", "disk": "Wczytaj z dysku"}, "mine")
+
+    def ask_save(self) -> str:
+        return self._ask("Zapisać zmiany przed zamknięciem?",
+                         {"save": "Zapisz", "discard": "Odrzuć", "cancel": "Anuluj"}, "cancel")
 
     # --- changes -------------------------------------------------------------
 
@@ -489,6 +507,47 @@ class EditorWindow(QMainWindow):
             self.watch_clock.start()
         return True
 
+    # --- running and closing -------------------------------------------------
+
+    def run_game(self) -> None:
+        """Save and start the game in the open room; the preview then follows every save."""
+        if not self.save():
+            return
+        room = self.canvas.room if self.canvas.room in self.document.project.rooms else None
+        if self.preview is None or not self.preview.isVisible():
+            self.preview = PreviewWindow(Session(self.document.root), room, start=False)
+            self.preview.show()
+            QApplication.processEvents()  # the first build may take a while
+        self.preview.restart(room)
+        self.preview.raise_()
+        self.preview.activateWindow()
+
+    def open_other(self, root: Path | None) -> None:
+        """Another game in place of this one."""
+        if root is None:
+            return
+        try:
+            document = Document(root)
+        except ProjectError as error:
+            self.tell(str(error))
+            return
+        QApplication.setQuitOnLastWindowClosed(False)  # there is no window for a moment
+        if self.close():
+            open_window(document)
+        QApplication.setQuitOnLastWindowClosed(True)
+
+    def closeEvent(self, event) -> None:
+        if self.document.changed_files():
+            answer = self.ask_save()
+            if answer == "cancel" or (answer == "save" and not self.save()):
+                event.ignore()
+                return
+        self.watch_clock.stop()
+        self.checker.stop()
+        if self.preview:
+            self.preview.close()
+        super().closeEvent(event)
+
 
 def plain_name(text: str) -> str:
     """A name allowed in the project, made of any file name."""
@@ -505,18 +564,35 @@ def report(text: str) -> None:
         QMessageBox.critical(None, "Atari Adventure Studio", text)
 
 
-def run(root: Path) -> int:
+_open: list[EditorWindow] = []  # keeps the window alive
+
+
+def open_window(document: Document) -> EditorWindow:
+    window = EditorWindow(document)
+    _open[:] = [window]
+    window.show()
+    remember_game(document.root)
+    return window
+
+
+def run(root: Path | None) -> int:
     app = QApplication.instance() or QApplication(["aas"])
+    app.setQuitOnLastWindowClosed(False)  # the start dialog is not the last window
+    if root is None:
+        dialog = StartDialog()
+        if not dialog.exec():
+            return 0
+        root = dialog.game
     try:
-        window = EditorWindow(Document(root))
+        open_window(Document(root))
     except ProjectError as error:
         report(str(error))
         return 1
-    window.show()
+    app.setQuitOnLastWindowClosed(True)
 
     def show_bug(kind, error, trace) -> None:
         traceback.print_exception(kind, error, trace)
-        window.tell(f"Błąd programu: {kind.__name__}: {error}")
+        _open[0].tell(f"Błąd programu: {kind.__name__}: {error}")
 
     previous, sys.excepthook = sys.excepthook, show_bug
     try:
