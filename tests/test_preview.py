@@ -154,3 +154,11 @@ def test_restart_after_the_emulator_died(session):
         session.step()
     session.restart()
     run_until(session, idle)
+
+
+def test_restart_skips_the_boot_but_not_the_first_script(session, mini):
+    edit_json(mini / ROOM, lambda r: r.update(on_enter=[{"wait": 60}, {"set_flag": "ok"}]))
+    session.restart()
+    session.step()
+    assert not session.state.flags["ok"]
+    run_until(session, lambda state: state.flags["ok"], limit=100)

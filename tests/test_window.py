@@ -1,0 +1,173 @@
+import json
+
+import pytest
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QFocusEvent, QKeyEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+
+from adventure_studio import abi
+from adventure_studio.cli import main
+from adventure_studio.preview.session import Session
+from adventure_studio.preview.window import PreviewWindow
+from conftest import ROOM, edit_json
+
+
+@pytest.fixture(scope="session")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def window(app, mini):
+    """The window with its clock stopped; tests call advance()."""
+    window = PreviewWindow(Session(mini))
+    window.show()
+    window.clock.stop()
+    advance_until(window, lambda state: state.mode == "IDLE")
+    yield window
+    window.close()
+
+
+def advance_until(window, condition, limit=600):
+    for _ in range(limit):
+        window.advance()
+        if condition(window.session.state):
+            return
+    raise AssertionError(f"warunek niespełniony, stan: {window.session.state}")
+
+
+def cursor(window):
+    return window.session.step().state[abi.STATE["CUR_X"] - abi.STATE["FLAGS"]]
+
+
+def advance(window, frames):
+    for _ in range(frames):
+        window.advance()
+
+
+def test_keys_move_the_cursor(window):
+    before = cursor(window)
+    QTest.keyPress(window.screen, Qt.Key_Right)
+    advance(window, 20)
+    QTest.keyRelease(window.screen, Qt.Key_Right)
+    assert cursor(window) > before
+    before = cursor(window)
+    QTest.keyPress(window.screen, Qt.Key_A)
+    advance(window, 20)
+    QTest.keyRelease(window.screen, Qt.Key_A)
+    assert cursor(window) < before
+
+
+def test_losing_the_focus_releases_the_keys(window):
+    QTest.keyPress(window.screen, Qt.Key_Right)
+    advance(window, 15)
+    QApplication.sendEvent(window.screen, QFocusEvent(QEvent.FocusOut))
+    column = cursor(window)
+    advance(window, 15)
+    assert cursor(window) == column
+
+
+def test_key_repeat_is_ignored(window):
+    for kind in (QEvent.KeyPress, QEvent.KeyRelease):
+        QApplication.sendEvent(window.screen, QKeyEvent(kind, Qt.Key_Right, Qt.NoModifier, "", True))
+        assert window.session.keys.next_frame() == (0, 0, False)
+
+
+def test_choosing_a_room_starts_the_game_in_it(window):
+    window.rooms.setCurrentText("sien")
+    window.rooms.textActivated.emit("sien")
+    advance_until(window, lambda state: state.mode == "IDLE")
+    assert window.session.state.room == "sien"
+    window.reload_action.trigger()
+    advance_until(window, lambda state: state.mode == "IDLE")
+    assert window.session.state.room == "sien"
+    window.start_action.trigger()
+    advance_until(window, lambda state: state.mode == "IDLE")
+    assert window.session.state.room == "pokoj"
+
+
+def test_pause_and_television_system(window):
+    window.pause_action.trigger()
+    frame = window.session.step()
+    advance(window, 3)
+    assert window.session.step() == frame
+    window.pause_action.trigger()
+    window.ntsc_action.trigger()
+    assert window.session.frame_time == 1 / 60
+
+
+def test_dead_emulator_is_reported_and_can_be_restarted(window):
+    window.session.emulator._process.kill()
+    window.session.emulator._process.join()
+    window.advance()
+    assert "emulator" in window.error.text() and window.error.isVisible()
+    window.start_action.trigger()
+    assert not window.error.isVisible()
+    advance_until(window, lambda state: state.mode == "IDLE")
+
+
+def test_project_error_is_shown_and_the_game_goes_on(window, mini):
+    edit_json(mini / ROOM, lambda r: r.update(charset_a="brak"))
+    window.reload_action.trigger()
+    assert window.error.isVisible() and "rooms/pokoj.json" in window.error.text()
+    window.advance()
+    assert window.session.state.mode == "IDLE"
+
+
+def test_window_opens_even_when_the_project_is_broken(app, mini):
+    (mini / "project.json").write_text("{", encoding="utf-8")
+    window = PreviewWindow(Session(mini))
+    window.show()
+    assert window.error.isVisible() and "project.json" in window.error.text()
+    window.close()
+
+
+def test_panel_shows_the_state(window):
+    state = window.session.state
+    window.panel.show_state(state)
+    assert window.panel.room.text() == "pokoj"
+    assert not window.panel.flags["otwarte"].isChecked()
+    window.session.emulator.poke(abi.STATE["FLAGS"], b"\x01")
+    window.advance()
+    window.panel.show_state(window.session.state)
+    assert window.panel.flags["otwarte"].isChecked()
+    assert window.panel.vars["licznik"].value() == 0
+    assert window.panel.items["klucz"].currentText() == "pokoj"
+
+
+def test_picture_is_drawn_in_whole_pixels(window):
+    advance(window, 3)
+    window.resize(1100, 800)
+    QApplication.processEvents()
+    image = window.screen.grab().toImage()
+    picture = window.screen.picture_rect()
+    assert picture.width() % 336 == 0 and picture.height() / picture.width() == 240 / 336
+    colors = {image.pixel(x, y) for x in range(picture.left(), picture.right(), 9)
+              for y in range(picture.top(), picture.bottom(), 9)}
+    assert len(colors) > 3
+
+
+def test_clock_runs_the_game_at_full_speed(window):
+    frames = []
+    step = window.session.step
+    window.session.step = lambda: frames.append(1) or step()
+    window.start_clock()
+    QTest.qWait(1000)
+    window.clock.stop()
+    assert 40 <= len(frames) <= 52
+
+
+def test_closing_the_window_ends_the_emulator(window):
+    process = window.session.emulator._process
+    window.close()
+    assert not process.is_alive() and not window.clock.isActive()
+
+
+def test_preview_command(app, mini, monkeypatch):
+    opened = []
+    monkeypatch.setattr(QApplication, "exec", lambda *_: opened.extend(QApplication.topLevelWidgets()) or 0)
+    assert main(["preview", str(mini), "--room", "sien"]) == 0
+    [window] = [w for w in opened if isinstance(w, PreviewWindow) and w.isVisible()]
+    assert window.rooms.currentText() == "sien" and "Mini" in window.windowTitle()
+    window.close()

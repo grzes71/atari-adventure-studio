@@ -4,11 +4,23 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .. import abi
 from ..builder import build
 from ..emulator import Emulator, EmulatorError, Frame
 from ..game_state import GameState
 from ..model import Project
 from .keys import Keys
+
+
+BOOT_LIMIT = 600
+
+
+def _skip_boot(emulator: Emulator) -> None:
+    """Run up to the moment the engine puts the cursor in its first place."""
+    for _ in range(BOOT_LIMIT):
+        if emulator.peek(abi.STATE["CUR_X"], 2) == bytes([abi.CURSOR_START_X, abi.CURSOR_START_Y]):
+            return
+        emulator.frame()
 
 
 class Session:
@@ -26,6 +38,7 @@ class Session:
         """Build and start the game, in `room` if given. When it fails, the old game goes on."""
         result = build(self.root, start_room=room, out=self.root / "build/podglad")
         emulator = Emulator(result.xex, pal=self.pal)
+        _skip_boot(emulator)
         self.close()
         self.project, self.emulator, self._frame = result.project, emulator, None
         self._frame_time = 1 / 50 if self.pal else 1 / 60
