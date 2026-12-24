@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 
 import pytest
 from PySide6.QtCore import QEvent, Qt
@@ -329,3 +331,25 @@ def test_starting_over_forgets_the_state(window):
     window.start_action.trigger()
     advance_until(window, lambda state: state.mode == "IDLE")
     assert not window.session.state.flags["otwarte"] and window.session.state.items["klucz"] == "pokoj"
+
+
+def test_unexpected_error_is_shown_in_the_window(app, mini, monkeypatch, capsys):
+    """Started without a console, a program error would otherwise go unnoticed."""
+    seen = []
+
+    def fake_exec(*_):
+        [window] = [w for w in QApplication.topLevelWidgets() if isinstance(w, PreviewWindow) and w.isVisible()]
+        sys.excepthook(ValueError, ValueError("coś pękło"), None)
+        seen.append(window.error.text())
+        window.close()
+        return 0
+
+    monkeypatch.setattr(QApplication, "exec", fake_exec)
+    before = sys.excepthook
+    assert main(["preview", str(mini)]) == 0
+    assert "coś pękło" in seen[0] and sys.excepthook is before
+
+
+def test_package_runs_as_a_module(mini):
+    run = subprocess.run([sys.executable, "-m", "adventure_studio", "build", str(mini)], capture_output=True)
+    assert run.returncode == 0 and (mini / "build/mini.xex").is_file()

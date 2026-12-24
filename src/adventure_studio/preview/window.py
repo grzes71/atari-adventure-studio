@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import time
 
 from PySide6.QtCore import QRect, Qt, QTimer
@@ -265,4 +266,13 @@ def run(session: Session, room: str | None = None) -> int:
     window.show()
     app.processEvents()  # the first build may take a while, so the window comes first
     window.restart(room)
-    return app.exec()
+
+    def report(kind, error, trace) -> None:
+        window.show_error(f"Błąd programu: {kind.__name__}: {error}")
+        previous(kind, error, trace)
+
+    previous, sys.excepthook = sys.excepthook, report
+    try:
+        return app.exec()
+    finally:
+        sys.excepthook = previous
