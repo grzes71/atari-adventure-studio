@@ -42,7 +42,7 @@ def use(player, verb, spot, item=None):
 
 
 def ask_about_the_key(player):
-    player.verb("Użyj")
+    player.verb("Mów")
     player.hotspot("karczmarz")
     player.wait_mode("DIALOG")
     player.emu.frame(3)
@@ -56,7 +56,7 @@ def ask_about_the_key(player):
 
 
 def go(player, spot, room):
-    use(player, "Użyj", spot)
+    use(player, "Idź", spot)
     assert player.room == room
 
 
@@ -92,7 +92,7 @@ def test_well_gives_nothing_before_the_talk(player):
 
 def test_closed_door_keeps_the_hero_out(player):
     go(player, "drzwi", "podworze")
-    for verb in ("Użyj", "Otwórz", "Popchnij"):
+    for verb in ("Idź", "Użyj", "Otwórz", "Popchnij"):
         use(player, verb, "wieza")
         assert player.room == "podworze" and not player.flag("wieza_otwarta")
 

@@ -52,7 +52,7 @@ def test_describe_move(wieza):
     project = load_project(wieza)
     moves, = analyse(project).endings.values()
     assert describe_move(moves[0], project) == "karczma: Podnieś – Lina"
-    assert describe_move(moves[1], project) == "karczma: Użyj – Karczmarz (odpowiedzi: 1, 1)"
+    assert describe_move(moves[1], project) == "karczma: Mów – Karczmarz (odpowiedzi: 1, 1)"
     assert describe_move(moves[3], project) == "podworze: Użyj Lina – Studnia"
 
 

@@ -27,13 +27,13 @@ def script(ctx, *actions):
         ({"take": "klucz"}, "07 00 FF"),
         ({"remove_item": "klucz"}, "07 00 FE"),
         ({"drop": "klucz"}, "07 00 00"),
-        ({"say": "@cisza"}, "08 88"),
+        ({"say": "@cisza"}, "08 8A"),
         ({"say": "Coś nowego"}, "08 00"),
         ({"walk": [5, 15]}, "09 05 0F"),
         ({"wait": 50}, "0B 32"),
         ({"dialog": "rozmowa"}, "0C 00"),
         ({"goto_room": {"room": "pokoj", "at": [3, 15]}}, "0D 00 03 0F"),
-        ({"end_game": "@cisza"}, "0E 88"),
+        ({"end_game": "@cisza"}, "0E 8A"),
     ],
 )
 def test_action_bytes(ctx, action, code):
@@ -112,7 +112,7 @@ def test_room_block(mini):
     door = block[spots + 1 : spots + 13]
     assert door[:7] == bytes([4, 10, 6, 13, 5, 15, 0])
     rules = word(door, 10)
-    assert block[rules : rules + 2] == bytes([2, 0xFF]) and block[rules + 6] == 0xFF
+    assert block[rules : rules + 2] == bytes([4, 0xFF]) and block[rules + 6] == 0xFF
     objects = word(block, abi.ROOM_OBJECTS)
     assert block[objects : objects + 6] == bytes([2, 4, 10, 3, 4, 2])
     texts = word(block, abi.ROOM_TEXTS)

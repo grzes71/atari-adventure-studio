@@ -10,9 +10,10 @@ import time
 from collections import deque
 from typing import Callable, Hashable, Iterator, NamedTuple
 
+from .abi import GIVE_VERB, USE_VERB
 from .model import Action, Condition, Hotspot, Project, Rect, walk_actions
 
-ITEM_VERBS = 0, 6  # "use" and "give": only these wait for a target after a click on an item
+ITEM_VERBS = USE_VERB, GIVE_VERB  # "use" and "give": only these wait for a target after a click on an item
 CLOCK_PERIOD = 256  # steps of work between looks at the clock
 INVENTORY = "*"  # an item's place; the others are a room's name and None, nowhere
 

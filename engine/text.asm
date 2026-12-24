@@ -87,14 +87,21 @@ done    ldy column
 .proc draw_panel
         ldx #0
         jsr clear_panel
-        ldx #7*FIELD_WIDTH      ; verb labels
-        ldy #7
+        ldx #[VERB_COUNT-1]*FIELD_WIDTH ; verb labels
+        ldy #VERB_COUNT-1
 verbs   stx tmp
         sty index
-        lda verb_lo,y
+        lda VERB_WIDTH,y
+        sta width
+        ldx VERB_ROW,y
+        lda row_lo+19,x
+        clc
+        adc VERB_LEFT,y
         sta dst
-        lda verb_hi,y
+        lda row_hi+19,x
+        adc #0
         sta dst+1
+        ldx tmp
         lda #0
         cpy VERB
         sne:lda #$80
@@ -105,7 +112,7 @@ verbs   stx tmp
         sta (dst),y
         inx
         iny
-        cpy #FIELD_WIDTH-1
+        cpy width
         bne @-
         lda tmp
         sec
@@ -151,8 +158,6 @@ status  lda #$80                ; no state looks like this: force a redraw
         rts
 
 field_column dta 1,11,21,31
-verb_lo      :8 dta l(SCREEN+(19+#/4)*40+1+(#&3)*FIELD_WIDTH)
-verb_hi      :8 dta h(SCREEN+(19+#/4)*40+1+(#&3)*FIELD_WIDTH)
 .endp
 
 ; "verb held-item thing-under-the-cursor", redrawn only when it changes.

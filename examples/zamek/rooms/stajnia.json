@@ -21,7 +21,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Wyjście na dziedziniec."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "dziedziniec", "at": [5, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "dziedziniec", "at": [5, 14]}}]}
       ]
     },
     {
@@ -72,7 +72,7 @@
             {"say": "Ser zniknął w okamgnieniu. Koza mruczy."}
           ]
         },
-        {"verb": null, "do": [{"say": "Mee!"}]}
+        {"verb": "Mów", "do": [{"say": "Mee!"}]}
       ]
     },
     {

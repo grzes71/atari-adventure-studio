@@ -154,7 +154,9 @@ def test_noise(play, mini):
     player = play(do=[{"sound": "szum"}])
     click_door(player)
     wave = array.array("h", b"".join(listen(player)[2:18]))
-    gaps = {b - a for a, b in zip(*[iter([n for n, (x, y) in enumerate(zip(wave, wave[1:])) if x < 0 <= y or y < 0 <= x])] * 2)}
+    middle = (min(wave) + max(wave)) / 2
+    ups = [n for n, (x, y) in enumerate(zip(wave, wave[1:])) if x < middle <= y]
+    gaps = {b - a for a, b in zip(ups, ups[1:])}
     assert len(gaps) > 10  # not a steady wave
 
 

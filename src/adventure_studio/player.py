@@ -7,6 +7,7 @@ from .assets import POLISH
 from .builder import BuildResult
 from .emulator import Emulator
 from .game_state import GameState
+from .logic import verb_center, verb_columns
 from .model import Project
 
 TAP_FRAMES = 4  # shorter than the engine's hold time, so the cursor jumps
@@ -126,16 +127,18 @@ class Player:
         self.move_to(column * 4 + 2, row * 8 + 4)
         self.click()
 
-    def _field(self, number: int, first_row: int) -> None:
-        self.move_to(number % 4 * 40 + 20, (18 + first_row + number // 4) * 8 + 4)
-        self.click()
-
     def verb(self, name: str) -> None:
-        self._field(self.project.config.verbs.index(name), 1)
+        verbs = self.project.config.verbs
+        number = verbs.index(name)
+        row, line = next((row, line) for row, line in enumerate(abi.PANEL_VERBS) if number in line)
+        self.move_to(verb_center(verb_columns(verbs)[line.index(number)]), (19 + row) * 8 + 4)
+        self.click()
 
     def item(self, name: str) -> None:
         carried = [item for item in self.project.items if self.has(item)]
-        self._field(carried.index(name), 3)
+        number = carried.index(name)
+        self.move_to(number % 4 * 40 + 20, (21 + number // 4) * 8 + 4)
+        self.click()
 
     def read_panel(self) -> list[str]:
         codes = self.emu.peek(abi.PANEL, 240)

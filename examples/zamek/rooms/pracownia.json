@@ -14,7 +14,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Przejście do biblioteki."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "biblioteka", "at": [33, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "biblioteka", "at": [33, 14]}}]}
       ]
     },
     {
@@ -45,7 +45,7 @@
             {"say": "Mój pierścień! Masz, to mikstura spokoju. Uciszy każdego ducha."}
           ]
         },
-        {"verb": null, "do": [{"dialog": "alchemik"}]}
+        {"verb": "Mów", "do": [{"dialog": "alchemik"}]}
       ]
     },
     {

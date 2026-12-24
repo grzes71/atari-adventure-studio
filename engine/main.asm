@@ -38,10 +38,8 @@ new_game
         sta CUR_X
         lda #CURSOR_START_Y
         sta CUR_Y
-        lda #0
-        sta VERB
+        jsr reset_orders
         lda #NONE
-        sta HELD
         sta HOVER
         sta pending_room
         jsr draw_panel
@@ -73,6 +71,15 @@ again   jsr draw_panel
         beq again
         jmp main
 
+; Nothing in hand, and the next click means walking.
+.proc reset_orders
+        lda #GO_VERB
+        sta VERB
+        lda #NONE
+        sta HELD
+        rts
+.endp
+
 ; Reacts to the button, depending on what is under the cursor.
 .proc click
         ldx panel_hover
@@ -88,16 +95,23 @@ again   jsr draw_panel
 item    lda slots-FIRST_SLOT,x
         tax
         lda VERB                ; "use" and "give" wait for a target
+        cmp #USE_VERB
         beq hold
-        cmp #6
+        cmp #GIVE_VERB
         beq hold
+        cmp #GO_VERB            ; nobody walks to a carried item: use it
+        beq use
         cmp #LOOK_VERB
         bne answer
         lda ITEM_LOOKS,x
         cmp #NONE
         beq answer
-        jmp say
-answer  jmp default_answer
+        jsr say
+        jmp reset_orders
+answer  jsr default_answer
+        jmp reset_orders
+use     lda #USE_VERB
+        sta VERB
 hold    stx HELD
         rts
 

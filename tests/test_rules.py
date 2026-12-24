@@ -159,8 +159,8 @@ def test_hero_stands_and_faces_as_the_hotspot_says(play):
 
 def test_new_click_cancels_pending_rule(play):
     def two_flags(room):
-        room["hotspots"][2]["rules"] = [{"verb": "Użyj", "do": [{"set_flag": "otwarte"}]}]
-        room["hotspots"][1]["rules"] = [{"verb": "Użyj", "do": [{"set_flag": "ok"}]}]
+        room["hotspots"][2]["rules"] = [{"verb": "Idź", "do": [{"set_flag": "otwarte"}]}]
+        room["hotspots"][1]["rules"] = [{"verb": "Idź", "do": [{"set_flag": "ok"}]}]
 
     player = play(two_flags)
     player.hotspot("wyjscie")
@@ -199,7 +199,7 @@ def test_default_answer(play):
     player.verb("Popchnij")
     player.hotspot("drzwi")
     player.wait_mode("TEXT")
-    assert player.state("TEXT_ID") == abi.SHARED_TEXT + 4
+    assert player.state("TEXT_ID") == abi.SHARED_TEXT + 6
 
 
 def test_look_works_without_walking(play):
@@ -251,7 +251,7 @@ def test_unreachable_hotspot_gives_the_default_answer(play):
     player.verb("Podnieś")
     player.hotspot("klucz")
     player.wait_mode("TEXT")
-    assert player.state("TEXT_ID") == abi.SHARED_TEXT + 1 and not player.has("klucz")
+    assert player.state("TEXT_ID") == abi.SHARED_TEXT + 3 and not player.has("klucz")
 
 
 # --- objects and rooms -------------------------------------------------------

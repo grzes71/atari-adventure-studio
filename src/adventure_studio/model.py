@@ -11,6 +11,7 @@ from typing import Annotated, Iterator, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError, model_validator
 
+from .abi import VERB_COUNT
 from .errors import ProjectError
 from .sprites import Animation, parse_sprites
 
@@ -26,7 +27,11 @@ MAX_STATES = 62  # an object's record must fit in 255 bytes
 MAX_HOTSPOTS = 20
 MAX_ROOMS = 200
 MAX_SOUNDS, MAX_SOUND_STEPS = 32, 64
-VERB_COUNT = 8
+NEW_VERBS = {  # added at the front to games made when there were 8 verbs; the second name when the first is taken
+    ("Idź", "Chodź"): "Nie dojdę tam.",
+    ("Mów", "Gadaj"): "Nie ma z kim rozmawiać.",
+}
+OLD_VERB_COUNT = 8
 
 CONFIG_FILES = ("project.json", "items.json", "texts.json")
 FOLDERS = {"charsets": ".fnt", "prefabs": ".json", "sprites": ".sprite.json", "rooms": ".json", "dialogs": ".json",
@@ -210,9 +215,24 @@ class Items(RootModel[dict[str, Item]]):
     pass
 
 
+def _is_old(verbs, kind: type) -> bool:
+    return isinstance(verbs, kind) and len(verbs) == OLD_VERB_COUNT
+
+
+def _new_verbs(verbs) -> dict[str, str]:
+    return {second if first in verbs else first: answer for (first, second), answer in NEW_VERBS.items()}
+
+
 class Texts(Strict):
     defaults: dict[str, str]
     shared: dict[str, str] = {}
+
+    @model_validator(mode="before")
+    @classmethod
+    def _upgrade(cls, data):
+        if isinstance(data, dict) and _is_old(defaults := data.get("defaults"), dict):
+            return data | {"defaults": _new_verbs(defaults) | defaults}
+        return data
 
 
 class Prefab(Strict):
@@ -242,6 +262,13 @@ class Config(Strict):
     flags: Annotated[list[str], Field(max_length=MAX_FLAGS)] = []
     vars: Annotated[dict[str, Byte], Field(max_length=MAX_VARS)] = {}
     verbs: Annotated[list[str], Field(min_length=VERB_COUNT, max_length=VERB_COUNT)]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _upgrade(cls, data):
+        if isinstance(data, dict) and _is_old(verbs := data.get("verbs"), list):
+            return data | {"verbs": [*_new_verbs(verbs), *verbs]}
+        return data
 
 
 @dataclass

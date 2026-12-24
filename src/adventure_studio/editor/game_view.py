@@ -10,10 +10,11 @@ from PySide6.QtWidgets import (
     QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
+from ..abi import GIVE_VERB, GO_VERB, LOOK_VERB, TALK_VERB, USE_VERB, VERB_COUNT
 from ..analysis import Analysis, describe_move
 from ..assets import encode_text
 from ..errors import ProjectError
-from ..logic import PANEL_FIELD
+from ..logic import PANEL_FIELD, verb_columns
 from ..model import Item, Project
 from ..preview.wheel import ignore_wheel
 from ..rules import Move
@@ -24,6 +25,7 @@ from .page import Page
 from .widgets import BAD_FIELD, Choice, NameField, TextField
 
 NOWHERE = "(nigdzie)"
+ROLES = {GO_VERB: " (idź)", TALK_VERB: " (mów)", USE_VERB: " (użyj)", GIVE_VERB: " (daj)", LOOK_VERB: " (patrz)"}
 Act = Callable[[Document], None]
 
 
@@ -51,12 +53,13 @@ class Settings(Page):
         form.addRow("Animacja chodu", self.walk)
         form.addRow("Start", self.start)
         self.verbs = []
-        for number in range(8):
+        for number in range(VERB_COUNT):
             verb = NameField()
             verb.renamed.connect(lambda new, number=number: self._rename_verb(number, new))
             self.verbs.append(verb)
-            form.addRow(f"Czasownik {number + 1}" + (" (patrz)" if number == 7 else ""), verb)
-        form.addRow(QLabel("Tylko czasowniki 1 i 7 (użyj, daj) łączą się z przedmiotem z ekwipunku. "
+            form.addRow(f"Czasownik {number + 1}" + ROLES.get(number, ""), verb)
+        form.addRow(QLabel(f"Czasownik {GO_VERB + 1} jest wybrany, gdy gracz nie wybrał innego. Sam z siebie tylko prowadzi bohatera. "
+                           f"Tylko czasowniki {USE_VERB + 1} i {GIVE_VERB + 1} łączą się z przedmiotem z ekwipunku. "
                            "Ostatni czasownik działa bez podchodzenia i nie pasuje do reguł dla każdego czasownika.",
                            wordWrap=True))
 
@@ -89,7 +92,9 @@ class Settings(Page):
             problem = label_problem(new)
             if problem:
                 raise ProjectError("project.json", new, problem)
-            document.rename_verb(document.project.config.verbs[number], new)
+            verbs = document.project.config.verbs
+            verb_columns([*verbs[:number], new, *verbs[number + 1:]])
+            document.rename_verb(verbs[number], new)
 
         self.act.emit(rename)
 

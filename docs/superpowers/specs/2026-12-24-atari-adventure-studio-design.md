@@ -42,7 +42,7 @@ Zasoby są pakowane w formacie ZX0 v1. Builder po spakowaniu od razu rozpakowuje
 
 Przerwania DLI zmieniają zestaw znaków i kolory na granicach stref. Prefab należy do zestawu A lub B i można go położyć tylko w strefie, która tego zestawu używa. ANTIC 5 i panel w ANTIC 4 nie wchodzą do wersji 1.0.
 
-Panel ma wiersz statusu, dwa wiersze z ośmioma czasownikami i trzy wiersze ekwipunku. Podczas rozmowy całe sześć wierszy zajmują wypowiedź i odpowiedzi: najwyżej 2 wiersze wypowiedzi i 4 odpowiedzi po 38 znaków. Dłuższa wypowiedź jest dzielona na strony.
+Panel ma wiersz statusu, dwa wiersze z dziesięcioma czasownikami i trzy wiersze ekwipunku. Pięć kolumn czasowników ma szerokość dopasowaną do nazw, które razem z odstępami muszą się zmieścić w 38 znakach. Podczas rozmowy całe sześć wierszy zajmują wypowiedź i odpowiedzi: najwyżej 2 wiersze wypowiedzi i 4 odpowiedzi po 38 znaków. Dłuższa wypowiedź jest dzielona na strony.
 
 ## Sprite’y
 
@@ -124,6 +124,8 @@ Joystick płynnie przesuwa kursor. Krótkie wychylenie przenosi go do najbliższ
 ## Reguły
 
 Reguła ma postać: czasownik, opcjonalny przedmiot, warunki i lista akcji. Silnik sprawdza reguły od góry i wykonuje pierwszą pasującą. Gdy żadna nie pasuje, wyświetla domyślną odpowiedź dla tego czasownika.
+
+Czasownik „Idź” jest wybrany na początku i po każdym wykonanym poleceniu. Gdy żadna jego reguła nie pasuje, bohater tylko podchodzi. Do przejść między lokacjami służy „Idź”, a do rozmów „Mów”. Kliknięcie przedmiotu z ekwipunku przy „Idź” wybiera „Użyj”. Gra z ośmioma czasownikami, zapisana przez starszą wersję, dostaje „Idź” i „Mów” przy wczytaniu.
 
 Lokacja może też mieć skrypty wejścia i wyjścia.
 

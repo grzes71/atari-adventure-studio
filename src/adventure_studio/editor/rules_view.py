@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+from ..abi import USE_VERB
 from ..model import Hotspot, Project, Room, Rule
 from .actions import ActionList, describe_action, dump
 from .document import Document
@@ -241,7 +242,7 @@ class RulesView(QWidget):
     def _add(self) -> None:
         row = len(self.spot.rules) if self.rule is None else self.rule + 1
         rules = list(self.spot.rules)
-        rules.insert(row, Rule.model_validate({"verb": self.project.config.verbs[0], "do": []}))
+        rules.insert(row, Rule.model_validate({"verb": self.project.config.verbs[USE_VERB], "do": []}))
         self._put_rules("dodanie reguły", rules, row)
 
     def _copy(self) -> None:

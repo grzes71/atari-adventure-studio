@@ -25,7 +25,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Wyjście do wielkiej sali."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "sala", "at": [24, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "sala", "at": [24, 14]}}]}
       ]
     },
     {
@@ -63,15 +63,16 @@
         {"verb": "Patrz", "if": [{"flag": "regal_otwarty"}], "do": [{"say": "Za regałem jest przejście."}]},
         {"verb": "Patrz", "do": [{"say": "Ten regał stoi krzywo. Jakby na zawiasach."}]},
         {
-          "verb": null,
+          "verb": "Idź",
           "if": [{"flag": "regal_otwarty"}],
           "do": [{"goto_room": {"room": "pracownia", "at": [5, 14]}}]
         },
         {
           "verb": "Pociągnij",
+          "if": [{"not_flag": "regal_otwarty"}],
           "do": [{"set_flag": "regal_otwarty"}, {"sound": "drzwi"}, {"say": "Regał odsunął się ze zgrzytem."}]
         },
-        {"verb": "Popchnij", "do": [{"say": "W tę stronę nie idzie."}]}
+        {"verb": "Popchnij", "if": [{"not_flag": "regal_otwarty"}], "do": [{"say": "W tę stronę nie idzie."}]}
       ]
     }
   ]

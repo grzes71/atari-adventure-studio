@@ -14,7 +14,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Wyjście do lochów."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "lochy", "at": [34, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "lochy", "at": [34, 14]}}]}
       ]
     },
     {
@@ -45,7 +45,7 @@
             {"say": "Ach... Wreszcie cisza. Pytaj, o co chcesz."}
           ]
         },
-        {"verb": null, "do": [{"dialog": "duch"}]}
+        {"verb": "Mów", "do": [{"dialog": "duch"}]}
       ]
     },
     {

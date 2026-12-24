@@ -32,7 +32,7 @@ Paczkę składają w systemie Linux `tools/build_windows_tools.sh` i `tools/pack
 - Hotspoty i strefy rysuje się, przeciągając myszą po pustym miejscu.
 - Prefab składa się ze znaków zestawu: lewy przycisk maluje, prawy pobiera znak.
 - Znaki (`.fnt`, 1024 B) rysuje się w osobnym programie, na przykład w Atari FontMaker, a postacie w Sprite Editorze. Dodaje je menu „Projekt”. Gdy inny program zapisze plik gry, edytor od razu go wczyta.
-- Reguły hotspotów oraz skrypty wejścia i wyjścia są w lokacji, w zakładce „Reguły”. Działa pierwsza reguła od góry, która pasuje. Z przedmiotem z ekwipunku łączą się tylko czasowniki pierwszy i siódmy („Użyj” i „Daj”). Na listach flag, zmiennych, przedmiotów i dialogów jest też pozycja, która dodaje nową nazwę.
+- Reguły hotspotów oraz skrypty wejścia i wyjścia są w lokacji, w zakładce „Reguły”. Działa pierwsza reguła od góry, która pasuje. Z przedmiotem z ekwipunku łączą się tylko czasowniki trzeci i dziewiąty („Użyj” i „Daj”). Przejście do innej lokacji daje się czasownikowi „Idź”, a rozmowę czasownikowi „Mów”. Na listach flag, zmiennych, przedmiotów i dialogów jest też pozycja, która dodaje nową nazwę.
 - Dialog to graf: przeciągnięcie od odpowiedzi do węzła łączy je, a na puste miejsce dodaje nowy węzeł.
 - Przedmioty, flagi, zmienne, teksty i czasowniki są w gałęzi „Gra”.
 - Dźwięk to lista kroków w gałęzi „Dźwięki”: barwa, wysokość, głośność i długość. Przycisk „Posłuchaj” odgrywa go tak, jak zagra Atari, a w grze robi to akcja „Zagraj dźwięk”.
@@ -92,7 +92,7 @@ Lokacje, które nie mieszczą się w zwykłej pamięci, trafiają pod ROM system
 
 ## Sterowanie
 
-Joystick w pierwszym porcie przesuwa kursor. Krótkie wychylenie przeskakuje do najbliższego celu w tym kierunku. Przycisk wybiera czasownik, przedmiot lub cel, a w rozmowie zatwierdza odpowiedź wskazaną joystickiem.
+Joystick w pierwszym porcie przesuwa kursor. Krótkie wychylenie przeskakuje do najbliższego celu w tym kierunku. Przycisk wybiera czasownik, przedmiot lub cel, a „Idź” jest wybrane samo na początku i po każdym poleceniu. W rozmowie przycisk zatwierdza odpowiedź wskazaną joystickiem.
 
 ## Testy
 

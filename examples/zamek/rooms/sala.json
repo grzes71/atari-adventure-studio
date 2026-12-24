@@ -25,7 +25,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Drzwi na dziedziniec."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "dziedziniec", "at": [19, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "dziedziniec", "at": [19, 14]}}]}
       ]
     },
     {
@@ -36,7 +36,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Drzwi do kaplicy."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "kaplica", "at": [5, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "kaplica", "at": [5, 14]}}]}
       ]
     },
     {
@@ -58,7 +58,7 @@
       "facing": "right",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Drzwi do biblioteki."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "biblioteka", "at": [5, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "biblioteka", "at": [5, 14]}}]}
       ]
     },
     {
@@ -69,7 +69,7 @@
       "facing": "right",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Schody do komnaty królowej."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "sypialnia", "at": [5, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "sypialnia", "at": [5, 14]}}]}
       ]
     },
     {
@@ -86,11 +86,11 @@
         },
         {"verb": "Patrz", "do": [{"say": "Żelazna krata, a za nią ciemność."}]},
         {
-          "verb": null,
+          "verb": "Idź",
           "if": [{"flag": "loch_otwarty"}, {"flag": "swieca_pali"}],
           "do": [{"goto_room": {"room": "lochy", "at": [5, 14]}}]
         },
-        {"verb": null, "if": [{"flag": "loch_otwarty"}], "do": [{"say": "Bez światła skręcę tam kark."}]},
+        {"verb": "Idź", "if": [{"flag": "loch_otwarty"}], "do": [{"say": "Bez światła skręcę tam kark."}]},
         {
           "verb": "Użyj",
           "item": "zelazny",
@@ -101,7 +101,7 @@
             {"say": "Krata otwarta. Klucz został w zamku."}
           ]
         },
-        {"verb": null, "do": [{"say": "@zamkniete"}]}
+        {"verb": null, "if": [{"not_flag": "loch_otwarty"}], "do": [{"say": "@zamkniete"}]}
       ]
     }
   ]

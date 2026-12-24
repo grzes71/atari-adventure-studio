@@ -13,7 +13,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Stajnia. Słychać beczenie."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "stajnia", "at": [5, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "stajnia", "at": [5, 14]}}]}
       ]
     },
     {
@@ -24,7 +24,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Brama na most."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "most", "at": [28, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "most", "at": [28, 14]}}]}
       ]
     },
     {
@@ -35,7 +35,7 @@
       "facing": "right",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Drzwi do wielkiej sali."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "sala", "at": [4, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "sala", "at": [4, 14]}}]}
       ]
     },
     {
@@ -76,7 +76,7 @@
       "facing": "right",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Z kuchni pachnie zupą."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "kuchnia", "at": [5, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "kuchnia", "at": [5, 14]}}]}
       ]
     }
   ]

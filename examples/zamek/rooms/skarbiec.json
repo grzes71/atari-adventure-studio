@@ -20,7 +20,7 @@
       "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Wyjście do lochów."}]},
-        {"verb": null, "do": [{"goto_room": {"room": "lochy", "at": [22, 14]}}]}
+        {"verb": "Idź", "do": [{"goto_room": {"room": "lochy", "at": [22, 14]}}]}
       ]
     },
     {
