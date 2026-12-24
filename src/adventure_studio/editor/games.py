@@ -13,6 +13,7 @@ from ..writer import save_file, to_json
 ROOT = Path(__file__).resolve().parents[3]
 TEMPLATE = ROOT / "templates/nowa_gra"
 EXAMPLE = ROOT / "examples/wieza"
+EXAMPLES = [EXAMPLE, ROOT / "examples/zamek"]
 MAX_RECENT = 8
 
 
@@ -33,12 +34,12 @@ def is_game(folder: Path) -> bool:
 
 
 def recent_games() -> list[Path]:
-    """Games opened lately that still exist, then the example."""
+    """Games opened lately that still exist, then the examples."""
     saved = settings().value("ostatnie") or []
     paths = [Path(path) for path in ([saved] if isinstance(saved, str) else saved)]
-    return [path for path in dict.fromkeys([*paths, EXAMPLE]) if is_game(path)]
+    return [path for path in dict.fromkeys([*paths, *EXAMPLES]) if is_game(path)]
 
 
 def remember_game(folder: Path) -> None:
-    others = [path for path in recent_games() if path not in (folder, EXAMPLE)]
+    others = [path for path in recent_games() if path not in (folder, *EXAMPLES)]
     settings().setValue("ostatnie", [str(path) for path in [folder, *others][:MAX_RECENT]])

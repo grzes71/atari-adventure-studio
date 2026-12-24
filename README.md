@@ -7,7 +7,8 @@ Z gry zapisanej w plikach JSON powstaje plik `.xex`, a okno podglądu uruchamia 
 ![Przykładowa gra „Wieża”](docs/images/wieza.png)
 
 - [Specyfikacja](docs/superpowers/specs/2026-12-24-atari-adventure-studio-design.md)
-- Plany: [etap 1](docs/superpowers/plans/2026-12-24-etap-1-grywalny-wycinek.md), [etap 2](docs/superpowers/plans/2026-12-24-etap-2-podglad.md), [etap 3](docs/superpowers/plans/2026-12-24-etap-3-edytor-ekranow.md), [etap 4](docs/superpowers/plans/2026-12-24-etap-4-edytor-logiki.md)
+- Plany: [etap 1](docs/superpowers/plans/2026-12-24-etap-1-grywalny-wycinek.md), [etap 2](docs/superpowers/plans/2026-12-24-etap-2-podglad.md), [etap 3](docs/superpowers/plans/2026-12-24-etap-3-edytor-ekranow.md), [etap 4](docs/superpowers/plans/2026-12-24-etap-4-edytor-logiki.md), [etap 5](docs/superpowers/plans/2026-12-24-etap-5-wersja-1-0.md)
+- [Próba na prawdziwym Atari](docs/proba-na-atari.md)
 
 ## Windows
 
@@ -34,11 +35,16 @@ Paczkę składają w systemie Linux `tools/build_windows_tools.sh` i `tools/pack
 - Reguły hotspotów oraz skrypty wejścia i wyjścia są w lokacji, w zakładce „Reguły”. Działa pierwsza reguła od góry, która pasuje. Z przedmiotem z ekwipunku łączą się tylko czasowniki pierwszy i siódmy („Użyj” i „Daj”). Na listach flag, zmiennych, przedmiotów i dialogów jest też pozycja, która dodaje nową nazwę.
 - Dialog to graf: przeciągnięcie od odpowiedzi do węzła łączy je, a na puste miejsce dodaje nowy węzeł.
 - Przedmioty, flagi, zmienne, teksty i czasowniki są w gałęzi „Gra”.
+- Dźwięk to lista kroków w gałęzi „Dźwięki”: barwa, wysokość, głośność i długość. Przycisk „Posłuchaj” odgrywa go tak, jak zagra Atari, a w grze robi to akcja „Zagraj dźwięk”.
+- Strona „Gra” → „Pamięć” pokazuje, ile zajmuje każda lokacja, zestaw znaków i dźwięk, ile zostało wolnego, a gdy gra się nie mieści, ile brakuje.
+- „Gra” → „Eksportuj .xex…” zapisuje gotową grę we wskazanym miejscu.
 - F5 zapisuje grę i uruchamia ją od otwartej lokacji. Każdy następny zapis odświeża podgląd.
 
 ![Edytor reguł](docs/images/reguly.png)
 
 ![Edytor dialogów](docs/images/dialog.png)
+
+![Strona „Pamięć”](docs/images/pamiec.png)
 
 ### Czy grę da się ukończyć?
 
@@ -59,12 +65,13 @@ Sprawdzanie zna tylko reguły gry i zakłada, że bohater dojdzie do każdego ho
 ```
 
 - Strzałki lub WSAD to joystick, a spacja lub Enter to przycisk.
+- Przycisk „Dźwięk” (M) wycisza grę.
 - Po zapisaniu pliku projektu gra wczytuje się od nowa w tej samej lokacji, z tymi samymi flagami, zmiennymi i przedmiotami. Błąd w pliku nie przerywa gry.
 - Panel „Stan gry” pokazuje stan i pozwala go zmienić. Obiekty w lokacji i ekwipunek na ekranie gry uwzględnią zmianę po „Wczytaj ze stanem” (F6).
 
 ## Instalacja w systemie Linux
 
-Potrzebne są (także w WSL) Python 3.11 lub nowszy, `git`, `gcc`, `make`, `autoconf`, `automake` i Free Pascal (`fp-compiler`).
+Potrzebne są (także w WSL) Python 3.11 lub nowszy, `git`, `gcc`, `make`, `autoconf`, `automake` i Free Pascal (`fp-compiler`). Dźwięk w podglądzie wymaga biblioteki PortAudio (`libportaudio2`); bez niej wszystko inne działa.
 
 ```bash
 tools/build_mads.sh             # asembler MADS, trafia do .tools/
@@ -81,6 +88,8 @@ python3 -m venv .venv
 
 Plik `examples/wieza/build/wieza.xex` działa na Atari z 64 KB i w emulatorze, na przykład Altirra lub atari800. Polecenie wypisuje też raport pamięci.
 
+Lokacje, które nie mieszczą się w zwykłej pamięci, trafiają pod ROM systemu ($C000–$CFFF i $D800–$FFF9). Loader, który sam tam mieszka, na przykład SpartaDOS X, może nie wczytać tak dużej gry. Mniejsze gry tej pamięci nie używają.
+
 ## Sterowanie
 
 Joystick w pierwszym porcie przesuwa kursor. Krótkie wychylenie przeskakuje do najbliższego celu w tym kierunku. Przycisk wybiera czasownik, przedmiot lub cel, a w rozmowie zatwierdza odpowiedź wskazaną joystickiem.
@@ -91,7 +100,7 @@ Joystick w pierwszym porcie przesuwa kursor. Krótkie wychylenie przeskakuje do 
 .venv/bin/pytest -n auto
 ```
 
-Testy uruchamiają grę w emulatorze i sterują nią joystickiem. `tests/test_wieza.py` przechodzi całą przykładową grę w PAL i NTSC.
+Testy uruchamiają grę w emulatorze i sterują nią joystickiem. `tests/test_wieza.py` i `tests/test_zamek.py` przechodzą całe przykładowe gry w PAL i NTSC.
 
 ## Katalogi
 
@@ -99,7 +108,8 @@ Testy uruchamiają grę w emulatorze i sterują nią joystickiem. `tests/test_wi
 | --- | --- |
 | `src/adventure_studio/` | Wczytywanie projektu, kompilator, builder i sterowanie emulatorem |
 | `engine/` | Silnik gry w asemblerze 6502 |
-| `examples/wieza/` | Przykładowa gra; jej grafikę rysuje `tools/draw_wieza.py` |
+| `examples/wieza/` | Przykładowa gra z 3 lokacjami; jej grafikę rysuje `tools/draw_wieza.py` |
+| `examples/zamek/` | Większy przykład: 15 lokacji, dialogi, dźwięki; grafikę rysuje `tools/draw_zamek.py` |
 | `templates/nowa_gra/` | Wzór dla nowej gry; tworzy go `tools/draw_template.py` |
 | `tools/` | Budowanie narzędzi i czcionki |
 

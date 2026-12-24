@@ -11,7 +11,7 @@ from adventure_studio.cli import main
 from adventure_studio.editor import window as editor_window
 from adventure_studio.editor.document import Document
 from adventure_studio.editor.forms import HIDDEN
-from adventure_studio.editor.games import EXAMPLE, create_game, recent_games, remember_game
+from adventure_studio.editor.games import EXAMPLES, create_game, recent_games, remember_game
 from adventure_studio.editor.geometry import HANDLES
 from adventure_studio.editor.start import StartDialog
 from adventure_studio.editor.widgets import CONDITIONS, ColorGrid
@@ -468,12 +468,12 @@ def test_new_game_builds(tmp_path):
 
 
 def test_recent_games(settings, app, mini, tmp_path):
-    assert recent_games() == [EXAMPLE]
+    assert recent_games() == EXAMPLES
     remember_game(mini)
     create_game(tmp_path / "nowa")
     remember_game(tmp_path / "nowa")
     remember_game(tmp_path / "skasowana")
-    assert recent_games() == [tmp_path / "nowa", mini, EXAMPLE]
+    assert recent_games() == [tmp_path / "nowa", mini, *EXAMPLES]
     dialog = StartDialog()
     dialog.list.setCurrentRow(1)
     dialog.open_button.click()

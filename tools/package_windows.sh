@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts together dist/atari-adventure-studio-win64.zip on Linux: Python, libraries, tools and the
-# example game, ready to run on Windows without installing anything.
+# example games, ready to run on Windows without installing anything.
 # Needs curl, unzip, zip, Python 3 with pip and the files made by build_windows_tools.sh.
 set -euo pipefail
 python_version=3.13.17
@@ -24,6 +24,8 @@ python3 -m pip download -q --require-hashes --no-deps --only-binary=:all: --plat
 for wheel in "$work/wheels/"*.whl; do
     unzip -qo "$wheel" -d "$app/lib"
 done
+# Of PortAudio only the library for this processor; the ASIO ones hold code that is not free.
+find "$app/lib/_sounddevice_data/portaudio-binaries" -mindepth 1 ! -name libportaudio64bit.dll ! -name README.md -delete
 # Of Qt only the window system, the widgets and their plugins are needed.
 cd "$app/lib/PySide6"
 find . -maxdepth 1 -type f \( -name '*.dll' -o -name '*.pyd' -o -name '*.exe' -o -name '*.pyi' \) \
@@ -34,7 +36,7 @@ rm -rf qml metatypes translations typesystems include glue resources scripts sup
 find plugins -mindepth 1 -maxdepth 1 ! -name platforms ! -name styles -exec rm -rf {} +
 
 cd "$root"
-git archive HEAD src engine examples templates README.md docs/images | tar x -C "$app/app"
+git archive HEAD src engine examples templates README.md docs/images docs/proba-na-atari.md | tar x -C "$app/app"
 cp .tools/windows/{mads.exe,atari800.dll} "$app/app/.tools/"
 cp LICENSE "$app/LICENSE.txt"
 cp /usr/share/common-licenses/LGPL-3 "$app/LICENSE-Qt-LGPL.txt"
@@ -44,6 +46,7 @@ atari800.dll: emulator Atari800 5.2.0, GNU GPL v2 lub nowsza, https://github.com
     Wersja źródeł, jedyna zmiana i sposób kompilacji: tools/build_windows_tools.sh w repozytorium.
 mads.exe: MADS, licencja MIT, https://github.com/tebe6502/mad-assembler
 Qt i PySide6: GNU LGPL v3 (LICENSE-Qt-LGPL.txt), https://www.qt.io ; pozostałe biblioteki: katalogi lib/*.dist-info/licenses
+sounddevice: licencja MIT; PortAudio (libportaudio64bit.dll): licencja MIT, http://www.portaudio.com
 Python: python/LICENSE.txt
 TEXT
 
