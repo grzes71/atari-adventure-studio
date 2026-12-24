@@ -1,0 +1,76 @@
+"""The contract between the builder and the 6502 engine.
+
+Everything both sides must agree on is defined here; the engine gets it as a
+generated abi.inc.
+"""
+
+from pathlib import Path
+
+# Memory map
+ENGINE = 0x2000
+DATA, DATA_END = 0x4000, 0x9FFF
+CHARSET_A, CHARSET_B, PANEL_FONT = 0xA800, 0xAC00, 0xB000
+SCREEN = 0xB400
+PANEL = SCREEN + 720
+ROOM_BLOCK, ROOM_BLOCK_SIZE = 0xB800, 2048
+
+# Game state; FLAGS..FACING is what a save file will hold
+STATE = {
+    "FLAGS": 0xA000,
+    "VARS": 0xA020,
+    "ITEMS": 0xA060,
+    "ROOM": 0xA0A0,
+    "HERO_X": 0xA0A1,
+    "HERO_Y": 0xA0A2,
+    "FACING": 0xA0A3,
+    "MODE": 0xA0B0,
+    "CUR_X": 0xA0B1,
+    "CUR_Y": 0xA0B2,
+    "HOVER": 0xA0B3,
+    "VERB": 0xA0B4,
+    "HELD": 0xA0B5,
+    "TEXT_ID": 0xA0B6,
+}
+MODE = {"LOADING": 0, "IDLE": 1, "WALKING": 2, "TEXT": 3, "DIALOG": 4, "ENDED": 5}
+
+NONE = 0xFF
+NOWHERE, INVENTORY = 0xFE, 0xFF
+ANY_VERB = 0xFE
+SHARED_TEXT = 0x80
+
+COND = {"END": 0, "FLAG": 1, "NOT_FLAG": 2, "VAR_EQ": 3, "VAR_GT": 4, "HAS_ITEM": 5, "ITEM_HERE": 6}
+OP = {
+    "END": 0x00,
+    "IF": 0x01,
+    "JUMP": 0x02,
+    "SET_FLAG": 0x03,
+    "CLEAR_FLAG": 0x04,
+    "SET_VAR": 0x05,
+    "ADD_VAR": 0x06,
+    "MOVE_ITEM": 0x07,
+    "SAY": 0x08,
+    "WALK": 0x09,
+    "ANIM": 0x0A,
+    "WAIT": 0x0B,
+    "DIALOG": 0x0C,
+    "GOTO_ROOM": 0x0D,
+    "END_GAME": 0x0E,
+}
+
+# Offsets in the room block header
+ROOM_CHARSET_A, ROOM_CHARSET_B = 5, 6
+ROOM_OBJECTS, ROOM_HOTSPOTS, ROOM_WALK, ROOM_NPCS = 8, 10, 12, 14
+ROOM_ENTER, ROOM_EXIT, ROOM_DIALOGS, ROOM_TEXTS = 16, 18, 20, 22
+ROOM_HEADER = 24
+
+
+def constants() -> dict[str, int]:
+    plain = {k: v for k, v in globals().items() if k.isupper() and isinstance(v, int)}
+    groups = {f"{prefix}_{k}": v for prefix, table in (("MODE", MODE), ("COND", COND), ("OP", OP))
+              for k, v in table.items()}
+    return {**{k: v for k, v in plain.items() if k != "NONE"}, "NONE": NONE, **STATE, **groups}
+
+
+def write_inc(path: Path) -> None:
+    lines = [f"{name} = ${value:0{4 if value > 255 else 2}X}\n" for name, value in constants().items()]
+    path.write_text("; Generated from abi.py\n" + "".join(lines), encoding="ascii")
