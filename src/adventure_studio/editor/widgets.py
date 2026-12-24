@@ -325,6 +325,8 @@ def follow(old: list, new: list, row: int) -> int | None:
         return None
     if len(old) == len(new) and (old[row] == new[row] or old[:row] + old[row + 1 :] == new[:row] + new[row + 1 :]):
         return row  # nothing moved
+    if old[:row] + old[row + 1 :] == new:
+        return None  # it is this one that was removed, even when another one is just the same
     return new.index(old[row]) if old[row] in new else None
 
 

@@ -60,6 +60,14 @@ class Speaker:
             if len(self._buffer) > _size(LATENCY):
                 del self._buffer[: len(self._buffer) - _size(LATENCY)]
 
+    def play_whole(self, samples: bytes) -> None:
+        """A finished recording instead of what was playing."""
+        self.stop()
+        self.play(b"")  # opens the card
+        if not self.problem:
+            with self._lock:
+                self._buffer[:] = samples.ljust(_size(RESERVE), b"\0")
+
     def _fill(self, out, frames, _time, _status) -> None:
         with self._lock:
             if len(self._buffer) >= _size(RESERVE):

@@ -50,6 +50,7 @@ def make_window(app, monkeypatch):
     for window in windows:
         if window.preview:
             window.preview.close()
+        window.sound_view.close_sound()
         for clock in (window.checker, window.analysis_clock):  # they would slow down later tests
             clock.stop()
         window.analyst.stop()

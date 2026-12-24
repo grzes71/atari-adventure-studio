@@ -33,11 +33,13 @@ from .forms import FORMS, MapForm, ObjectForm, RoomForm
 from .layers import LAYERS, NEW_COLORS, cut_prefab, unique
 from .prefab_editor import CharsetView, PrefabView
 from .rules_view import RulesView, places_of
+from .sound_view import SoundView
 from .sprite_view import SpriteView
 from .start import StartDialog, ask_new_game, ask_open_game
 from .widgets import NameField, new_content
 
-KINDS = {"game": "Gra", "rooms": "Lokacje", "dialogs": "Dialogi", "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
+KINDS = {"game": "Gra", "rooms": "Lokacje", "dialogs": "Dialogi", "sounds": "Dźwięki",
+         "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
 LAYER_NAMES = {"map": "Tło", "objects": "Obiekty", "hotspots": "Hotspoty", "walk": "Strefy ruchu",
                "actors": "Postacie"}
 NEW_WALK = (2, 14, 37, 17)
@@ -83,7 +85,11 @@ class EditorWindow(QMainWindow):
         self.game_view.act.connect(lambda change: self.attempt(change, self.document))
         self.dialog_view = DialogView(lambda title, name: self.ask_name(title, name))
         self.dialog_view.act.connect(lambda change: self.attempt(change, self.document))
-        for view in (self.prefab_view, self.charset_view, self.sprite_view, self.game_view, self.dialog_view):
+        self.sound_view = SoundView()
+        self.sound_view.act.connect(lambda change: self.attempt(change, self.document))
+        self.sound_view.refused.connect(lambda text: self.tell(text))
+        for view in (self.prefab_view, self.charset_view, self.sprite_view, self.game_view, self.dialog_view,
+                     self.sound_view):
             self.views.addWidget(view)
         self.setCentralWidget(self.views)
 
@@ -167,11 +173,12 @@ class EditorWindow(QMainWindow):
         self.redo_action = self._action("Ponów", lambda: self._step(self.document.redo), QKeySequence.Redo)
         self.new_room_action = self._action("Nowa lokacja…", self.new_room)
         self.new_dialog_action = self._action("Nowy dialog…", self.new_dialog)
+        self.new_sound_action = self._action("Nowy dźwięk…", self.new_sound)
         self.new_prefab_action = self._action("Nowy prefab…", self.new_prefab)
         self.add_charset_action = self._action("Dodaj zestaw znaków…", lambda: self.add_files("charsets"))
         self.add_sprites_action = self._action("Dodaj sprite'y…", lambda: self.add_files("sprites"))
-        new = [self.new_room_action, self.new_dialog_action, self.new_prefab_action, self.add_charset_action,
-               self.add_sprites_action]
+        new = [self.new_room_action, self.new_dialog_action, self.new_sound_action, self.new_prefab_action,
+               self.add_charset_action, self.add_sprites_action]
         self.duplicate_action = self._action("Duplikuj…", self.duplicate)
         self.rename_action = self._action("Zmień nazwę…", self.rename, "F2")
         self.delete_action = self._action("Usuń…", self.delete)
@@ -344,6 +351,9 @@ class EditorWindow(QMainWindow):
         elif kind == "dialogs":
             self.dialog_view.load(self.document, name)
             self.views.setCurrentWidget(self.dialog_view)
+        elif kind == "sounds":
+            self.sound_view.load(self.document, name)
+            self.views.setCurrentWidget(self.sound_view)
         elif kind == "game":
             self.game_view.load(self.document, name)
             self.views.setCurrentWidget(self.game_view)
@@ -448,6 +458,11 @@ class EditorWindow(QMainWindow):
         if name is not None:
             room = self.canvas.room if self.canvas.room in project.rooms else project.config.start.room
             self.create("dialogs", name, new_content("dialogs", room))
+
+    def new_sound(self) -> None:
+        name = self.ask_name("Nowy dźwięk", unique("dzwiek", self.document.project.sounds))
+        if name is not None:
+            self.create("sounds", name, new_content("sounds"))
 
     def new_prefab(self) -> None:
         project = self.document.project
@@ -701,6 +716,7 @@ class EditorWindow(QMainWindow):
         self.checker.stop()
         self.analysis_clock.stop()
         self.analyst.stop()
+        self.sound_view.close_sound()
         if self.preview:
             self.preview.close()
         super().closeEvent(event)
