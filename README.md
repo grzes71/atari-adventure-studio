@@ -12,7 +12,7 @@ Z gry zapisanej w plikach JSON powstaje plik `.xex`, a okno podglądu uruchamia 
 
 ## Windows
 
-Paczka `atari-adventure-studio-win64.zip` działa bez instalacji w Windows 10 (od wersji 1903) i 11. Rozpakuj ją w całości, zanim coś uruchomisz.
+Paczka [`atari-adventure-studio-win64.zip`](https://github.com/grzes71/atari-adventure-studio/releases/latest) działa bez instalacji w Windows 10 (od wersji 1903) i 11. Rozpakuj ją w całości, zanim coś uruchomisz.
 
 - `Edytor.bat` pokazuje listę gier i pozwala założyć nową. Katalog gry można też na niego przeciągnąć.
 - `Podglad.bat` otwiera przykładową grę. Przeciągnij na niego katalog innej gry, żeby otworzyć właśnie ją.
