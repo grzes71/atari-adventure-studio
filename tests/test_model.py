@@ -2,7 +2,8 @@ import json
 
 import pytest
 
-from adventure_studio.model import ProjectError, load_project
+from adventure_studio.model import ProjectError, load_project, read_project
+from adventure_studio.problems import find_problems
 from conftest import edit_json
 
 ROOM, CONFIG, ITEMS, TEXTS, DIALOG = (
@@ -197,3 +198,37 @@ def test_action_without_a_value_is_a_project_error(mini, action):
 def test_hidden_files_are_not_rooms(mini):
     (mini / "rooms/.pokoj.json").write_text("{", encoding="utf-8")
     load_project(mini)
+
+
+def test_all_problems_are_found(mini):
+    def spoil(room):
+        room["map"][0]["prefab"] = "duch"
+        room["hotspots"][0]["rules"] = [{"verb": "Użyj", "item": "smok", "do": []}]
+
+    edit_json(mini / ROOM, spoil)
+    edit_json(mini / "rooms/sien.json", lambda r: r.update(charset_a="brak"))
+    found = [(p.file, p.item) for p in find_problems(read_project(mini))]
+    assert found == [(ROOM, "duch"), (ROOM, "smok"), ("rooms/sien.json", "brak")]
+    with pytest.raises(ProjectError) as caught:
+        load_project(mini)
+    assert caught.value.item == "duch"
+
+
+def test_a_correct_project_has_no_problems(mini):
+    assert find_problems(read_project(mini)) == []
+
+
+@pytest.mark.parametrize("change, item", [
+    (lambda r: r["map"][1].update(at=[1, 14]), "podloga"),
+    (lambda r: r["objects"][1].update(at=[5, 11]), "klucz"),
+    (lambda r: r["hotspots"][0].update(name="☃"), "☃"),
+])
+def test_problems_that_only_the_builder_reported_are_found(mini, change, item):
+    edit_json(mini / ROOM, change)
+    problems = find_problems(read_project(mini))
+    assert [(p.file, p.item) for p in problems] == [(ROOM, item)]
+
+
+def test_a_dialog_of_a_missing_room_is_one_problem(mini):
+    edit_json(mini / DIALOG, lambda d: d.update(room="duch"))
+    assert [p.item for p in find_problems(read_project(mini))] == ["duch"]

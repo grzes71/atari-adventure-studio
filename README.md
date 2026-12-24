@@ -2,21 +2,36 @@
 
 Generator przygodówek point-and-click dla 8-bitowych komputerów Atari (65XE/800XL, 64 KB, PAL i NTSC).
 
-Z gry zapisanej w plikach JSON powstaje plik `.xex`, a okno podglądu uruchamia go w emulatorze. Edytora graficznego jeszcze nie ma.
+Z gry zapisanej w plikach JSON powstaje plik `.xex`, a okno podglądu uruchamia go w emulatorze. Lokacje i obiekty układa się w edytorze; reguły, dialogi i przedmioty na razie w plikach JSON.
 
 ![Przykładowa gra „Wieża”](docs/images/wieza.png)
 
 - [Specyfikacja](docs/superpowers/specs/2026-12-24-atari-adventure-studio-design.md)
-- Plany: [etap 1](docs/superpowers/plans/2026-12-24-etap-1-grywalny-wycinek.md), [etap 2](docs/superpowers/plans/2026-12-24-etap-2-podglad.md)
+- Plany: [etap 1](docs/superpowers/plans/2026-12-24-etap-1-grywalny-wycinek.md), [etap 2](docs/superpowers/plans/2026-12-24-etap-2-podglad.md), [etap 3](docs/superpowers/plans/2026-12-24-etap-3-edytor-ekranow.md)
 
 ## Windows
 
 Paczka `atari-adventure-studio-win64.zip` działa bez instalacji w Windows 10 (od wersji 1903) i 11. Rozpakuj ją w całości, zanim coś uruchomisz.
 
+- `Edytor.bat` pokazuje listę gier i pozwala założyć nową. Katalog gry można też na niego przeciągnąć.
 - `Podglad.bat` otwiera przykładową grę. Przeciągnij na niego katalog innej gry, żeby otworzyć właśnie ją.
 - `Zbuduj.bat` tworzy plik `.xex` w podkatalogu `build` gry. Przeciąganie działa tak samo.
 
 Paczkę składają w systemie Linux `tools/build_windows_tools.sh` i `tools/package_windows.sh`.
+
+## Edytor
+
+![Edytor ekranów](docs/images/edytor.png)
+
+```bash
+.venv/bin/aas edit examples/wieza               # bez katalogu: lista gier i „Nowa gra”
+```
+
+- Warstwy (Tło, Obiekty, Hotspoty, Strefy ruchu, Postacie) wybiera się na pasku. Zaznaczony element przesuwa się myszą lub strzałkami, a Delete go usuwa.
+- Hotspoty i strefy rysuje się, przeciągając myszą po pustym miejscu.
+- Prefab składa się ze znaków zestawu: lewy przycisk maluje, prawy pobiera znak.
+- Znaki (`.fnt`, 1024 B) rysuje się w osobnym programie, na przykład w Atari FontMaker, a postacie w Sprite Editorze. Dodaje je menu „Projekt”. Gdy inny program zapisze plik gry, edytor od razu go wczyta.
+- F5 zapisuje grę i uruchamia ją od otwartej lokacji. Każdy następny zapis odświeża podgląd.
 
 ## Podgląd
 
@@ -68,6 +83,7 @@ Testy uruchamiają grę w emulatorze i sterują nią joystickiem. `tests/test_wi
 | `src/adventure_studio/` | Wczytywanie projektu, kompilator, builder i sterowanie emulatorem |
 | `engine/` | Silnik gry w asemblerze 6502 |
 | `examples/wieza/` | Przykładowa gra; jej grafikę rysuje `tools/draw_wieza.py` |
+| `templates/nowa_gra/` | Wzór dla nowej gry; tworzy go `tools/draw_template.py` |
 | `tools/` | Budowanie narzędzi i czcionki |
 
 ## Licencja

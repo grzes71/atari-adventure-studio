@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "target": "xl64",
+  "title": "Nowa gra",
+  "start": {"room": "pokoj", "at": [20, 16]},
+  "hero": {"sprite": "bohater", "walk": "walk-right"},
+  "flags": [],
+  "vars": {},
+  "verbs": ["Użyj", "Podnieś", "Otwórz", "Zamknij", "Popchnij", "Pociągnij", "Daj", "Patrz"]
+}
