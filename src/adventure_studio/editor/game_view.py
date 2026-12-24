@@ -4,17 +4,19 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PySide6.QtCore import QSignalBlocker, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QScrollArea, QSpinBox, QStackedWidget,
-    QVBoxLayout, QWidget,
+    QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
+from ..analysis import Analysis, describe_move
 from ..assets import encode_text
 from ..builder import PANEL_FIELD
 from ..errors import ProjectError
-from ..model import Item
+from ..model import Item, Project
 from ..preview.wheel import ignore_wheel
+from ..rules import Move
 from .document import Document
 from .layers import unique
 from .widgets import BAD_FIELD, Choice, NameField, TextField
@@ -347,16 +349,72 @@ class TextPage(Pages):
         return self._default_texts.fields
 
 
+class CheckPage(Page):
+    """Can the game be finished: a way to do it and the moves after which it is too late."""
+
+    longer = Signal()
+    opened = Signal(str, str)  # a room and a hotspot
+
+    def __init__(self):
+        super().__init__()
+        self.summary = QLabel(wordWrap=True)
+        self.steps = QTreeWidget(headerHidden=True)
+        self.steps.itemActivated.connect(self._open)
+        self.steps.itemDoubleClicked.connect(self._open)
+        self.more = QPushButton("Sprawdzaj dłużej")
+        self.more.clicked.connect(self.longer)
+        hint = QLabel("Sprawdzanie zna tylko reguły gry: zakłada, że bohater dojdzie do każdego hotspotu. "
+                      "Dwuklik na kroku otwiera reguły.", wordWrap=True)
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.summary)
+        layout.addWidget(self.steps, 1)
+        layout.addWidget(self.more)
+        layout.addWidget(hint)
+
+    def show_document(self) -> None:
+        pass  # the window tells when there is something new
+
+    def show_report(self, text: str, analysis: Analysis | None, project: Project) -> None:
+        self.summary.setText(text)
+        self.more.setVisible(analysis is not None and not analysis.complete)
+        self.steps.clear()
+        if analysis is None:
+            return
+        for ending, moves in analysis.endings.items():
+            self._add(f"Zakończenie „{' '.join(ending.split())}”", moves, project)
+        for moves in analysis.dead_ends:
+            self._add("Ślepy zaułek: po ostatnim z tych kroków gry nie da się już ukończyć", moves, project)
+        for moves in analysis.loops:
+            self._add("Pętla: po ostatnim z tych kroków gra utknie", moves, project)
+
+    def _add(self, title: str, moves: list[Move], project: Project) -> None:
+        top = QTreeWidgetItem(self.steps, [title])
+        for number, move in enumerate(moves, start=1):
+            item = QTreeWidgetItem(top, [f"{number}. {describe_move(move, project)}"])
+            item.setData(0, Qt.UserRole, (move.room, move.hotspot))
+        top.setExpanded(True)
+
+    def _open(self, item: QTreeWidgetItem) -> None:
+        place = item.data(0, Qt.UserRole)
+        if place:
+            self.opened.emit(*place)
+
+
 class GameView(QStackedWidget):
     act = Signal(object)
 
     def __init__(self):
         super().__init__()
         self.pages: dict[str, Page] = {
-            "Ustawienia": Settings(), "Przedmioty": ItemPage(), "Flagi i zmienne": NamePage(), "Teksty": TextPage()}
+            "Ustawienia": Settings(), "Przedmioty": ItemPage(), "Flagi i zmienne": NamePage(), "Teksty": TextPage(),
+            "Sprawdzenie gry": CheckPage()}
         for page in self.pages.values():
             page.act.connect(self.act)
             self.addWidget(page)
+
+    @property
+    def check(self) -> CheckPage:
+        return self.pages["Sprawdzenie gry"]
 
     def load(self, document: Document, title: str) -> None:
         self.setCurrentWidget(self.pages[title])

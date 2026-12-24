@@ -12,16 +12,18 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDockWidget, QFileDialog, QInputDialog, QLabel, QListWidget, QListWidgetItem,
-    QMainWindow, QMessageBox, QScrollArea, QSpinBox, QStackedWidget, QTabWidget, QTreeWidget,
+    QMainWindow, QMessageBox, QScrollArea, QSpinBox, QStackedWidget, QStyle, QTabWidget, QTreeWidget,
     QTreeWidgetItem,
 )
 
+from ..analysis import Analysis, summary, warnings
 from ..errors import ProjectError
-from ..model import FOLDERS, Prefab, Room, file_name, parse_file
+from ..model import FOLDERS, Prefab, Project, Room, file_name, parse_file
 from ..preview.session import Session
 from ..preview.watcher import Watcher
 from ..preview.wheel import ignore_wheel
 from ..preview.window import PreviewWindow
+from .analyst import Analyst
 from .canvas import RoomCanvas
 from .dialog_view import DialogView, nodes_with
 from .document import Document
@@ -40,6 +42,8 @@ LAYER_NAMES = {"map": "Tło", "objects": "Obiekty", "hotspots": "Hotspoty", "wal
                "actors": "Postacie"}
 NEW_WALK = (2, 14, 37, 17)
 CHECK_DELAY = 300  # ms after the last change
+ANALYSIS_DELAY = 1200  # ms after that
+LONG_CHECK = 60.0, 1_500_000  # seconds and states
 WATCH_PERIOD = 500
 
 
@@ -73,6 +77,8 @@ class EditorWindow(QMainWindow):
         self.prefab_view.hovered.connect(lambda x, y: self.place_label.setText(f"kolumna {x}, wiersz {y}"))
         self.sprite_view.edited.connect(self.apply)
         self.game_view = GameView()
+        self.game_view.check.longer.connect(self.check_longer)
+        self.game_view.check.opened.connect(self._open_step)
         self.game_view.act.connect(lambda change: self.attempt(change, self.document))
         self.dialog_view = DialogView(lambda title, name: self.ask_name(title, name))
         self.dialog_view.act.connect(lambda change: self.attempt(change, self.document))
@@ -88,6 +94,12 @@ class EditorWindow(QMainWindow):
 
         self.checker = QTimer(self, singleShot=True, interval=CHECK_DELAY)
         self.checker.timeout.connect(self.check_problems)
+        self.analysis: Analysis | None = None
+        self.checked: Project | None = None  # the version of the game that the analysis is about
+        self.analyst = Analyst(self)
+        self.analyst.finished.connect(self._analysed)
+        self.analysis_clock = QTimer(self, singleShot=True, interval=ANALYSIS_DELAY)
+        self.analysis_clock.timeout.connect(lambda: self.analyst.start(self.checked))
         self.watcher = Watcher(document.root)
         self.watch_clock = QTimer(self, interval=WATCH_PERIOD)
         self.watch_clock.timeout.connect(self.check_files)
@@ -506,17 +518,66 @@ class EditorWindow(QMainWindow):
     # --- problems ------------------------------------------------------------
 
     def check_problems(self) -> None:
+        """List what is wrong now; the search for a way to finish the game follows in the background."""
         self.checker.stop()
+        problems, project = self.document.problems(), self.document.project
+        if problems or project != self.checked:
+            self.analysis_clock.stop()
+            self.analyst.stop()
+            self.analysis = self.checked = None
+        if not problems and self.checked is None:
+            self.checked = project
+            self.analysis_clock.start()
+        self._list_problems(problems)
+
+    def check_longer(self) -> None:
+        if self.checked is not None and not self.analyst.busy:
+            self.analysis_clock.stop()
+            self.analyst.start(self.checked, *LONG_CHECK)
+            self.analysis = None
+            self._list_problems([])
+
+    def _analysed(self, analysis: Analysis | None) -> None:
+        if self.checked != self.document.project:
+            return  # changed a moment ago; check_problems will start again
+        self.analysis = analysis or Analysis()
+        self._list_problems([])
+
+    def _list_problems(self, problems: list[ProjectError]) -> None:
+        if problems:
+            text = "Najpierw trzeba poprawić błędy z listy na dole."
+        else:
+            text = summary(self.analysis) if self.analysis else "Sprawdzam, czy grę da się ukończyć…"
+        project = self.document.project
+        self.game_view.check.show_report(text, self.analysis, project)
         self.problem_list.clear()
-        for problem in self.document.problems():
-            item = QListWidgetItem(str(problem))
-            item.setData(Qt.UserRole, (problem.file, problem.item, problem.rule))
-            self.problem_list.addItem(item)
-        if not self.problem_list.count():
-            self.problem_list.addItem("Brak błędów")
+        if not problems:
+            self.problem_list.addItem(f"Brak błędów. {text}")
+        for problem in problems:
+            self._list_problem(problem, str(problem))
+        if not problems:
+            sign = self.style().standardIcon(QStyle.SP_MessageBoxWarning)
+            for warning in warnings(project, self.analysis):
+                self._list_problem(warning, f"Ostrzeżenie: {warning}").setIcon(sign)
+
+    def _list_problem(self, problem: ProjectError, text: str) -> QListWidgetItem:
+        item = QListWidgetItem(text, self.problem_list)
+        item.setData(Qt.UserRole, (problem.file, problem.item, problem.rule))
+        return item
+
+    def _open_step(self, room: str, hotspot: str) -> None:
+        if room in self.document.project.rooms:
+            self.open_element("rooms", room)
+            self.open_rules(hotspot)
 
     def _open_problem(self, item) -> None:
         file, element, rule = item.data(Qt.UserRole) or ("", "", None)
+        page = {"items.json": "Przedmioty", "texts.json": "Teksty", "project.json": "Ustawienia"}.get(file)
+        if page:
+            self.open_element("game", page)
+            if page == "Przedmioty":
+                self.game_view.currentWidget().select(element)
+            return
         kind, _, name = file.partition("/")
         if kind not in KINDS:
             return
@@ -630,6 +691,8 @@ class EditorWindow(QMainWindow):
                 return
         self.watch_clock.stop()
         self.checker.stop()
+        self.analysis_clock.stop()
+        self.analyst.stop()
         if self.preview:
             self.preview.close()
         super().closeEvent(event)

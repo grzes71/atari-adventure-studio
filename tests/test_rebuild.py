@@ -114,5 +114,5 @@ def test_rebuild_the_example_rooms(make_window, tmp_path, name):
     made = read_project(root)
     assert without_logic(made.rooms[name]) == goal
     window.check_problems()
-    assert window.problem_list.item(0).text() == "Brak błędów"
+    assert window.problem_list.item(0).text().startswith("Brak błędów.")
     build(root)

@@ -50,9 +50,13 @@ def make_window(app, monkeypatch):
     for window in windows:
         if window.preview:
             window.preview.close()
+        for clock in (window.checker, window.analysis_clock):  # they would slow down later tests
+            clock.stop()
+        window.analyst.stop()
         window.document.save = lambda: None
         window.deleteLater()
         window.hide()
+    QApplication.sendPostedEvents(None, QEvent.DeferredDelete)  # now, not during a later test that measures time
 
 
 @pytest.fixture
@@ -123,7 +127,7 @@ def test_problems_are_listed_and_open_their_place(window, mini):
     edit_json(mini / "rooms/sien.json", lambda r: r["hotspots"][0].update(stand=[3, 16]))
     window._load_disk_changes()
     window.check_problems()
-    assert window.problem_list.item(0).text() == "Brak błędów"
+    assert window.problem_list.item(0).text().startswith("Brak błędów.")
 
 
 def test_undo_and_save_follow_the_document(window, mini):
@@ -142,7 +146,7 @@ def test_new_duplicate_rename_delete_room(window, mini):
     window.new_room_action.trigger()
     assert window.canvas.room == "piwnica" and room(window, "piwnica").walk == [(2, 14, 37, 17)]
     window.check_problems()
-    assert window.problem_list.item(0).text() == "Brak błędów"
+    assert window.problem_list.item(0).text().startswith("Brak błędów.")
     window.open_element("rooms", "pokoj")
     window.duplicate_action.trigger()
     assert room(window, "kopia") == room(window)
@@ -322,7 +326,7 @@ def test_draw_and_resize_a_hotspot(window):
     drag(canvas, (18, 4), (19, 5), modifiers=Qt.ShiftModifier)
     assert room(window).hotspots[-1].rect == (18, 4, 19, 5)
     window.check_problems()
-    assert window.problem_list.item(0).text() == "Brak błędów"
+    assert window.problem_list.item(0).text().startswith("Brak błędów.")
 
 
 def test_a_click_on_nothing_only_deselects(window):
