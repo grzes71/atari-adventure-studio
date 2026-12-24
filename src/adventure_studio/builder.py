@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import shutil
 import subprocess
-import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -249,8 +248,7 @@ def build(root: Path, start_room: str | None = None, out: Path | None = None,
 def measure(project: Project) -> MemoryReport:
     """The report without the game; the project may be newer than its files."""
     data, sizes = _pack(project, _Packer(project.root / "build/cache"), False)
-    with tempfile.TemporaryDirectory() as folder:
-        return _with_engine(sizes, _assemble_game(data, Path(folder)))
+    return _with_engine(sizes, _assemble_game(data, project.root / "build/pamiec"))
 
 
 def _with_engine(report: MemoryReport, labels: dict[str, int]) -> MemoryReport:

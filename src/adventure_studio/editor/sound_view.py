@@ -47,6 +47,13 @@ def note_name(pitch: int) -> str:
     return f"{NOTES[number % 12]}{number // 12 - 1}"
 
 
+def describe_pitch(step: SoundStep) -> str:
+    """A note, or a warning: at every 15th pitch this tone of POKEY gives no sound."""
+    if step.tone == "pure":
+        return note_name(step.pitch)
+    return "cisza" if step.tone == "buzz" and step.pitch % 15 == 14 else ""
+
+
 class SoundView(QWidget):
     act = Signal(object)  # a function of the document
     refused = Signal(str)
@@ -102,6 +109,7 @@ class SoundView(QWidget):
         self.pitch, self.volume = QSpinBox(maximum=255), QSpinBox(maximum=15)
         self.frames = QSpinBox(minimum=1, maximum=255)
         self.note = QLabel()
+        self._closed = False
         pitch = QHBoxLayout()
         pitch.addWidget(self.pitch)
         pitch.addWidget(self.note)
@@ -142,7 +150,8 @@ class SoundView(QWidget):
         with QSignalBlocker(self.table):
             self.table.setRowCount(len(steps))
             for number, step in enumerate(steps):
-                pitch = f"{step.pitch}  ({note_name(step.pitch)})" if step.tone == "pure" else str(step.pitch)
+                note = describe_pitch(step)
+                pitch = f"{step.pitch}  ({note})" if note else str(step.pitch)
                 texts = TONES[step.tone], pitch if step.volume else "—", str(step.volume or "cisza"), str(step.frames)
                 for column, text in enumerate(texts):
                     self.table.setItem(number, column, QTableWidgetItem(text))
@@ -167,7 +176,7 @@ class SoundView(QWidget):
         for box, value in ((self.pitch, step.pitch), (self.volume, step.volume), (self.frames, step.frames)):
             with QSignalBlocker(box):
                 box.setValue(value)
-        self.note.setText(note_name(step.pitch) if step.tone == "pure" else "")
+        self.note.setText(describe_pitch(step))
 
     def _chosen(self) -> None:
         self._show_step()
@@ -228,6 +237,8 @@ class SoundView(QWidget):
         self._recorded.emit(result)
 
     def _play(self, result: bytes | str) -> None:
+        if self._closed:
+            return
         self._thread = None
         self.play.setEnabled(True)
         if isinstance(result, str):
@@ -240,6 +251,7 @@ class SoundView(QWidget):
 
     def close_sound(self) -> None:
         """The window is closing: no thread and no emulator stay."""
+        self._closed = True  # what was just recorded is not played any more
         if self._thread:
             self._thread.join()
             self._thread = None

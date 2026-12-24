@@ -94,3 +94,8 @@ def test_mads_gets_no_standard_input(mini, monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda command, **kw: options.update(kw) or run(command, **kw))
     build(mini)
     assert options["stdin"] == subprocess.DEVNULL
+
+
+def test_build_under_the_rom(mini, capsys):
+    assert main(["build", "--under-rom", str(mini)]) == 0
+    assert (mini / "build/rom_high.bin").stat().st_size > 0

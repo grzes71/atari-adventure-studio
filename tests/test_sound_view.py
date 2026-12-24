@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QApplication, QPushButton
 
 from adventure_studio.editor.sound_view import PRESETS, note_name
 from adventure_studio.model import MAX_SOUND_STEPS, load_project
@@ -165,3 +165,21 @@ def test_listen_without_a_card(window, view):  # noqa: F811
 
 def test_buttons_have_polish_names(view):
     assert {"Posłuchaj", "Dodaj krok", "Usuń"} <= {button.text() for button in view.findChildren(QPushButton)}
+
+
+def test_nothing_is_heard_after_closing(window, view):  # noqa: F811
+    cards = []
+    view.speaker = Speaker(lambda callback: cards.append(Card(callback)) or cards[-1])
+    view.play.click()
+    window.ask_save = lambda: "discard"
+    window.close()
+    QApplication.processEvents()
+    assert cards == [] and window.told == []
+
+
+def test_a_silent_pitch_is_marked(view):
+    choose(view.tone, "brzęczenie")
+    view.pitch.setValue(119)
+    assert view.note.text() == "cisza" and "cisza" in view.table.item(0, 1).text()
+    view.pitch.setValue(118)
+    assert view.note.text() == ""

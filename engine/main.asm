@@ -14,6 +14,7 @@ start   lda PORTB               ; BASIC off, OS stays on
         ora #%10
         sta PORTB
         jsr init_screen
+        jsr wait_vbl            ; no interrupt while its address is changed
         jsr init_sound
 
 new_game

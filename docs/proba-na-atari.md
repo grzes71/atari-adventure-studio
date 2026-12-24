@@ -9,6 +9,8 @@ Emulator sprawdza prawie wszystko, ale nie zastąpi sprzętu. Próba trwa około
 | `zamek.xex` | zwykłą grę: wszystkie lokacje leżą w zwykłej pamięci |
 | `zamek-pod-rom.xex` | tę samą grę, ale z lokacjami także w pamięci pod ROM-em, z której korzystają duże gry |
 
+Oba pliki powstają z przykładowej gry `examples/zamek`: pierwszy poleceniem `aas build`, drugi poleceniem `aas build --under-rom`.
+
 Potrzebne jest Atari z serii XL lub XE z co najmniej 64 KB pamięci, joystick w pierwszym porcie i urządzenie, które wczyta plik `.xex`, na przykład SIDE, SDrive albo FujiNet. BASIC trzeba wyłączyć (przytrzymaj OPTION przy włączaniu), jeśli nie robi tego sam loader. Plik `zamek-pod-rom.xex` może się nie wczytać spod SpartaDOS X, bo ten system sam mieszka pod ROM-em.
 
 ## Do odhaczenia

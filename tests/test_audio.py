@@ -1,6 +1,7 @@
 """Sound in the preview, with a card that exists only in the test."""
 
 import array
+import sys
 
 import pytest
 
@@ -195,3 +196,81 @@ def test_window_says_why_it_is_silent(app, mini):  # noqa: F811
     play_frames(window)
     assert "brak karty" in window.statusBar().currentMessage()
     window.close()
+
+
+def test_problem_goes_away_when_the_sound_is_back(window, cards):
+    play_frames(window)
+    cards[-1].active = False
+    play_frames(window)
+    assert "Nie ma dźwięku" in window.statusBar().currentMessage()
+    window.restart(None)
+    window.clock.stop()
+    play_frames(window)
+    assert len(cards) == 2 and window.statusBar().currentMessage() == ""
+
+
+class Library:
+    """What this program uses of sounddevice: the list of devices is as old as the last _initialize()."""
+
+    def __init__(self):
+        self.plugged, self.known, self.streams, self.ended = False, False, [], 0
+        library = self
+
+        class RawOutputStream(Card):
+            closed = False
+
+            def __init__(self, callback, **_):
+                if not (library.known and library.plugged):
+                    raise OSError("brak urządzenia")
+                super().__init__(callback)
+                library.streams.append(self)
+
+            def start(self):
+                pass
+
+            def close(self):
+                self.active, self.closed = False, True
+
+        self.RawOutputStream = RawOutputStream
+
+    def _terminate(self):
+        assert all(stream.closed for stream in self.streams)
+        self.ended += 1
+
+    def _initialize(self):
+        self.known = self.plugged
+
+
+@pytest.fixture
+def library(monkeypatch):
+    library = Library()
+    monkeypatch.setitem(sys.modules, "sounddevice", library)
+    return library
+
+
+def test_a_card_plugged_in_later_is_found(library):
+    speaker = Speaker()
+    speaker.play(tone(1))
+    assert speaker.problem
+    library.plugged = True
+    speaker.close()
+    speaker.play(tone(1))
+    assert speaker.problem is None and speaker.waiting
+    speaker.close()
+
+
+def test_looking_for_a_card_leaves_the_other_speaker_alone(library):
+    library.plugged = library.known = True
+    first, second = Speaker(), Speaker()
+    first.play(tone(1))
+    library.known = False
+    second.play(tone(1))
+    assert second.problem and library.ended == 0
+    library.streams[0].active = False  # this one was unplugged
+    second.close()
+    second.play(tone(1))
+    assert second.problem is None and library.ended == 1
+    first.play(tone(1))
+    assert first.problem
+    first.close()
+    second.close()

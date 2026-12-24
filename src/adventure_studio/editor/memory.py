@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from typing import NamedTuple
 
@@ -11,6 +10,7 @@ from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QLabel, QPushButton, QTr
 
 from ..builder import DoesNotFit, MemoryReport, build, measure
 from ..model import Project
+from ..writer import save_file
 from .page import Page
 
 
@@ -33,7 +33,7 @@ def count_memory(project: Project) -> Built:
 def export_game(root: Path, target: Path) -> Built:
     try:
         result = build(root)
-        shutil.copyfile(result.xex, target)
+        save_file(target, result.xex.read_bytes())
         return Built(result.report, exported=target)
     except DoesNotFit as error:
         return Built(error.report, error.message)

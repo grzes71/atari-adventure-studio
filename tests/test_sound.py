@@ -6,6 +6,7 @@ import shutil
 
 import pytest
 
+from adventure_studio import abi
 from adventure_studio.assets import encode_sound
 from adventure_studio.builder import build
 from adventure_studio.emulator import SOUND_RATE
@@ -163,3 +164,17 @@ def test_wieza_still_builds_without_sounds(tmp_path):
     with Player(result, result.project) as player:
         player.wait_mode("TEXT")
         assert frequency(player.emu.record(30))[1] < 500
+
+
+def test_a_sound_before_the_end_leaves_the_hero_in_his_place(play, mini):
+    add_sound(mini, "dlugi", step(121, 10, 250))
+    player = play(do=[{"sound": "dlugi"}, {"end_game": "Koniec."}])
+    click_door(player)
+    assert player.wait_mode("ENDED") == "ENDED"
+    place = player.state("HERO_X")
+    player.click()
+    seen = set()
+    for _ in range(35):  # the sound may still last 50 frames
+        seen.add(player.state("HERO_X"))
+        player.emu.frame()
+    assert seen == {place}

@@ -168,6 +168,8 @@ class PreviewWindow(QMainWindow):
         self.watcher.mark()  # before building, so that later changes count
         self.show_message("Buduję grę…", BUSY)
         self.error.repaint()
+        if self.speaker.problem:
+            self.statusBar().clearMessage()
         self.speaker.close()  # building takes a while; the sound card is looked for again
         try:
             self.session.restart(room, keep)

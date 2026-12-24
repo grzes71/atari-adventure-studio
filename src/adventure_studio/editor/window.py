@@ -260,6 +260,10 @@ class EditorWindow(QMainWindow):
         path, _ = QFileDialog.getSaveFileName(self, "Eksportuj grę", name, "Program Atari (*.xex)")
         return Path(path) if path else None
 
+    def ask_export_end(self) -> str:
+        return self._ask("Eksport gry jeszcze trwa. Po zamknięciu okna plik .xex nie powstanie.",
+                         {"wait": "Poczekaj", "drop": "Zamknij mimo to"}, "wait")
+
     def _ask(self, text: str, buttons: dict[str, str], default: str) -> str:
         """One of the keys of `buttons`; closing the box means the default."""
         box = QMessageBox(QMessageBox.Question, "Atari Adventure Studio", text, parent=self)
@@ -758,6 +762,9 @@ class EditorWindow(QMainWindow):
             if answer == "cancel" or (answer == "save" and not self.save()):
                 event.ignore()
                 return
+        if self.builder.busy and self._exporting and self.ask_export_end() == "wait":
+            event.ignore()
+            return
         self.watch_clock.stop()
         self.checker.stop()
         self.analysis_clock.stop()

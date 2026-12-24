@@ -18,13 +18,31 @@ def _size(seconds: float) -> int:
     return int(seconds * SOUND_RATE) * SAMPLE
 
 
+_streams: list = []  # opened here and perhaps not closed
+
+
 def open_card(callback: Callable):
     import sounddevice  # here, because without the PortAudio library even this fails
 
-    stream = sounddevice.RawOutputStream(
-        samplerate=SOUND_RATE, channels=1, dtype="int16", latency="low", callback=callback)
-    stream.start()
-    return stream
+    def start():
+        stream = sounddevice.RawOutputStream(
+            samplerate=SOUND_RATE, channels=1, dtype="int16", latency="low", callback=callback)
+        stream.start()
+        _streams.append(stream)
+        return stream
+
+    _streams[:] = [stream for stream in _streams if not stream.closed]
+    try:
+        return start()
+    except Exception:
+        if any(stream.active for stream in _streams):
+            raise  # looking for new devices would silence another window
+    for stream in _streams:
+        stream.close()
+    _streams.clear()
+    sounddevice._terminate()  # PortAudio lists the devices only when it starts
+    sounddevice._initialize()
+    return start()
 
 
 class Speaker:

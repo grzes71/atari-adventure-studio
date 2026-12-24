@@ -104,10 +104,11 @@ def test_export_with_errors(window, mini, tmp_path):  # noqa: F811
 
 
 def test_export_to_a_place_that_cannot_be_written(window, tmp_path):  # noqa: F811
-    window.ask_export = lambda name: tmp_path / "nie_ma/gra.xex"
+    (tmp_path / "plik").touch()
+    window.ask_export = lambda name: tmp_path / "plik/gra.xex"
     window.export_action.trigger()
     wait_until(lambda: window.export_action.isEnabled())
-    assert "gra.xex" in window.told[-1]
+    assert "Nie udało się" in window.told[-1]
 
 
 def test_closing_ends_the_counting(make_window, tmp_path):  # noqa: F811
@@ -119,3 +120,37 @@ def test_closing_ends_the_counting(make_window, tmp_path):  # noqa: F811
     assert not window.builder.busy
     with pytest.raises(ValueError):
         process.is_alive()  # it was closed
+
+
+def test_export_over_the_built_file(window, mini):  # noqa: F811
+    window.ask_export = lambda name: mini / "build/mini.xex"
+    window.export_action.trigger()
+    wait_until(lambda: window.export_action.isEnabled())
+    assert window.told == [] and (mini / "build/mini.xex").read_bytes()[:2] == b"\xff\xff"
+
+
+def test_closing_does_not_drop_an_export_without_a_word(make_window, tmp_path):  # noqa: F811
+    window, target, answers = make_window(EXAMPLE), tmp_path / "gra.xex", ["wait"]
+    window.ask_export, window.ask_export_end = lambda name: target, lambda: answers.pop()
+    window.export_action.trigger()
+    assert not window.close() and answers == [] and window.builder.busy
+    wait_until(lambda: window.export_action.isEnabled())
+    assert target.exists() and window.close()
+
+
+def test_an_export_can_be_dropped(make_window, tmp_path):  # noqa: F811
+    window, target = make_window(EXAMPLE), tmp_path / "gra.xex"
+    target.write_bytes(b"stara")
+    window.ask_export, window.ask_export_end = lambda name: target, lambda: "drop"
+    window.export_action.trigger()
+    assert window.close() and not window.builder.busy and target.read_bytes() == b"stara"
+
+
+def test_counting_leaves_nothing_outside_the_game(window, mini, tmp_path, monkeypatch):  # noqa: F811
+    (tmp_path / "tmp").mkdir()
+    monkeypatch.setenv("TMPDIR", str(tmp_path / "tmp"))
+    window.open_element("game", "Pamięć")
+    window.game_view.memory.count.click()
+    wait_until(lambda: (mini / "build/pamiec/engine").exists())
+    window.builder.stop()
+    assert list((tmp_path / "tmp").iterdir()) == []

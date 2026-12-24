@@ -310,6 +310,7 @@ done    rts
         jsr fetch
         ldx #MODE_ENDED
         jsr say_in_mode
+        jsr finish_sound        ; while the hero is still in his place
         jmp new_game
 .endp
 
