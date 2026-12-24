@@ -48,6 +48,8 @@ def make_window(app, monkeypatch):
 
     yield make
     for window in windows:
+        if window.preview:
+            window.preview.close()
         window.document.save = lambda: None
         window.deleteLater()
         window.hide()
@@ -118,13 +120,14 @@ def test_problems_are_listed_and_open_their_place(window, mini):
     assert window.problem_list.count() == 1 and "powrot" in window.problem_list.item(0).text()
     window.problem_list.itemActivated.emit(window.problem_list.item(0))
     assert (window.canvas.room, window.canvas.layer, window.canvas.selection) == ("sien", "hotspots", 0)
-    undo(window)
+    edit_json(mini / "rooms/sien.json", lambda r: r["hotspots"][0].update(stand=[3, 16]))
+    window._load_disk_changes()
     window.check_problems()
     assert window.problem_list.item(0).text() == "Brak błędów"
 
 
 def test_undo_and_save_follow_the_document(window, mini):
-    assert not window.undo_action.isEnabled() and not window.save_action.isEnabled()
+    assert not window.undo_action.isEnabled() and not window.windowTitle().startswith("*")
     window.room_form.colors[0].chosen.emit(6)
     assert window.windowTitle().startswith("*") and window.undo_action.isEnabled()
     window.save_action.trigger()
@@ -478,3 +481,86 @@ def test_open_another_game(window, settings, tmp_path):
     other = editor_window._open[0]
     assert not window.isVisible() and other.isVisible() and other.document.project.config.title == "nowa"
     other.close()
+
+
+# --- found in the review -----------------------------------------------------
+
+
+def test_opening_the_same_game_again_shows_what_was_saved(window, settings, mini):
+    window.room_form.colors[0].chosen.emit(6)
+    window.ask_save = lambda: "save"
+    window.open_other(mini)
+    other = editor_window._open[0]
+    assert other is not window and room(other).colors[0] == 6
+    other.close()
+
+
+def test_a_broken_file_is_not_forgotten(window, mini):
+    (mini / ROOM).write_text("{", encoding="utf-8")
+    window._load_disk_changes()
+    window.check_problems()
+    assert window.windowTitle().startswith("*") and ROOM in window.problem_list.item(0).text()
+    window.ask_overwrite = lambda files: False
+    assert not window.save() and (mini / ROOM).read_text(encoding="utf-8") == "{"
+    window.ask_overwrite = lambda files: files == [ROOM]
+    assert window.save() and load_project(mini)
+    assert not window.windowTitle().startswith("*")
+
+
+def test_a_file_that_was_locked_is_read_again(window, mini, monkeypatch):
+    edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 6))
+    real = type(mini).read_bytes
+
+    def locked(path):
+        if path.name == "pokoj.json":
+            raise PermissionError(13, "Plik zajęty")
+        return real(path)
+
+    monkeypatch.setattr(type(mini), "read_bytes", locked)
+    window.check_files()
+    window.check_files()
+    assert room(window).colors[0] == 0
+    monkeypatch.undo()
+    window.check_files()
+    assert room(window).colors[0] == 6 and not window.windowTitle().startswith("*")
+
+
+def test_a_game_without_rooms(make_window, mini):
+    for file in (mini / "rooms").iterdir():
+        file.unlink()
+    window = make_window(mini)
+    window.set_scale(2)
+    for kind, name in (("prefabs", "klucz"), ("charsets", "a"), ("sprites", "bohater")):
+        window.open_element(kind, name)
+    window.names = ["pierwsza"]
+    window.new_room_action.trigger()
+    assert window.canvas.room == "pierwsza"
+
+
+def test_delete_during_a_drag_ends_the_drag(window):
+    window.set_layer("hotspots")
+    canvas = window.canvas
+    mouse(canvas, QEvent.MouseButtonPress, center(canvas, (5, 11)))
+    QTest.keyClick(canvas, Qt.Key_Delete)
+    left = room(window).hotspots
+    mouse(canvas, QEvent.MouseMove, center(canvas, (12, 5)))
+    mouse(canvas, QEvent.MouseButtonRelease, center(canvas, (12, 5)))
+    assert len(left) == 2 and room(window).hotspots == left
+
+
+def test_a_heading_in_the_tree_cannot_be_deleted(window):
+    window.open_element("prefabs", "klucz")
+    window.tree.setCurrentItem(window.tree.topLevelItem(1))
+    assert not window.delete_action.isEnabled()
+    window.refresh()
+    assert not window.delete_action.isEnabled() and not window.rename_action.isEnabled()
+
+
+def test_a_size_typed_without_enter_is_saved(window, mini):
+    window.open_element("prefabs", "klucz")
+    box = window.prefab_view.width_box
+    box.setFocus()
+    box.selectAll()
+    QTest.keyClicks(box, "7")
+    window.save_action.trigger()
+    assert load_project(mini).prefabs["klucz"].width == 7

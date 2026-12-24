@@ -145,11 +145,11 @@ def test_disk_change_without_edits_is_loaded(document, mini):
     edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 6))
     (mini / "charsets/b.fnt").write_bytes(bytes(1024))
     change = document.check_disk()
-    assert not change.conflicts and not change.broken
+    assert not change.conflicts
     assert color(document) == 6 and "b" in document.project.charsets
     assert document.changed_files() == {SIEN}
     document.undo()
-    assert color(document) == 0 and document.changed_files() == {ROOM, "charsets/b.fnt", SIEN}
+    assert color(document) == 6 and document.changed_files() == set()  # only the user's own change is undone
 
 
 def test_disk_change_with_edits_is_a_conflict(document, mini):
@@ -168,18 +168,48 @@ def test_disk_change_with_edits_is_a_conflict(document, mini):
 
 
 def test_a_broken_file_on_disk_keeps_the_old_version(document, mini):
+    good = (mini / ROOM).read_text(encoding="utf-8")
     (mini / ROOM).write_text("{", encoding="utf-8")
-    change = document.check_disk()
-    assert [problem.file for problem in change.broken] == [ROOM]
-    assert color(document) == 0 and document.changed_files() == set()
-    recolor(document, 2)
-    conflicts = document.check_disk().conflicts
-    assert list(conflicts) == [ROOM]
-    with pytest.raises(ProjectError):
-        document.take_disk_version(conflicts)
-    document.keep_mine(conflicts)
+    document.check_disk()
+    assert color(document) == 0 and document.changed_files() == {ROOM}  # the good version is only here
+    assert [problem.file for problem in document.problems()] == [ROOM]
+    (mini / ROOM).write_text(good.replace("42", "44"), encoding="utf-8")
+    assert not document.check_disk().conflicts
+    assert document.project.rooms["pokoj"].colors[3] == 44 and document.changed_files() == set()
+    (mini / ROOM).write_text("{", encoding="utf-8")
+    document.check_disk()
     document.save()
-    assert on_disk(mini)["colors"][0] == 2
+    assert document.problems() == [] and on_disk(mini)["colors"][3] == 44 and document.changed_files() == set()
+
+
+def test_undo_does_not_bring_back_a_version_older_than_the_disk(document, mini):
+    recolor(document, 2)
+    document.save()
+    recolor(document, 4, "sien")
+    edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 8))
+    document.check_disk()
+    for _ in range(5):
+        document.undo()
+    assert (color(document), color(document, "sien")) == (8, 0)
+    document.save()
+    assert on_disk(mini)["colors"][0] == 8
+
+
+def test_a_file_deleted_by_another_program_can_be_brought_back(document, mini):
+    (mini / "prefabs/klucz.json").unlink()
+    document.check_disk()
+    assert "klucz" not in document.project.prefabs
+    document.undo()
+    document.save()
+    assert (mini / "prefabs/klucz.json").exists()
+
+
+def test_a_room_with_a_door_to_itself_can_be_deleted(document):
+    loop = document.project.rooms["sien"]
+    text = loop.model_dump_json(by_alias=True, exclude_unset=True).replace('"room":"pokoj"', '"room":"kopia"')
+    document.create("rooms", "kopia", type(loop).model_validate_json(text))
+    document.delete("rooms", "kopia")
+    assert "kopia" not in document.project.rooms
 
 
 def test_failed_save_keeps_files_marked_as_changed(document, mini, monkeypatch):

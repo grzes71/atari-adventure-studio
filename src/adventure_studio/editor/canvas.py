@@ -94,7 +94,8 @@ class RoomCanvas(QWidget):
 
     def set_scale(self, scale: int) -> None:
         self.scale = scale
-        self.redraw()
+        if self.project:
+            self.redraw()
 
     # --- tools ---------------------------------------------------------------
 
@@ -283,6 +284,7 @@ class RoomCanvas(QWidget):
     def delete_selected(self) -> None:
         if self.selection is not None:
             index = self.selection
+            self.cancel()
             if self._change("usunięcie", lambda: LAYERS[self.layer].delete(self.project, self.room, index)):
                 self.select(None)
 

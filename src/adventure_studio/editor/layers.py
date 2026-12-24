@@ -20,6 +20,7 @@ from .geometry import clamp_cell, nearest_cell
 
 Changes = dict[str, BaseModel | bytes | None]
 MAX_NPCS = 2
+NEW_COLORS = [0, 6, 10, 134, 28]  # of a room, when there is none to take them from
 
 
 @dataclass(frozen=True)

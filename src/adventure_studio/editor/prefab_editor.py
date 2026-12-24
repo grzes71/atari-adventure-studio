@@ -12,6 +12,7 @@ from ..model import SCREEN_COLUMNS, SCREEN_ROWS, Prefab, Project
 from ..picture import TILE_HEIGHT, TILE_WIDTH, prefab_picture
 from ..preview.wheel import ignore_wheel
 from .images import to_image
+from .layers import NEW_COLORS
 from .widgets import Choice
 
 CELL = 8
@@ -130,10 +131,14 @@ class ColorSource(Choice):
         if element != self._element:
             self._element = element
             fitting = [name for name, one in project.rooms.items() if charset in (one.charset_a, one.charset_b)]
-            self.show_names(list(project.rooms), room if room in fitting or not fitting else fitting[0])
+            names = [room] if room in fitting else fitting or list(project.rooms)
+            if names:
+                self.show_names(list(project.rooms), names[0])
 
     def show_rooms(self, project: Project) -> list[int]:
         names, current = list(project.rooms), self.currentText()
+        if not names:
+            return NEW_COLORS
         self.show_names(names, current if current in names else names[0])
         return project.rooms[self.currentText()].colors
 

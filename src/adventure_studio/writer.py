@@ -48,5 +48,6 @@ def save_file(path: Path, data: bytes) -> None:
             os.chmod(temporary, 0o666 & ~umask)
         os.replace(temporary, path)
     except BaseException:
+        os.chmod(temporary, 0o600)  # Windows does not remove read-only files
         os.unlink(temporary)
         raise

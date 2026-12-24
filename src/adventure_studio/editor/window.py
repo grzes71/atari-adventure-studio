@@ -12,7 +12,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDockWidget, QFileDialog, QInputDialog, QLabel, QListWidget, QListWidgetItem,
-    QMainWindow, QMessageBox, QScrollArea, QStackedWidget, QTreeWidget, QTreeWidgetItem,
+    QMainWindow, QMessageBox, QScrollArea, QSpinBox, QStackedWidget, QTreeWidget, QTreeWidgetItem,
 )
 
 from ..errors import ProjectError
@@ -25,7 +25,7 @@ from .canvas import RoomCanvas
 from .document import Document
 from .games import remember_game
 from .forms import FORMS, MapForm, ObjectForm, RoomForm
-from .layers import LAYERS, cut_prefab, unique
+from .layers import LAYERS, NEW_COLORS, cut_prefab, unique
 from .prefab_editor import CharsetView, PrefabView
 from .sprite_view import SpriteView
 from .start import StartDialog, ask_new_game, ask_open_game
@@ -33,7 +33,6 @@ from .start import StartDialog, ask_new_game, ask_open_game
 KINDS = {"rooms": "Lokacje", "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
 LAYER_NAMES = {"map": "Tło", "objects": "Obiekty", "hotspots": "Hotspoty", "walk": "Strefy ruchu",
                "actors": "Postacie"}
-NEW_COLORS = [0, 6, 10, 134, 28]
 NEW_WALK = (2, 14, 37, 17)
 CHECK_DELAY = 300  # ms after the last change
 WATCH_PERIOD = 500
@@ -225,6 +224,11 @@ class EditorWindow(QMainWindow):
             "Te pliki zmienił inny program, a w edytorze mają niezapisane zmiany:\n\n" + "\n".join(files),
             {"mine": "Zachowaj moje", "disk": "Wczytaj z dysku"}, "mine")
 
+    def ask_overwrite(self, files: list[str]) -> bool:
+        return self.ask_yes(
+            "Tych plików nie da się wczytać z dysku:\n\n" + "\n".join(files)
+            + "\n\nEdytor ma ich poprzednie, dobre wersje. Zapisać je w miejsce zepsutych?")
+
     def ask_save(self) -> str:
         return self._ask("Zapisać zmiany przed zamknięciem?",
                          {"save": "Zapisz", "discard": "Odrzuć", "cancel": "Anuluj"}, "cancel")
@@ -256,7 +260,6 @@ class EditorWindow(QMainWindow):
         document = self.document
         changed = bool(document.changed_files())
         self.setWindowTitle(f"{'* ' if changed else ''}{document.project.config.title} — edytor")
-        self.save_action.setEnabled(changed)
         for action, text, label in ((self.undo_action, "Cofnij", document.label_undo),
                                     (self.redo_action, "Ponów", document.label_redo)):
             action.setEnabled(label is not None)
@@ -270,8 +273,7 @@ class EditorWindow(QMainWindow):
 
     def _show_current(self) -> None:
         kind, name = self.current or (None, "")
-        for action in (self.duplicate_action, self.rename_action, self.delete_action):
-            action.setEnabled(self.current is not None)
+        self._enable_actions()
         is_room = kind == "rooms"
         self.item_dock.setVisible(is_room)
         self.room_dock.setVisible(is_room)
@@ -285,6 +287,13 @@ class EditorWindow(QMainWindow):
             self._show_item()
         else:
             self.show_other(kind, name)
+
+    def _enable_actions(self) -> None:
+        """Naming and removing need an element chosen in the tree, not a heading."""
+        item = self.tree.currentItem()
+        chosen = self.current is not None and item is not None and item.data(0, Qt.UserRole) == self.current
+        for action in (self.duplicate_action, self.rename_action, self.delete_action):
+            action.setEnabled(chosen)
 
     def show_other(self, kind: str | None, name: str) -> None:
         project, like = self.document.project, self.canvas.room
@@ -350,6 +359,7 @@ class EditorWindow(QMainWindow):
             kind, name = item.data(0, Qt.UserRole)
             if name:
                 self.open_element(kind, name)
+        self._enable_actions()
 
     def open_element(self, kind: str, name: str) -> None:
         if name not in self.document.names(kind):
@@ -472,8 +482,16 @@ class EditorWindow(QMainWindow):
 
     # --- the disk ------------------------------------------------------------
 
+    def _finish_typing(self) -> None:
+        """A number typed without Enter counts too."""
+        for box in self.findChildren(QSpinBox):
+            box.interpretText()
+
     def save(self) -> bool:
+        self._finish_typing()
         if not self._load_disk_changes():
+            return False
+        if self.document.broken and not self.ask_overwrite(sorted(self.document.broken)):
             return False
         try:
             self.document.save()
@@ -487,15 +505,15 @@ class EditorWindow(QMainWindow):
         return True
 
     def check_files(self) -> None:
-        if self.watcher.changed():
+        if self.watcher.changed() or self.document.broken:
             self._load_disk_changes()
 
     def _load_disk_changes(self) -> bool:
         """False when the files in the editor could not be reconciled with the disk."""
+        before = self.document.project, dict(self.document.broken)
         change = self.document.check_disk()
-        self.refresh()
-        if change.broken:
-            self.statusBar().showMessage(f"Zostaje poprzednia wersja, bo pliku nie da się wczytać: {change.broken[0]}", 15000)
+        if (self.document.project, self.document.broken) != before or change.conflicts:
+            self.refresh()
         if not change.conflicts:
             return True
         self.watch_clock.stop()  # the box runs its own event loop
@@ -527,16 +545,17 @@ class EditorWindow(QMainWindow):
         if root is None:
             return
         try:
-            document = Document(root)
+            Document(root)  # better to learn now that it cannot be opened
         except ProjectError as error:
             self.tell(str(error))
             return
         QApplication.setQuitOnLastWindowClosed(False)  # there is no window for a moment
         if self.close():
-            open_window(document)
+            open_window(Document(root))  # read after closing, because this may be the game just saved
         QApplication.setQuitOnLastWindowClosed(True)
 
     def closeEvent(self, event) -> None:
+        self._finish_typing()
         if self.document.changed_files():
             answer = self.ask_save()
             if answer == "cancel" or (answer == "save" and not self.save()):

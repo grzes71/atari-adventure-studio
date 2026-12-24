@@ -37,10 +37,9 @@ class _Step:
 
 @dataclass
 class DiskChange:
-    """What other programs did to files. Everything not listed here is already loaded."""
+    """What other programs did to files changed in the editor too. Everything else is already loaded."""
 
-    conflicts: dict[str, Content | ProjectError] = field(default_factory=dict)  # also changed in the editor
-    broken: list[ProjectError] = field(default_factory=list)  # could not be read; the old version stays
+    conflicts: dict[str, Content] = field(default_factory=dict)
 
 
 class Document:
@@ -51,6 +50,7 @@ class Document:
         self._undo: list[_Step] = []
         self._redo: list[_Step] = []
         self._selection: tuple = ()
+        self.broken: dict[str, ProjectError] = {}  # files that another program left unreadable
         self.project: Project = assemble(self.root, self._files)
 
     # --- changes --------------------------------------------------------------
@@ -111,13 +111,17 @@ class Document:
             self.finish_step()
 
     def problems(self) -> list[ProjectError]:
-        return find_problems(self.project)
+        return [*self.broken.values(), *find_problems(self.project)]
 
     # --- the disk ------------------------------------------------------------
 
-    def changed_files(self) -> set[str]:
-        """Files that differ from the disk."""
+    def _edited(self) -> set[str]:
+        """Files changed here since they were last read or written."""
         return {f for f in self._files.keys() | self._disk.keys() if self._files.get(f) != self._disk.get(f)}
+
+    def changed_files(self) -> set[str]:
+        """Files whose newest good version is not on the disk."""
+        return self._edited() | self.broken.keys()
 
     def save(self) -> None:
         """Write the changed files; new ones first, so that an interrupted rename loses nothing."""
@@ -132,42 +136,55 @@ class Document:
             except OSError as error:
                 raise ProjectError(file, "", f"nie można zapisać pliku: {error.strerror or error}") from error
             self._disk[file] = content
+            self.broken.pop(file, None)
 
     def check_disk(self) -> DiskChange:
-        """Load what other programs changed, except files changed in the editor too."""
-        result, load = DiskChange(), {}
+        """Load what other programs changed, except files changed in the editor too.
+
+        Files that cannot be read land in `broken` until they can; the last good version stays.
+        """
+        result, loaded = DiskChange(), {}
         on_disk = {path.relative_to(self.root).as_posix() for path in project_files(self.root)}
+        edited = self._edited()
         for file in sorted(on_disk | self._disk.keys()):
-            known = self._disk.get(file)
             try:
                 content = read_file(self.root, file) if file in on_disk else None
             except ProjectError as error:
-                if file in self.changed_files():
-                    result.conflicts[file] = error
-                else:
-                    result.broken.append(error)
+                self.broken[file] = error
                 continue
-            if content == known:
+            self.broken.pop(file, None)
+            if content == self._disk.get(file):
                 continue
-            if content == self._files.get(file) or file not in self.changed_files():
-                load[file] = content
-            else:
+            if file in edited and content != self._files.get(file):
                 result.conflicts[file] = content
-        self._disk |= load
-        self.finish_step()
-        self.change("zmiana plików na dysku", load)
+            else:
+                loaded[file] = content
+        for file in self.broken.keys() - on_disk - self._disk.keys():
+            del self.broken[file]  # it was never a part of the project and it is gone
+        self._disk |= loaded
+        self._load({file: content for file, content in loaded.items() if content != self._files.get(file)})
         return result
 
-    def keep_mine(self, conflicts: dict[str, Content | ProjectError]) -> None:
-        """The versions in the editor will replace the ones on the disk."""
-        for file, content in conflicts.items():
-            self._disk[file] = b"" if isinstance(content, ProjectError) else content
+    def _load(self, files: dict[str, Content]) -> None:
+        """Take newer versions. Undo must not bring back older ones, because saving would then
+        destroy another program's work; only a deleted file can be brought back."""
+        self.finish_step()
+        newer = {file for file, content in files.items() if content is not None}
+        for steps in (self._undo, self._redo):
+            for number in range(len(steps) - 1, -1, -1):
+                if newer & steps[number].before.keys():
+                    del steps[: number + 1]
+                    break
+        self._put({file: files[file] for file in newer})
+        self.change("usunięcie plików przez inny program", {file: None for file in files.keys() - newer})
 
-    def take_disk_version(self, conflicts: dict[str, Content | ProjectError]) -> None:
-        for content in conflicts.values():
-            if isinstance(content, ProjectError):
-                raise content
+    def keep_mine(self, conflicts: dict[str, Content]) -> None:
+        """The versions in the editor will replace the ones on the disk."""
         self._disk |= conflicts
+
+    def take_disk_version(self, conflicts: dict[str, Content]) -> None:
+        self._disk |= conflicts
+        self.finish_step()
         self.change("wczytanie plików z dysku", conflicts)
 
     # --- names ---------------------------------------------------------------
@@ -198,7 +215,8 @@ class Document:
                 for element in dict.fromkeys(_uses(_dump(content), _fields(kind, file), name, ""))]
 
     def delete(self, kind: str, name: str) -> None:
-        uses = self.uses(kind, name)
+        own = file_name(kind, name)
+        uses = [use for use in self.uses(kind, name) if use.partition(": ")[0] != own]
         if uses:
             raise ProjectError(file_name(kind, name), name, "nie można usunąć, bo używają tego: " + "; ".join(uses))
         self.change(f"usunięcie: {KIND_NAMES[kind]} {name}", {file_name(kind, name): None})
