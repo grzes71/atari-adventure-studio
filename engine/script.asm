@@ -135,7 +135,7 @@ commands
         dta a(do_if-1,do_jump-1,do_set_flag-1,do_clear_flag-1)
         dta a(do_set_var-1,do_add_var-1,do_move_item-1,do_say-1)
         dta a(do_walk-1,do_anim-1,do_wait-1,do_dialog-1)
-        dta a(do_goto_room-1,do_end_game-1)
+        dta a(do_goto_room-1,do_end_game-1,do_sound-1)
 .endp
 
 .proc set_pc                    ; A = low, X = high byte of an offset
@@ -289,6 +289,12 @@ old     dta 0
 done    rts
 .endp
 
+.proc do_sound                  ; does not wait for the end
+        jsr fetch
+        tax
+        jmp play_sound
+.endp
+
 .proc do_goto_room
         jsr fetch
         sta pending_room
@@ -304,6 +310,7 @@ done    rts
         jsr fetch
         ldx #MODE_ENDED
         jsr say_in_mode
+        jsr finish_sound        ; while the hero is still in his place
         jmp new_game
 .endp
 
@@ -318,6 +325,7 @@ done    rts
         lda ROOM_BLOCK+ROOM_EXIT
         ldx ROOM_BLOCK+ROOM_EXIT+1
         jsr run_script
+        jsr finish_sound        ; while the old room is still on the screen
         lda pending_column
         ldx pending_row
         jsr place_hero

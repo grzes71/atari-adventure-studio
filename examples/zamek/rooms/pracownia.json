@@ -1,0 +1,71 @@
+{
+  "colors": [0, 4, 36, 202, 28],
+  "charset_a": "pracownia_gora",
+  "charset_b": "pracownia_dol",
+  "map": [{"prefab": "pracownia_tlo_gora", "at": [0, 0]}, {"prefab": "pracownia_tlo_dol", "at": [0, 9]}],
+  "npcs": [{"actor": 1, "sprite": "alchemik", "anim": "stoi", "at": [26, 13]}],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "wyjscie",
+      "name": "Biblioteka",
+      "rect": [2, 8, 7, 13],
+      "stand": [5, 14],
+      "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Przejście do biblioteki."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "biblioteka", "at": [33, 14]}}]}
+      ]
+    },
+    {
+      "id": "alchemik",
+      "name": "Alchemik",
+      "rect": [25, 11, 27, 13],
+      "stand": [24, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Alchemik. Brodę ma trochę nadpaloną."}]},
+        {
+          "verb": "Daj",
+          "item": "pierscien",
+          "do": [
+            {"remove_item": "pierscien"},
+            {"take": "mikstura"},
+            {"sound": "podnies"},
+            {"say": "Mój pierścień! Masz, to mikstura spokoju. Uciszy każdego ducha."}
+          ]
+        },
+        {
+          "verb": "Użyj",
+          "item": "pierscien",
+          "do": [
+            {"remove_item": "pierscien"},
+            {"take": "mikstura"},
+            {"sound": "podnies"},
+            {"say": "Mój pierścień! Masz, to mikstura spokoju. Uciszy każdego ducha."}
+          ]
+        },
+        {"verb": null, "do": [{"dialog": "alchemik"}]}
+      ]
+    },
+    {
+      "id": "alembik",
+      "name": "Alembik",
+      "rect": [12, 7, 23, 13],
+      "stand": [17, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Coś kapie. Lepiej nie pytać co."}]},
+        {"verb": "Użyj", "do": [{"say": "Wolę zachować brwi."}]}
+      ]
+    },
+    {
+      "id": "piec",
+      "name": "Piec",
+      "rect": [28, 6, 37, 13],
+      "stand": [32, 14],
+      "facing": "right",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Piec huczy. Gorąco tu jak w lipcu."}]}]
+    }
+  ]
+}

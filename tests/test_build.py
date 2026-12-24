@@ -33,7 +33,8 @@ def test_report_adds_up(mini):
     report = build(mini).report
     assert set(report.rooms) == {"pokoj", "sien"}
     assert report.data_used == sum(report.rooms.values()) + sum(report.charsets.values()) + report.shared
-    assert report.data_used + report.data_free == abi.DATA_END + 1 - abi.DATA
+    assert report.data_used + report.data_free == sum(size for _, size in abi.REGIONS.values())
+    assert report.data_free == sum(report.free.values())
     assert 0 < report.engine <= 0x2000
 
 
@@ -41,7 +42,7 @@ def test_data_that_does_not_fit_lists_room_sizes(mini):
     import random
 
     noise = random.Random(1)
-    for n in range(26):
+    for n in range(40):
         (mini / f"charsets/z{n:02}.fnt").write_bytes(noise.randbytes(1024))
 
         def use(room, n=n):
@@ -50,7 +51,7 @@ def test_data_that_does_not_fit_lists_room_sizes(mini):
         name = mini / f"rooms/r{n:02}.json"
         name.write_text((mini / "rooms/pokoj.json").read_text(encoding="utf-8"), encoding="utf-8")
         edit_json(name, use)
-    with pytest.raises(ProjectError, match=r"r07: \d+ B"):
+    with pytest.raises(ProjectError, match=r"zestaw znaków z\d\d: \d+ B"):
         build(mini)
 
 
@@ -93,3 +94,8 @@ def test_mads_gets_no_standard_input(mini, monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda command, **kw: options.update(kw) or run(command, **kw))
     build(mini)
     assert options["stdin"] == subprocess.DEVNULL
+
+
+def test_build_under_the_rom(mini, capsys):
+    assert main(["build", "--under-rom", str(mini)]) == 0
+    assert (mini / "build/rom_high.bin").stat().st_size > 0

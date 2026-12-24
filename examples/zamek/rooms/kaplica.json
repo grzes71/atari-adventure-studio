@@ -1,0 +1,91 @@
+{
+  "colors": [0, 4, 8, 150, 28],
+  "charset_a": "kaplica_gora",
+  "charset_b": "kaplica_dol",
+  "map": [{"prefab": "kaplica_tlo_gora", "at": [0, 0]}, {"prefab": "kaplica_tlo_dol", "at": [0, 9]}],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "wyjscie",
+      "name": "Sala",
+      "rect": [2, 8, 7, 13],
+      "stand": [5, 14],
+      "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Wyjście do wielkiej sali."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "sala", "at": [10, 14]}}]}
+      ]
+    },
+    {
+      "id": "dzwon",
+      "name": "Sznur",
+      "rect": [10, 0, 12, 10],
+      "stand": [11, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Sznur od dzwonu, wytarty od ciągnięcia."}]},
+        {
+          "verb": "Pociągnij",
+          "if": [{"var_eq": ["uderzenia", 3]}, {"not_flag": "ma_zelazny"}],
+          "do": [{"sound": "dzwon"}, {"set_var": ["uderzenia", 0]}, {"say": "Pomyliłem rachunek. Zacznę od nowa."}]
+        },
+        {
+          "verb": "Pociągnij",
+          "if": [{"not_flag": "ma_zelazny"}],
+          "do": [{"sound": "dzwon"}, {"add_var": ["uderzenia", 1]}]
+        },
+        {"verb": "Pociągnij", "do": [{"say": "Niech rycerz śpi."}]},
+        {"verb": "Użyj", "do": [{"say": "Trzeba za niego pociągnąć."}]}
+      ]
+    },
+    {
+      "id": "oltarz",
+      "name": "Ołtarz",
+      "rect": [14, 9, 25, 13],
+      "stand": [19, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Na ołtarzu płoną dwie świece."}]},
+        {
+          "verb": "Użyj",
+          "item": "swieca",
+          "if": [{"flag": "swieca_pali"}],
+          "do": [{"say": "Świeca już się pali."}]
+        },
+        {
+          "verb": "Użyj",
+          "item": "swieca",
+          "do": [{"set_flag": "swieca_pali"}, {"say": "Moja świeca już się pali."}]
+        }
+      ]
+    },
+    {
+      "id": "rycerz",
+      "name": "Posąg",
+      "rect": [29, 4, 36, 13],
+      "stand": [31, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "if": [{"flag": "ma_zelazny"}], "do": [{"say": "Kamienny rycerz. Dłoń ma pustą."}]},
+        {
+          "verb": "Patrz",
+          "if": [{"var_eq": ["uderzenia", 3]}],
+          "do": [{"say": "Kamienny rycerz drży! W dłoni trzyma klucz."}]
+        },
+        {"verb": "Patrz", "do": [{"say": "Kamienny rycerz. Coś ściska w dłoni."}]},
+        {
+          "verb": null,
+          "if": [{"var_eq": ["uderzenia", 3]}],
+          "do": [
+            {"set_flag": "ma_zelazny"},
+            {"set_var": ["uderzenia", 0]},
+            {"take": "zelazny"},
+            {"sound": "klucz"},
+            {"say": "Rycerz otworzył dłoń. Mam stary klucz."}
+          ]
+        },
+        {"verb": null, "if": [{"not_flag": "ma_zelazny"}], "do": [{"say": "Zimny kamień. Rycerz śpi."}]}
+      ]
+    }
+  ]
+}

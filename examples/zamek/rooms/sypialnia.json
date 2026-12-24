@@ -1,0 +1,73 @@
+{
+  "colors": [0, 84, 20, 90, 28],
+  "charset_a": "sypialnia_gora",
+  "charset_b": "sypialnia_dol",
+  "map": [{"prefab": "sypialnia_tlo_gora", "at": [0, 0]}, {"prefab": "sypialnia_tlo_dol", "at": [0, 9]}],
+  "objects": [
+    {
+      "id": "szafa_gora",
+      "at": [31, 6],
+      "states": [{"if": [{"flag": "szafa_odsunieta"}], "prefab": "szafa_odsunieta_gora"}, {"prefab": "szafa_gora"}]
+    },
+    {
+      "id": "szafa_dol",
+      "at": [31, 9],
+      "states": [{"if": [{"flag": "szafa_odsunieta"}], "prefab": "szafa_odsunieta_dol"}, {"prefab": "szafa_dol"}]
+    }
+  ],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "wyjscie",
+      "name": "Sala",
+      "rect": [2, 8, 7, 13],
+      "stand": [5, 14],
+      "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Schody do wielkiej sali."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "sala", "at": [30, 14]}}]}
+      ]
+    },
+    {
+      "id": "loze",
+      "name": "Łoże",
+      "rect": [19, 3, 29, 13],
+      "stand": [24, 14],
+      "facing": "right",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Łoże królowej. Puste, a pościel zimna."}]}]
+    },
+    {
+      "id": "okno",
+      "name": "Okno",
+      "rect": [10, 2, 17, 7],
+      "stand": [13, 14],
+      "facing": "right",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Widać stąd wieżę. Ktoś stoi na szczycie."}]}]
+    },
+    {
+      "id": "szafa",
+      "name": "Szafa",
+      "rect": [31, 6, 37, 13],
+      "stand": [34, 14],
+      "facing": "right",
+      "rules": [
+        {
+          "verb": "Patrz",
+          "if": [{"flag": "szafa_odsunieta"}],
+          "do": [{"say": "Za szafą są schody na wieżę."}]
+        },
+        {"verb": "Patrz", "do": [{"say": "Spod szafy wieje chłodem."}]},
+        {
+          "verb": null,
+          "if": [{"flag": "szafa_odsunieta"}],
+          "do": [{"goto_room": {"room": "wieza", "at": [5, 14]}}]
+        },
+        {
+          "verb": "Popchnij",
+          "do": [{"set_flag": "szafa_odsunieta"}, {"sound": "drzwi"}, {"say": "Uff! Za szafą są schody."}]
+        },
+        {"verb": "Otwórz", "do": [{"say": "Same suknie."}]}
+      ]
+    }
+  ]
+}

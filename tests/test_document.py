@@ -100,14 +100,14 @@ def test_deleting_and_undoing(document, mini):
 def test_renaming_a_room_updates_every_reference(document, mini):
     edit_json(mini / SIEN, lambda r: r["hotspots"][0]["rules"][0].update(
         do=[{"if": [], "then": [{"goto_room": {"room": "pokoj", "at": [30, 15]}}]}]))
-    before = build(mini).xex.with_name("data.bin").read_bytes()
+    before = build(mini).xex.with_name("main.bin").read_bytes()
     document = Document(mini)
     document.rename("rooms", "pokoj", "parter")
     document.save()
     project = load_project(mini)
     assert list(project.rooms) == ["parter", "sien"]
     assert project.config.start.room == project.items["klucz"].start == project.dialogs["rozmowa"].room == "parter"
-    assert build(mini).xex.with_name("data.bin").read_bytes() == before
+    assert build(mini).xex.with_name("main.bin").read_bytes() == before
     document.undo()
     assert list(document.project.rooms) == ["pokoj", "sien"] and document.problems() == []
 
@@ -371,3 +371,13 @@ def test_limits_are_checked(document, kind, limit, content):
     with pytest.raises(ProjectError, match=str(limit)):
         document.create(kind, "za_duzo", content)
     assert len(document.names(kind)) == limit
+
+
+def test_a_shared_text_as_the_name_of_a_hotspot(mini):
+    edit_json(mini / "texts.json", lambda t: t.update(shared={"brama": "Brama"}))
+    edit_json(mini / ROOM, lambda r: r["hotspots"][0].update(name="@brama"))
+    document = Document(mini)
+    with pytest.raises(ProjectError, match="drzwi"):
+        document.delete("texts", "brama")
+    document.rename("texts", "brama", "wrota")
+    assert document.project.rooms["pokoj"].hotspots[0].name == "@wrota" and document.problems() == []

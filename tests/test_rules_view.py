@@ -5,6 +5,7 @@ import json
 import pytest
 from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from adventure_studio.editor.actions import ACTIONS, CellPicker, _moved, describe_action
@@ -123,9 +124,11 @@ def fill_if(form):
     ("remove_item", fill_name("klucz"), "klucz"), ("dialog", fill_name("rozmowa"), "rozmowa"),
     ("goto_room", fill_place, {"room": "pokoj", "at": [3, 15]}), ("walk", fill_place, [3, 15]),
     ("anim", lambda form: choose(form.anim, form.anim.itemText(0)), {"actor": 0}),
+    ("sound", lambda form: None, "gong"),
     ("wait", lambda form: form.frames.setValue(99), 99), ("if", fill_if, [{"flag": "otwarte"}]),
 ])
 def test_every_kind_of_action(window, kind, fill, result):
+    window.names = ["gong"]  # there are no sounds yet
     rules_view = view(window, rule=0)
     rules_view.actions.add(kind)
     assert rules_view.actions.path == (1,) and rules_view.actions.form.kind == kind
@@ -381,3 +384,37 @@ def test_undo_in_the_selected_action_keeps_it(window, mini):
     type_in(actions.form.text.edit, "nowy")
     undo(window)
     assert actions.path == (1,) and actions.form.text.value == "b"
+
+
+def test_a_problem_opens_the_rule_with_this_very_name(window, mini):
+    set_door(mini, {"goto_room": {"room": "pokoj", "at": [20, 15]}}, {"say": "Ten pokoj jest ok."})
+    edit_json(mini / ROOM, lambda r: r["hotspots"][0]["rules"].append({"verb": "Użyj", "do": [{"set_flag": "ok"}]}))
+    edit_json(mini / "project.json", lambda c: c["flags"].remove("ok"))
+    window._load_disk_changes()
+    window.check_problems()
+    rows = [window.problem_list.item(n) for n in range(window.problem_list.count())]
+    window._open_problem(next(row for row in rows if ROOM in row.text() and "flaga" in row.text()))
+    assert (window.rules_view.place, window.rules_view.rule) == ("drzwi", 1)
+
+
+def test_a_problem_opens_the_rule_with_a_long_word(window, mini):
+    set_door(mini, {"say": "Oto " + "x" * 50})
+    window._load_disk_changes()
+    window._open_place("x" * 50, None)
+    assert (window.rules_view.place, window.rules_view.rule) == ("drzwi", 0)
+
+
+def test_undo_right_after_adding_a_text(window):
+    actions = view(window, rule=0).actions
+    before = do(window)
+    window.activateWindow()
+    QApplication.processEvents()
+    actions.add("say")
+    QTest.keyClick(actions.form.text.edit, Qt.Key_Z, Qt.ControlModifier)
+    assert do(window) == before
+    actions.add("say")
+    QTest.keyClicks(actions.form.text.edit, "Hej")
+    QTest.keyClick(actions.form.text.edit, Qt.Key_Z, Qt.ControlModifier)
+    assert do(window) == [{"say": ""}, *before] or do(window) == [*before, {"say": ""}]
+    QTest.keyClick(actions.form.text.edit, Qt.Key_Z, Qt.ControlModifier | Qt.ShiftModifier)
+    assert actions.form.text.value == "Hej"

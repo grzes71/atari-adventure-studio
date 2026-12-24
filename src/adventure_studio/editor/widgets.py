@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Callable, NamedTuple
+from typing import Callable, Iterator, NamedTuple
 
-from PySide6.QtCore import QSignalBlocker, QSize, Qt, Signal
-from PySide6.QtGui import QPainter, QPen
+from pydantic import BaseModel
+from PySide6.QtCore import QEvent, QSignalBlocker, QSize, Qt, Signal
+from PySide6.QtGui import QKeySequence, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox,
     QToolButton, QVBoxLayout, QWidget,
@@ -13,7 +14,7 @@ from PySide6.QtWidgets import (
 
 from ..assets import NEWLINE, PAGE, TEXT_LINES, TEXT_WIDTH, encode_text
 from ..errors import ProjectError
-from ..model import Condition, Dialog, DialogNode, Item, Project
+from ..model import Condition, Dialog, DialogNode, Item, Project, Sound, SoundStep
 from ..preview.wheel import ignore_wheel
 from .images import color_of
 
@@ -50,7 +51,8 @@ def names_for(kind: str, project: Project) -> list[str]:
 
 
 NEW_NAMES = {"flags": ("Nowa flaga…", "flaga"), "vars": ("Nowa zmienna…", "zmienna"),
-             "items": ("Nowy przedmiot…", "przedmiot"), "dialogs": ("Nowy dialog…", "dialog")}
+             "items": ("Nowy przedmiot…", "przedmiot"), "dialogs": ("Nowy dialog…", "dialog"),
+             "sounds": ("Nowy dźwięk…", "dzwiek")}
 KIND_OF = {"flag": "flags", "not_flag": "flags", "var_eq": "vars", "var_gt": "vars", "has_item": "items",
            "item_here": "items"}  # what a condition asks about
 Ask = Callable[[str, str], "str | None"]  # a title and a suggestion -> a name
@@ -69,6 +71,8 @@ def new_content(kind: str, room: str = ""):
         return Item(name="Nowy", start=None)
     if kind == "dialogs":
         return Dialog(room=room, start="start", nodes={"start": DialogNode(text="Witaj.")})
+    if kind == "sounds":
+        return Sound(steps=[SoundStep(tone="pure", pitch=60, volume=10, frames=10)])
     return 0 if kind == "vars" else None
 
 
@@ -322,7 +326,26 @@ def follow(old: list, new: list, row: int) -> int | None:
         return None
     if len(old) == len(new) and (old[row] == new[row] or old[:row] + old[row + 1 :] == new[:row] + new[row + 1 :]):
         return row  # nothing moved
+    if old[:row] + old[row + 1 :] == new:
+        return None  # it is this one that was removed, even when another one is just the same
     return new.index(old[row]) if old[row] in new else None
+
+
+def _strings(data) -> Iterator[str]:
+    if isinstance(data, str):
+        yield data
+    elif isinstance(data, (dict, list)):
+        for value in data.values() if isinstance(data, dict) else data:
+            yield from _strings(value)
+
+
+def holders(parts: dict, element: str) -> list:
+    """The keys of the parts of a project that hold the name or text; when there are none,
+    of those that hold it inside a longer text: a problem may be about one word."""
+    strings = {key: list(_strings(part.model_dump(mode="json", by_alias=True, exclude_unset=True)
+                                  if isinstance(part, BaseModel) else part)) for key, part in parts.items()}
+    return ([key for key, texts in strings.items() if element in texts]
+            or [key for key, texts in strings.items() if any(element in text for text in texts)])
 
 
 class NameField(QLineEdit):
@@ -385,6 +408,15 @@ class TextField(QWidget):
         layout.addLayout(below)
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
         self.edit.textChanged.connect(self._typed)
+        self.edit.installEventFilter(self)
+
+    def eventFilter(self, watched, event) -> bool:
+        """Undo is the window's: every letter is already a change of the document."""
+        if event.type() == QEvent.ShortcutOverride and (
+                event.matches(QKeySequence.Undo) or event.matches(QKeySequence.Redo)):
+            event.ignore()
+            return True
+        return super().eventFilter(watched, event)
 
     @property
     def value(self) -> str:

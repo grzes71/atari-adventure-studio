@@ -1,0 +1,8 @@
+{
+  "steps": [
+    {"tone": "buzz", "pitch": 200, "volume": 8, "frames": 4},
+    {"tone": "buzz", "pitch": 220, "volume": 8, "frames": 6},
+    {"tone": "buzz", "pitch": 180, "volume": 6, "frames": 6},
+    {"tone": "noise", "pitch": 120, "volume": 10, "frames": 6}
+  ]
+}

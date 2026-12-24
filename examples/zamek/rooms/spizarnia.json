@@ -1,0 +1,80 @@
+{
+  "colors": [0, 4, 36, 26, 28],
+  "charset_a": "spizarnia_gora",
+  "charset_b": "spizarnia_dol",
+  "map": [{"prefab": "spizarnia_tlo_gora", "at": [0, 0]}, {"prefab": "spizarnia_tlo_dol", "at": [0, 9]}],
+  "objects": [
+    {
+      "id": "ser",
+      "at": [18, 5],
+      "states": [{"if": [{"item_here": "ser"}], "prefab": "ser"}, {"prefab": null}]
+    },
+    {
+      "id": "swieca",
+      "at": [32, 5],
+      "states": [{"if": [{"item_here": "swieca"}], "prefab": "swieca"}, {"prefab": null}]
+    }
+  ],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "wyjscie",
+      "name": "Kuchnia",
+      "rect": [2, 8, 7, 13],
+      "stand": [5, 14],
+      "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Wyjście do kuchni."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "kuchnia", "at": [35, 14]}}]}
+      ]
+    },
+    {
+      "id": "ser",
+      "name": "Ser",
+      "rect": [18, 5, 21, 6],
+      "stand": [20, 14],
+      "facing": "right",
+      "if": [{"item_here": "ser"}],
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Kawał żółtego sera. Ktoś go podjadał."}]},
+        {"verb": "Podnieś", "do": [{"take": "ser"}, {"sound": "podnies"}, {"say": "Kucharka nie zauważy."}]},
+        {"verb": "Użyj", "do": [{"say": "Najpierw to podniosę."}]}
+      ]
+    },
+    {
+      "id": "swieca",
+      "name": "Świeca",
+      "rect": [32, 5, 33, 6],
+      "stand": [33, 14],
+      "facing": "right",
+      "if": [{"item_here": "swieca"}],
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Gruba świeca. Szkoda, żeby się kurzyła."}]},
+        {
+          "verb": "Podnieś",
+          "do": [{"take": "swieca"}, {"sound": "podnies"}, {"say": "Przyda się w ciemności."}]
+        },
+        {"verb": "Użyj", "do": [{"say": "Najpierw to podniosę."}]}
+      ]
+    },
+    {
+      "id": "kielbasy",
+      "name": "Kiełbasy",
+      "rect": [29, 0, 35, 2],
+      "stand": [31, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Kiełbasy. Policzone, co do jednej."}]},
+        {"verb": "Podnieś", "do": [{"say": "Kucharka by mnie znalazła."}]}
+      ]
+    },
+    {
+      "id": "beczki",
+      "name": "Beczki",
+      "rect": [12, 11, 20, 13],
+      "stand": [16, 14],
+      "facing": "right",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Kapusta. Wszędzie kapusta."}]}]
+    }
+  ]
+}

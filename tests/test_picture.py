@@ -16,25 +16,29 @@ LEFT, TOP = 32, 24  # of the room in the emulator's picture
 @pytest.mark.parametrize("room", ["karczma", "podworze", "wieza"])
 def test_room_looks_like_in_the_emulator(room, tmp_path):
     result = build(EXAMPLE, start_room=room, out=tmp_path)
-    project = result.project
     objects = {"karczma": {"lina": 0}, "podworze": {"drzwi_wiezy": 1}, "wieza": {"latarnia": 1}}[room]
+    assert different_pixels(result, room, objects) == []
+
+
+def different_pixels(result, room, objects) -> list[tuple[int, int]]:
+    """Where the screen of a game that starts in the room is not like the editor's picture."""
+    project = result.project
     picture = bytearray(room_picture(project, room, objects))
     start, hero = project.config.start, project.config.hero
-    draw_sprite(picture, project.sprites[hero.sprite][hero.walk], 0, start.at)
     for npc in project.rooms[room].npcs:
         draw_sprite(picture, project.sprites[npc.sprite][npc.anim], 0, npc.at)
+    draw_sprite(picture, project.sprites[hero.sprite][hero.walk], 0, start.at)  # in front of the others
     with Emulator(result.xex) as emulator:
         while emulator.peek(abi.STATE["MODE"])[0] in (0, 255) or emulator.peek(abi.STATE["CUR_X"])[0] != 80:
             emulator.frame()
         emulator.frame(8)
         screen = emulator._call("screen")[0]
         assert emulator.palette == list(PALETTE)
-    wrong = [
+    return [
         (x, y) for y in range(ROOM_HEIGHT) for x in range(ROOM_WIDTH)
         if screen[(TOP + y) * SCREEN_WIDTH + LEFT + 2 * x] != picture[y * ROOM_WIDTH + x]
         and not (80 <= x < 85 and 72 <= y < 86)  # the cursor
     ]
-    assert wrong == []
 
 
 def test_inverse_character_uses_the_fifth_colour(mini):

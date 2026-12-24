@@ -233,3 +233,11 @@ def test_a_long_conversation_at_the_very_start(mini):
     started = time.monotonic()
     result = analyse(load_project(mini), seconds=0.5)
     assert time.monotonic() - started < 1 and not result.complete
+
+
+def test_an_ending_called_like_a_room(good):
+    ending = {"end_game": "sien"}
+    door(good, {"verb": "Otwórz", "do": [{"dialog": "rozmowa"}]})
+    edit_json(good / "dialogs/rozmowa.json", lambda d: d.update(nodes={"a": {"text": "Co teraz?", "options": [
+        {"text": "Wyjdź.", "do": [{"goto_room": {"room": "sien", "at": [10, 15]}}]}, {"text": "Koniec.", "do": [ending]}]}}))
+    assert list(analyse(load_project(good)).endings) == ["sien"]

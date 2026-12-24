@@ -24,6 +24,7 @@ NAME_FIELDS = {
     "charsets": {"charset", "charset_a", "charset_b"},
     "sprites": {"sprite"},
     "dialogs": {"dialog"},
+    "sounds": {"sound"},
     "flags": {"flag", "not_flag", "set_flag", "clear_flag"},
     "vars": {"var_eq", "var_gt", "set_var", "add_var"},  # pairs of a name and a number
     "items": {"item", "has_item", "item_here", "take", "drop", "remove_item"},
@@ -32,7 +33,7 @@ NAME_FIELDS = {
 }
 KIND_NAMES = {
     "rooms": "lokacja", "prefabs": "prefab", "charsets": "zestaw znaków", "sprites": "plik sprite'ów",
-    "dialogs": "dialog", "flags": "flaga", "vars": "zmienna", "items": "przedmiot", "texts": "tekst",
+    "dialogs": "dialog", "sounds": "dźwięk", "flags": "flaga", "vars": "zmienna", "items": "przedmiot", "texts": "tekst",
 }
 # Kinds that are entries of one file: the file, the place in it (empty: the whole file) and the limit.
 ENTRIES = {
@@ -359,6 +360,8 @@ def _fields(kind: str, file: str) -> set[str]:
         return set()
     if kind == "rooms" and file == "items.json":
         return {"start"}
+    if kind == "texts" and file.startswith("rooms/"):
+        return NAME_FIELDS[kind] | {"name"}  # of a hotspot
     return NAME_FIELDS[kind]
 
 

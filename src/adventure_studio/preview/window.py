@@ -13,7 +13,9 @@ from PySide6.QtWidgets import QComboBox, QDockWidget, QLabel, QMainWindow, QSize
 from ..emulator import SCREEN_HEIGHT, SCREEN_WIDTH, EmulatorError
 from ..errors import ProjectError
 from ..game_state import GameState
+from .audio import Speaker
 from .session import Session
+from .settings import settings
 from .state_panel import NOWHERE_NAME, StatePanel
 from .watcher import Watcher
 from .wheel import ignore_wheel
@@ -85,9 +87,11 @@ class Screen(QWidget):
 
 
 class PreviewWindow(QMainWindow):
-    def __init__(self, session: Session, room: str | None = None, start: bool = True):
+    def __init__(self, session: Session, room: str | None = None, start: bool = True,
+                 speaker: Speaker | None = None):
         super().__init__()
         self.session = session
+        self.speaker = speaker or Speaker()
         self.start_room = room
         self.screen = Screen(session)
         self.panel = StatePanel()
@@ -146,6 +150,8 @@ class PreviewWindow(QMainWindow):
         self.keep_action.setToolTip("Wczytaj bieżącą lokację, zachowując flagi, zmienne i przedmioty")
         self.pause_action = action("Pauza", self._pause, "P", checkable=True)
         self.ntsc_action = action("NTSC", self._change_system, checkable=True)
+        self.sound_action = action("Dźwięk", self._switch_sound, "M", checkable=True)
+        self.sound_action.setChecked(settings().value("dzwiek", True, bool))
         self.zoom = QComboBox(focusPolicy=Qt.NoFocus)
         self.zoom.addItems(["1×", "2×", "3×", "4×"])
         self.zoom.setCurrentIndex(1)
@@ -162,6 +168,9 @@ class PreviewWindow(QMainWindow):
         self.watcher.mark()  # before building, so that later changes count
         self.show_message("Buduję grę…", BUSY)
         self.error.repaint()
+        if self.speaker.problem:
+            self.statusBar().clearMessage()
+        self.speaker.close()  # building takes a while; the sound card is looked for again
         try:
             self.session.restart(room, keep)
         except (ProjectError, EmulatorError, OSError) as error:
@@ -223,14 +232,23 @@ class PreviewWindow(QMainWindow):
         except RuntimeError as error:
             self.show_error(f"{error}. Wybierz „Od początku”, żeby uruchomić grę jeszcze raz.")
             self.clock.stop()
+            self.speaker.close()
             self.session.close()
             return False
         self.screen.show_picture(frame.pixels, self.session.emulator.palette)
+        if self.sound_action.isChecked() and not self.session.paused:
+            self._play(frame.sound)
         now = time.perf_counter()
         if now >= self._panel_due:
             self._panel_due = now + PANEL_PERIOD
             self.panel.show_state(self.session.state)
         return True
+
+    def _play(self, samples: bytes) -> None:
+        before = self.speaker.problem
+        self.speaker.play(samples)
+        if self.speaker.problem != before:
+            self.statusBar().showMessage(self.speaker.problem)
 
     def _edit(self, change, *values) -> None:
         if self.session.emulator:
@@ -251,6 +269,11 @@ class PreviewWindow(QMainWindow):
 
     def _pause(self, paused: bool) -> None:
         self.session.paused = paused
+        self.speaker.stop()
+
+    def _switch_sound(self, on: bool) -> None:
+        settings().setValue("dzwiek", on)
+        self.speaker.stop()
 
     def _change_system(self, ntsc: bool) -> None:
         self.session.pal = not ntsc
@@ -264,6 +287,7 @@ class PreviewWindow(QMainWindow):
     def closeEvent(self, event) -> None:
         self.clock.stop()
         self.watch_clock.stop()
+        self.speaker.close()
         self.session.close()
         super().closeEvent(event)
 

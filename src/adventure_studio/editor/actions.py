@@ -19,10 +19,12 @@ ACTIONS = {
     "say": "Powiedz", "set_flag": "Ustaw flagę", "clear_flag": "Wyczyść flagę", "set_var": "Ustaw zmienną",
     "add_var": "Dodaj do zmiennej", "take": "Weź przedmiot", "drop": "Połóż przedmiot tutaj",
     "remove_item": "Usuń przedmiot", "goto_room": "Zmień lokację", "dialog": "Zacznij dialog",
+    "sound": "Zagraj dźwięk",
     "walk": "Idź do punktu", "anim": "Odtwórz animację", "wait": "Czekaj", "if": "Jeśli", "end_game": "Zakończ grę",
 }
 NAMED = {"set_flag": "flags", "clear_flag": "flags", "set_var": "vars", "add_var": "vars", "take": "items",
-         "drop": "items", "remove_item": "items", "dialog": "dialogs"}  # actions about a name of this kind
+         "drop": "items", "remove_item": "items", "dialog": "dialogs",
+         "sound": "sounds"}  # actions about a name of this kind
 BRANCHES = {"then": "wtedy", "else": "w przeciwnym razie"}
 FRAMES = 50  # a second
 
@@ -32,7 +34,8 @@ Path = tuple[int | str, ...]  # numbers in lists and the branches of "if" betwee
 def names_in(kind: str, project: Project, room: str) -> list[str]:
     if kind == "dialogs":
         return [name for name, dialog in project.dialogs.items() if dialog.room == room]
-    return list({"flags": project.config.flags, "vars": project.config.vars, "items": project.items}[kind])
+    return list({"flags": project.config.flags, "vars": project.config.vars, "items": project.items,
+                 "sounds": project.sounds}[kind])
 
 
 def describe_action(action: Action) -> str:

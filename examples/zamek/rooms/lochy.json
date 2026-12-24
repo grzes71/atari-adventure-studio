@@ -1,0 +1,72 @@
+{
+  "colors": [0, 2, 6, 24, 28],
+  "charset_a": "lochy_gora",
+  "charset_b": "lochy_dol",
+  "map": [{"prefab": "lochy_tlo_gora", "at": [0, 0]}, {"prefab": "lochy_tlo_dol", "at": [0, 9]}],
+  "objects": [
+    {
+      "id": "wrota_gora",
+      "at": [19, 8],
+      "states": [{"if": [{"flag": "skarbiec_otwarty"}], "prefab": "wrota_otwarte_gora"}, {"prefab": "wrota_gora"}]
+    },
+    {
+      "id": "wrota_dol",
+      "at": [19, 9],
+      "states": [{"if": [{"flag": "skarbiec_otwarty"}], "prefab": "wrota_otwarte_dol"}, {"prefab": "wrota_dol"}]
+    }
+  ],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "wyjscie",
+      "name": "Sala",
+      "rect": [2, 8, 7, 13],
+      "stand": [5, 14],
+      "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Schody w górę, do światła."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "sala", "at": [36, 14]}}]}
+      ]
+    },
+    {
+      "id": "kosci",
+      "name": "Kości",
+      "rect": [10, 12, 13, 13],
+      "stand": [11, 14],
+      "facing": "right",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Ten też szukał korony. Nie miał świecy."}]}]
+    },
+    {
+      "id": "wrota",
+      "name": "Wrota",
+      "rect": [19, 8, 26, 13],
+      "stand": [22, 14],
+      "facing": "right",
+      "rules": [
+        {
+          "verb": "Patrz",
+          "if": [{"flag": "skarbiec_otwarty"}],
+          "do": [{"say": "Otwarte. W środku błyszczy złoto."}]
+        },
+        {"verb": "Patrz", "do": [{"say": "Wrota z kamienną twarzą. Twarz patrzy."}]},
+        {
+          "verb": null,
+          "if": [{"flag": "skarbiec_otwarty"}],
+          "do": [{"goto_room": {"room": "skarbiec", "at": [5, 14]}}]
+        },
+        {"verb": null, "do": [{"dialog": "twarz"}]}
+      ]
+    },
+    {
+      "id": "cela",
+      "name": "Cela",
+      "rect": [32, 8, 37, 13],
+      "stand": [34, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Otwarta cela. Ktoś w niej wzdycha."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "cela", "at": [5, 14]}}]}
+      ]
+    }
+  ]
+}

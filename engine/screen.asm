@@ -89,11 +89,15 @@ panel   lda #>PANEL_FONT
 
 ; Loads room A: the only place that knows where rooms are stored.
 .proc load_room
+        pha
+        jsr finish_sound
+        pla
         sta ROOM
         lda #MODE_LOADING
         sta MODE
         sta SDMCTL
         jsr wait_vbl
+        jsr rom_off             ; the room may be there
         ldx ROOM
         lda ROOM_LOGIC_LO,x
         sta src
@@ -121,7 +125,8 @@ panel   lda #>PANEL_FONT
         stx loaded_b
         lda #>CHARSET_B
         jsr load_charset
-@
+@       lda #$c0
+        jsr rom_on
         lda #>CHARSET_A
         sta CHBAS
         lda ROOM_BLOCK

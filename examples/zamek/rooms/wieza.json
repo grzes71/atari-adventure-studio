@@ -1,0 +1,60 @@
+{
+  "colors": [144, 178, 6, 26, 28],
+  "charset_a": "wieza_gora",
+  "charset_b": "wieza_dol",
+  "map": [{"prefab": "wieza_tlo_gora", "at": [0, 0]}, {"prefab": "wieza_tlo_dol", "at": [0, 9]}],
+  "npcs": [{"actor": 1, "sprite": "krolowa", "anim": "stoi", "at": [30, 13]}],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "schody",
+      "name": "Komnata",
+      "rect": [2, 8, 7, 13],
+      "stand": [5, 14],
+      "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Schody do komnaty."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "sypialnia", "at": [34, 14]}}]}
+      ]
+    },
+    {
+      "id": "krolowa",
+      "name": "Królowa",
+      "rect": [29, 11, 31, 13],
+      "stand": [27, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Królowa patrzy na las. Jest smutna."}]},
+        {
+          "verb": "Daj",
+          "item": "korona",
+          "do": [
+            {"remove_item": "korona"},
+            {"sound": "fanfara"},
+            {"say": "Moja korona! Myślałam, że przepadła na zawsze."},
+            {"end_game": "Królowa dotrzymała słowa. Połowa królestwa jest twoja, razem z kozą.\nKONIEC"}
+          ]
+        },
+        {
+          "verb": "Użyj",
+          "item": "korona",
+          "do": [
+            {"remove_item": "korona"},
+            {"sound": "fanfara"},
+            {"say": "Moja korona! Myślałam, że przepadła na zawsze."},
+            {"end_game": "Królowa dotrzymała słowa. Połowa królestwa jest twoja, razem z kozą.\nKONIEC"}
+          ]
+        },
+        {"verb": null, "do": [{"say": "Bez korony nie zejdę do ludzi. Skarbiec jest w lochu."}]}
+      ]
+    },
+    {
+      "id": "flaga",
+      "name": "Flaga",
+      "rect": [20, 2, 26, 10],
+      "stand": [22, 14],
+      "facing": "right",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Flaga z herbem. Wiatr nią szarpie."}]}]
+    }
+  ]
+}

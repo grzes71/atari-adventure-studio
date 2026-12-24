@@ -232,3 +232,12 @@ def test_problems_that_only_the_builder_reported_are_found(mini, change, item):
 def test_a_dialog_of_a_missing_room_is_one_problem(mini):
     edit_json(mini / DIALOG, lambda d: d.update(room="duch"))
     assert [p.item for p in find_problems(read_project(mini))] == ["duch"]
+
+
+def test_names_too_long_for_the_panel_are_problems(mini):
+    edit_json(mini / "items.json", lambda i: i["klucz"].update(name="Bardzo stary klucz"))
+    edit_json(mini / "project.json", lambda c: c.update(verbs=[
+        "Rozmawiaj z" if verb == "Popchnij" else verb for verb in c["verbs"]]))
+    edit_json(mini / "texts.json", lambda t: t["defaults"].update({"Rozmawiaj z": t["defaults"].pop("Popchnij")}))
+    assert {(p.file, p.item) for p in find_problems(read_project(mini))} == {
+        ("project.json", "Rozmawiaj z"), ("items.json", "klucz")}

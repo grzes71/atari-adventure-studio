@@ -1,0 +1,62 @@
+{
+  "colors": [0, 4, 36, 28, 28],
+  "charset_a": "skarbiec_gora",
+  "charset_b": "skarbiec_dol",
+  "map": [{"prefab": "skarbiec_tlo_gora", "at": [0, 0]}, {"prefab": "skarbiec_tlo_dol", "at": [0, 9]}],
+  "objects": [
+    {
+      "id": "korona",
+      "at": [22, 7],
+      "states": [{"if": [{"item_here": "korona"}], "prefab": "korona"}, {"prefab": null}]
+    }
+  ],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "wyjscie",
+      "name": "Lochy",
+      "rect": [2, 8, 7, 13],
+      "stand": [5, 14],
+      "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Wyjście do lochów."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "lochy", "at": [22, 14]}}]}
+      ]
+    },
+    {
+      "id": "korona",
+      "name": "Korona",
+      "rect": [22, 7, 25, 8],
+      "stand": [23, 14],
+      "facing": "right",
+      "if": [{"item_here": "korona"}],
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Korona królowej! Leży tu od lat."}]},
+        {
+          "verb": "Podnieś",
+          "do": [{"take": "korona"}, {"sound": "podnies"}, {"say": "Mam koronę. Teraz do królowej."}]
+        },
+        {"verb": "Użyj", "do": [{"say": "Najpierw to podniosę."}]}
+      ]
+    },
+    {
+      "id": "cokol",
+      "name": "Cokół",
+      "rect": [21, 9, 25, 13],
+      "stand": [23, 14],
+      "facing": "right",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Cokół z napisem: ODDAJ, CO CUDZE."}]}]
+    },
+    {
+      "id": "skrzynie",
+      "name": "Skrzynie",
+      "rect": [11, 10, 17, 13],
+      "stand": [14, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Złoto po brzegi."}]},
+        {"verb": "Podnieś", "do": [{"say": "Przyszedłem po koronę. Tylko po koronę."}]}
+      ]
+    }
+  ]
+}

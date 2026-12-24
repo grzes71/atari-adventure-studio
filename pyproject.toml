@@ -9,7 +9,8 @@ description = "Point-and-click adventure game generator for 8-bit Atari computer
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2.10,<3", "zx0==2.2.0", "pillow>=11", "PySide6-Essentials>=6.12,<7"]
+dependencies = ["pydantic>=2.10,<3", "zx0==2.2.0", "pillow>=11", "PySide6-Essentials>=6.12,<7",
+                "sounddevice>=0.5.1,<0.6"]
 
 [project.optional-dependencies]
 dev = ["pytest>=9,<10", "pytest-xdist>=3.6"]

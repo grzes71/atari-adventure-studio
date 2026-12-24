@@ -12,13 +12,15 @@ from PySide6.QtWidgets import (
 
 from ..analysis import Analysis, describe_move
 from ..assets import encode_text
-from ..builder import PANEL_FIELD
 from ..errors import ProjectError
+from ..logic import PANEL_FIELD
 from ..model import Item, Project
 from ..preview.wheel import ignore_wheel
 from ..rules import Move
 from .document import Document
 from .layers import unique
+from .memory import MemoryPage
+from .page import Page
 from .widgets import BAD_FIELD, Choice, NameField, TextField
 
 NOWHERE = "(nigdzie)"
@@ -32,23 +34,6 @@ def label_problem(text: str) -> str:
     except ProjectError as error:
         return error.message
     return "" if text.strip() and size < PANEL_FIELD else f"nazwa musi mieć od 1 do {PANEL_FIELD - 1} znaków"
-
-
-class Page(QWidget):
-    """Changes go out as functions of the document, because the document may refuse them."""
-
-    act = Signal(object)
-
-    def __init__(self):
-        super().__init__()
-        self.document: Document | None = None
-
-    def load(self, document: Document) -> None:
-        self.document = document
-        self.show_document()
-
-    def show_document(self) -> None:
-        raise NotImplementedError
 
 
 class Settings(Page):
@@ -408,7 +393,7 @@ class GameView(QStackedWidget):
         super().__init__()
         self.pages: dict[str, Page] = {
             "Ustawienia": Settings(), "Przedmioty": ItemPage(), "Flagi i zmienne": NamePage(), "Teksty": TextPage(),
-            "Sprawdzenie gry": CheckPage()}
+            "Sprawdzenie gry": CheckPage(), "Pamięć": MemoryPage()}
         for page in self.pages.values():
             page.act.connect(self.act)
             self.addWidget(page)
@@ -416,6 +401,10 @@ class GameView(QStackedWidget):
     @property
     def check(self) -> CheckPage:
         return self.pages["Sprawdzenie gry"]
+
+    @property
+    def memory(self) -> MemoryPage:
+        return self.pages["Pamięć"]
 
     def load(self, document: Document, title: str) -> None:
         self.setCurrentWidget(self.pages[title])

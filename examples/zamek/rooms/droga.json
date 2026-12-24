@@ -1,0 +1,69 @@
+{
+  "colors": [144, 180, 6, 26, 28],
+  "charset_a": "droga_gora",
+  "charset_b": "droga_dol",
+  "map": [{"prefab": "droga_tlo_gora", "at": [0, 0]}, {"prefab": "droga_tlo_dol", "at": [0, 9]}],
+  "objects": [
+    {
+      "id": "list",
+      "at": [17, 7],
+      "states": [{"if": [{"item_here": "list"}], "prefab": "list"}, {"prefab": null}]
+    }
+  ],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "list",
+      "name": "List",
+      "rect": [17, 7, 19, 8],
+      "stand": [18, 14],
+      "facing": "right",
+      "if": [{"item_here": "list"}],
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Ktoś zgubił list. Ma królewską pieczęć."}]},
+        {
+          "verb": "Podnieś",
+          "do": [{"take": "list"}, {"sound": "podnies"}, {"say": "Zapieczętowany. Straż na moście go pozna."}]
+        },
+        {"verb": "Użyj", "do": [{"say": "Najpierw to podniosę."}]}
+      ]
+    },
+    {
+      "id": "slup",
+      "name": "Kamień",
+      "rect": [16, 9, 19, 13],
+      "stand": [18, 14],
+      "facing": "right",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Kamień milowy: DO ZAMKU JEDNA MILA."}]}]
+    },
+    {
+      "id": "drzewo",
+      "name": "Drzewo",
+      "rect": [1, 1, 8, 13],
+      "stand": [7, 14],
+      "facing": "left",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Stary dąb. Sowa patrzy na mnie z góry."}]}]
+    },
+    {
+      "id": "zamek",
+      "name": "Do zamku",
+      "rect": [26, 5, 38, 13],
+      "stand": [35, 14],
+      "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Zamek na wzgórzu. Tam mieszka królowa."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "most", "at": [4, 14]}}]}
+      ]
+    }
+  ],
+  "on_enter": [
+    {
+      "if": [{"not_flag": "po_wstepie"}],
+      "then": [
+        {"set_flag": "po_wstepie"},
+        {"say": "Królowa straciła koronę, a z nią cały dwór. Kto ją znajdzie, dostanie pół królestwa."},
+        {"say": "Zamek jest już blisko. Zobaczę, co da się zrobić."}
+      ]
+    }
+  ]
+}

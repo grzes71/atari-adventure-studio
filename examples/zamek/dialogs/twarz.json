@@ -1,0 +1,20 @@
+{
+  "room": "lochy",
+  "start": "haslo",
+  "nodes": {
+    "haslo": {
+      "text": "Hasło?",
+      "options": [
+        {"text": "Sezam.", "next": "zle"},
+        {"text": "Korona.", "next": "zle"},
+        {
+          "text": "Rzepa.",
+          "if": [{"flag": "zna_haslo"}],
+          "do": [{"set_flag": "skarbiec_otwarty"}, {"sound": "drzwi"}, {"say": "Dobrze. Wejdź."}]
+        },
+        {"text": "Nie wiem."}
+      ]
+    },
+    "zle": {"text": "Źle.", "options": [{"text": "Spróbuję inaczej.", "next": "haslo"}, {"text": "Wrócę tu."}]}
+  }
+}

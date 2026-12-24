@@ -1,0 +1,18 @@
+{
+  "room": "most",
+  "start": "stoj",
+  "nodes": {
+    "stoj": {
+      "text": "Stój! Kto idzie?",
+      "options": [
+        {"text": "Chcę do królowej.", "if": [{"not_flag": "brama_otwarta"}], "next": "pismo"},
+        {"text": "Już przechodzę.", "if": [{"flag": "brama_otwarta"}]},
+        {"text": "Nikt. Dobranoc."}
+      ]
+    },
+    "pismo": {
+      "text": "Bez listu z pieczęcią nikt nie wejdzie. Goniec zgubił go na drodze.",
+      "options": [{"text": "Rozumiem."}]
+    }
+  }
+}

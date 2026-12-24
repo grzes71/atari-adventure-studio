@@ -12,12 +12,21 @@ from .model import Action, Condition, Project, walk_actions
 MAX_LOCAL_TEXTS = 128
 MAX_SHARED_TEXTS = 127
 DIALOG_TEXT_LINES = 2
+PANEL_FIELD = 10  # verbs and items stand in four columns this wide
 
 Area = tuple[int, int, int, int]
 
 
 def _word(value: int) -> bytes:
     return value.to_bytes(2, "little")
+
+
+def panel_label(text: str, file: str, item: str) -> bytes:
+    """A verb or item name for one panel field."""
+    encoded = encode_text(text, file=file)[:-1]
+    if not 0 < len(encoded) < PANEL_FIELD or max(encoded) >= 0x80:
+        raise ProjectError(file, item, f"nazwa musi mieć od 1 do {PANEL_FIELD - 1} znaków")
+    return encoded
 
 
 def shared_texts(project: Project) -> list[str]:
@@ -34,6 +43,15 @@ def shared_texts(project: Project) -> list[str]:
 def shared_text_id(reference: str, project: Project) -> int:
     """The number of an "@key" text."""
     return abi.SHARED_TEXT + len(project.config.verbs) + sorted(project.texts.shared).index(reference[1:])
+
+
+def used_sounds(project: Project) -> list[str]:
+    """The sounds in the game, in the order of their numbers."""
+    scripts = [script for room in project.rooms.values()
+               for script in (room.on_enter, room.on_exit, *(rule.actions for spot in room.hotspots for rule in spot.rules))]
+    scripts += [option.actions for dialog in project.dialogs.values()
+                for node in dialog.nodes.values() for option in node.options]
+    return sorted({action.sound for script in scripts for action in walk_actions(script) if action.sound})
 
 
 def used_animations(project: Project) -> list[tuple[str, str]]:
@@ -123,6 +141,7 @@ class RoomCompiler:
         self.rooms = {room: n for n, room in enumerate(project.rooms)}
         self.dialogs = [d for d, dialog in project.dialogs.items() if dialog.room == name]
         self.animations = used_animations(project)
+        self.sounds = used_sounds(project)
 
     def place(self, data: bytes) -> int:
         """Append data, or find an identical piece placed before."""
@@ -217,6 +236,8 @@ class RoomCompiler:
                 out += bytes([op["ANIM"], value.actor, number])
             elif kind == "wait":
                 out += bytes([op["WAIT"], value])
+            elif kind == "sound":
+                out += bytes([op["SOUND"], self.sounds.index(value)])
             elif kind == "dialog":
                 out += bytes([op["DIALOG"], self.dialogs.index(value)])
             elif kind == "goto_room":

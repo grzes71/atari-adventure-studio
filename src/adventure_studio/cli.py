@@ -16,6 +16,8 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     build_command = commands.add_parser("build", help="zbuduj plik .xex z katalogu projektu")
     build_command.add_argument("project", type=Path)
+    build_command.add_argument("--under-rom", action="store_true",
+                               help="umieść lokacje najpierw w pamięci pod ROM-em, do prób na Atari")
     check_command = commands.add_parser("check", help="sprawdź, czy grę da się ukończyć")
     check_command.add_argument("project", type=Path)
     preview_command = commands.add_parser("preview", help="uruchom grę w oknie z podglądem stanu")
@@ -36,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "check":
         return check(args.project)
     try:
-        result = build(args.project)
+        result = build(args.project, hidden_first=args.under_rom)
     except (ProjectError, EmulatorError) as error:
         print(f"Błąd: {error}", file=sys.stderr)
         return 1

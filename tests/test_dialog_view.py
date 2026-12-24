@@ -7,7 +7,7 @@ from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication
 
-from adventure_studio.editor.dialog_view import END, NEW_NODE, layout
+from adventure_studio.editor.dialog_view import END, NEW_NODE, layout, nodes_with
 from adventure_studio.editor.games import EXAMPLE
 from adventure_studio.model import Dialog, load_project
 from conftest import edit_json
@@ -227,3 +227,12 @@ def test_a_node_name_without_enter_is_saved(window, view):
     type_in(view.id, "poczatek")
     assert window.save()
     assert "poczatek" in load_project(window.document.root).dialogs["rozmowa"].nodes
+
+
+def test_a_problem_opens_the_node_with_this_very_name(window, mini):
+    edit_json(mini / FILE, lambda d: (
+        d["nodes"]["a"]["options"][0].update(do=[{"say": "Ten pokoj."}]),
+        d["nodes"]["b"]["options"][0].update(do=[{"set_flag": "oj"}])))
+    window._load_disk_changes()
+    window.open_element("dialogs", "rozmowa")
+    assert nodes_with(window.document.project.dialogs["rozmowa"], "oj") == ["b"]

@@ -24,6 +24,7 @@ from ..preview.watcher import Watcher
 from ..preview.wheel import ignore_wheel
 from ..preview.window import PreviewWindow
 from .analyst import Analyst
+from .background import Background
 from .canvas import RoomCanvas
 from .dialog_view import DialogView, nodes_with
 from .document import Document
@@ -31,13 +32,16 @@ from .game_view import GameView
 from .games import remember_game
 from .forms import FORMS, MapForm, ObjectForm, RoomForm
 from .layers import LAYERS, NEW_COLORS, cut_prefab, unique
+from .memory import Built, count_memory, export_game
 from .prefab_editor import CharsetView, PrefabView
 from .rules_view import RulesView, places_of
+from .sound_view import SoundView
 from .sprite_view import SpriteView
 from .start import StartDialog, ask_new_game, ask_open_game
 from .widgets import NameField, new_content
 
-KINDS = {"game": "Gra", "rooms": "Lokacje", "dialogs": "Dialogi", "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
+KINDS = {"game": "Gra", "rooms": "Lokacje", "dialogs": "Dialogi", "sounds": "Dźwięki",
+         "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
 LAYER_NAMES = {"map": "Tło", "objects": "Obiekty", "hotspots": "Hotspoty", "walk": "Strefy ruchu",
                "actors": "Postacie"}
 NEW_WALK = (2, 14, 37, 17)
@@ -83,7 +87,11 @@ class EditorWindow(QMainWindow):
         self.game_view.act.connect(lambda change: self.attempt(change, self.document))
         self.dialog_view = DialogView(lambda title, name: self.ask_name(title, name))
         self.dialog_view.act.connect(lambda change: self.attempt(change, self.document))
-        for view in (self.prefab_view, self.charset_view, self.sprite_view, self.game_view, self.dialog_view):
+        self.sound_view = SoundView()
+        self.sound_view.act.connect(lambda change: self.attempt(change, self.document))
+        self.sound_view.refused.connect(lambda text: self.tell(text))
+        for view in (self.prefab_view, self.charset_view, self.sprite_view, self.game_view, self.dialog_view,
+                     self.sound_view):
             self.views.addWidget(view)
         self.setCentralWidget(self.views)
 
@@ -101,6 +109,11 @@ class EditorWindow(QMainWindow):
         self.analyst.finished.connect(self._analysed)
         self.analysis_clock = QTimer(self, singleShot=True, interval=ANALYSIS_DELAY)
         self.analysis_clock.timeout.connect(lambda: self.analyst.start(self.checked))
+        self.builder = Background(self)
+        self.builder.finished.connect(self._built)
+        self.game_view.memory.counted.connect(self.count_memory)
+        self._building: Project | None = None  # the version of the game that is being built
+        self._exporting = False
         self.watcher = Watcher(document.root)
         self.watch_clock = QTimer(self, interval=WATCH_PERIOD)
         self.watch_clock.timeout.connect(self.check_files)
@@ -154,7 +167,9 @@ class EditorWindow(QMainWindow):
 
     def _action(self, text: str, slot, shortcut=None) -> QAction:
         action = QAction(text, self)
-        if shortcut:
+        if isinstance(shortcut, QKeySequence.StandardKey):
+            action.setShortcuts(shortcut)  # all of them: redo has two
+        elif shortcut:
             action.setShortcut(shortcut)
         action.triggered.connect(lambda: slot())
         return action
@@ -163,15 +178,17 @@ class EditorWindow(QMainWindow):
         self.save_action = self._action("Zapisz", self.save, QKeySequence.Save)
         self.run_action = self._action("Uruchom tu (F5)", self.run_game, "F5")
         self.run_action.setToolTip("Zapisz i uruchom grę od tej lokacji")
+        self.export_action = self._action("Eksportuj .xex…", self.export)
         self.undo_action = self._action("Cofnij", lambda: self._step(self.document.undo), QKeySequence.Undo)
         self.redo_action = self._action("Ponów", lambda: self._step(self.document.redo), QKeySequence.Redo)
         self.new_room_action = self._action("Nowa lokacja…", self.new_room)
         self.new_dialog_action = self._action("Nowy dialog…", self.new_dialog)
+        self.new_sound_action = self._action("Nowy dźwięk…", self.new_sound)
         self.new_prefab_action = self._action("Nowy prefab…", self.new_prefab)
         self.add_charset_action = self._action("Dodaj zestaw znaków…", lambda: self.add_files("charsets"))
         self.add_sprites_action = self._action("Dodaj sprite'y…", lambda: self.add_files("sprites"))
-        new = [self.new_room_action, self.new_dialog_action, self.new_prefab_action, self.add_charset_action,
-               self.add_sprites_action]
+        new = [self.new_room_action, self.new_dialog_action, self.new_sound_action, self.new_prefab_action,
+               self.add_charset_action, self.add_sprites_action]
         self.duplicate_action = self._action("Duplikuj…", self.duplicate)
         self.rename_action = self._action("Zmień nazwę…", self.rename, "F2")
         self.delete_action = self._action("Usuń…", self.delete)
@@ -184,7 +201,7 @@ class EditorWindow(QMainWindow):
         self.game_menu.addAction(self._action("Nowa gra…", lambda: self.open_other(ask_new_game(self))))
         self.game_menu.addAction(self._action("Otwórz…", lambda: self.open_other(ask_open_game(self)), QKeySequence.Open))
         self.game_menu.addSeparator()
-        self.game_menu.addActions([self.save_action, self.run_action])
+        self.game_menu.addActions([self.save_action, self.run_action, self.export_action])
         self.game_menu.addSeparator()
         self.game_menu.addAction(self._action("Zamknij", self.close))
         edit_menu = self.menuBar().addMenu("&Edycja")
@@ -238,6 +255,14 @@ class EditorWindow(QMainWindow):
     def ask_files(self, title: str, pattern: str) -> list[Path]:
         names, _ = QFileDialog.getOpenFileNames(self, title, "", pattern)
         return [Path(name) for name in names]
+
+    def ask_export(self, name: str) -> Path | None:
+        path, _ = QFileDialog.getSaveFileName(self, "Eksportuj grę", name, "Program Atari (*.xex)")
+        return Path(path) if path else None
+
+    def ask_export_end(self) -> str:
+        return self._ask("Eksport gry jeszcze trwa. Po zamknięciu okna plik .xex nie powstanie.",
+                         {"wait": "Poczekaj", "drop": "Zamknij mimo to"}, "wait")
 
     def _ask(self, text: str, buttons: dict[str, str], default: str) -> str:
         """One of the keys of `buttons`; closing the box means the default."""
@@ -344,6 +369,9 @@ class EditorWindow(QMainWindow):
         elif kind == "dialogs":
             self.dialog_view.load(self.document, name)
             self.views.setCurrentWidget(self.dialog_view)
+        elif kind == "sounds":
+            self.sound_view.load(self.document, name)
+            self.views.setCurrentWidget(self.sound_view)
         elif kind == "game":
             self.game_view.load(self.document, name)
             self.views.setCurrentWidget(self.game_view)
@@ -448,6 +476,11 @@ class EditorWindow(QMainWindow):
         if name is not None:
             room = self.canvas.room if self.canvas.room in project.rooms else project.config.start.room
             self.create("dialogs", name, new_content("dialogs", room))
+
+    def new_sound(self) -> None:
+        name = self.ask_name("Nowy dźwięk", unique("dzwiek", self.document.project.sounds))
+        if name is not None:
+            self.create("sounds", name, new_content("sounds"))
 
     def new_prefab(self) -> None:
         project = self.document.project
@@ -607,7 +640,7 @@ class EditorWindow(QMainWindow):
         elif element in ("on_enter", "on_exit"):
             self.open_rules(element)
         elif element:
-            place = next(places_of(room, element), None)
+            place = next(iter(places_of(room, element)), None)
             if place:
                 self.open_rules(*place)
 
@@ -674,6 +707,38 @@ class EditorWindow(QMainWindow):
         self.preview.raise_()
         self.preview.activateWindow()
 
+    def count_memory(self) -> None:
+        self._begin_building(count_memory, self.document.project)
+
+    def export(self) -> None:
+        """Save, then build the game and put it in the chosen place."""
+        problems = self.document.problems()
+        if problems:
+            self.tell(f"Najpierw popraw błędy w grze. Pierwszy z nich:\n\n{problems[0]}")
+            return
+        target = self.ask_export(str(self.document.root / f"{self.document.root.name}.xex"))
+        if target and self.save():
+            self.statusBar().showMessage("Buduję grę…")
+            self._begin_building(export_game, self.document.root, target)
+
+    def _begin_building(self, function, *args) -> None:
+        self._building = self.document.project
+        self._exporting = function is export_game
+        self.export_action.setEnabled(False)
+        self.game_view.memory.show_busy()
+        self.builder.run(function, *args)
+
+    def _built(self, built: Built | None) -> None:
+        built = built or Built(None, "Budowanie zostało przerwane, być może zabrakło pamięci.")
+        self.export_action.setEnabled(True)
+        self.game_view.memory.show_built(built, self._building)
+        if built.exported:
+            size = built.exported.stat().st_size / 1024
+            self.statusBar().showMessage(f"Zapisano {built.exported.name} ({size:.0f} KB)", 10000)
+        elif self._exporting:
+            self.statusBar().clearMessage()
+            self.tell(f"Nie udało się wyeksportować gry.\n\n{built.problem}")
+
     def open_other(self, root: Path | None) -> None:
         """Another game in place of this one."""
         if root is None:
@@ -697,10 +762,15 @@ class EditorWindow(QMainWindow):
             if answer == "cancel" or (answer == "save" and not self.save()):
                 event.ignore()
                 return
+        if self.builder.busy and self._exporting and self.ask_export_end() == "wait":
+            event.ignore()
+            return
         self.watch_clock.stop()
         self.checker.stop()
         self.analysis_clock.stop()
         self.analyst.stop()
+        self.sound_view.close_sound()
+        self.builder.stop()
         if self.preview:
             self.preview.close()
         super().closeEvent(event)

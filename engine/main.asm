@@ -14,6 +14,8 @@ start   lda PORTB               ; BASIC off, OS stays on
         ora #%10
         sta PORTB
         jsr init_screen
+        jsr wait_vbl            ; no interrupt while its address is changed
+        jsr init_sound
 
 new_game
         ldx #$ff
@@ -145,6 +147,8 @@ done    rts
 .endp
 
         icl 'zx0.asm'
+        icl 'memory.asm'
+        icl 'sound.asm'
         icl 'screen.asm'
         icl 'input.asm'
         icl 'text.asm'
@@ -156,6 +160,17 @@ ENGINE_END
         .error 'engine does not fit below DATA'
         .endif
 
+        .if ROM_HIGH_SIZE > 0
+        org DATA                ; loaded here first, then moved under the ROM
+        ins 'rom_high.bin'
+        ini hide_high
+        .endif
+        .if ROM_LOW_SIZE > 0
         org DATA
-        ins 'data.bin'
+        ins 'rom_low.bin'
+        ini hide_low
+        .endif
+
+        org DATA
+        ins 'main.bin'
         run start
