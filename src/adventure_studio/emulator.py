@@ -19,12 +19,14 @@ from . import abi
 
 TOOLS = Path(__file__).resolve().parents[2] / ".tools"
 SCREEN_WIDTH, SCREEN_HEIGHT = 384, 240
+SOUND_RATE = 44100  # 16-bit samples, one channel
 _JOY0, _TRIG0 = 8, 9  # byte offsets in input_template_t
 
 
 class Frame(NamedTuple):
     pixels: bytes  # SCREEN_WIDTH x SCREEN_HEIGHT palette numbers
     state: bytes  # abi.STATE_SIZE bytes of the game's state
+    sound: bytes  # samples at SOUND_RATE
 
 
 class EmulatorError(RuntimeError):
@@ -73,7 +75,9 @@ def _run(pipe, library: str, pal: bool) -> None:
     lib = ctypes.CDLL(library)
     for name in ("main_memory", "screen"):
         getattr(lib, f"libatari800_get_{name}_ptr").restype = ctypes.POINTER(ctypes.c_ubyte)
-    args = [b"atari800", b"-xl", b"-pal" if pal else b"-ntsc", b"-nobasic", b"game.xex"]
+    lib.libatari800_get_sound_buffer.restype = ctypes.c_void_p
+    args = [b"atari800", b"-xl", b"-pal" if pal else b"-ntsc", b"-nobasic",
+            b"-sound", b"-dsprate", str(SOUND_RATE).encode(), b"-audio16", b"game.xex"]
     ok = lib.libatari800_init(len(args), (ctypes.c_char_p * len(args))(*args))
     pipe.send(bool(ok))
     if not ok:
@@ -86,6 +90,9 @@ def _run(pipe, library: str, pal: bool) -> None:
     def pixels() -> bytes:
         return ctypes.string_at(lib.libatari800_get_screen_ptr(), SCREEN_WIDTH * SCREEN_HEIGHT)
 
+    def sound() -> bytes:
+        return ctypes.string_at(lib.libatari800_get_sound_buffer(), lib.libatari800_get_sound_buffer_len())
+
     while True:
         try:
             command, *values = pipe.recv()
@@ -95,6 +102,12 @@ def _run(pipe, library: str, pal: bool) -> None:
             for _ in range(values[0]):
                 lib.libatari800_next_frame(inputs)
             pipe.send(None)
+        elif command == "record":
+            samples = []
+            for _ in range(values[0]):
+                lib.libatari800_next_frame(inputs)
+                samples.append(sound())
+            pipe.send(b"".join(samples))
         elif command == "joystick":
             inputs[_JOY0], inputs[_TRIG0] = values
             pipe.send(None)
@@ -112,7 +125,7 @@ def _run(pipe, library: str, pal: bool) -> None:
             inputs[_JOY0], inputs[_TRIG0] = values
             lib.libatari800_next_frame(inputs)
             state = memory[abi.STATE["FLAGS"] : abi.STATE["FLAGS"] + abi.STATE_SIZE]
-            pipe.send(Frame(pixels(), bytes(state)))
+            pipe.send(Frame(pixels(), bytes(state), sound()))
 
 
 def _stick(dx: int, dy: int, fire: bool) -> tuple[int, int]:
@@ -149,6 +162,10 @@ class Emulator:
 
     def frame(self, n: int = 1) -> None:
         self._call("frame", n)
+
+    def record(self, n: int) -> bytes:
+        """Run n frames and return their sound."""
+        return self._call("record", n)
 
     def joystick(self, dx: int, dy: int, fire: bool) -> None:
         """Hold the stick: dx and dy are -1, 0 or 1; positive is right and down."""

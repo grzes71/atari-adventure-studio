@@ -9,7 +9,7 @@ import textwrap
 from zx0.zx0 import zx0_compress
 
 from .errors import ProjectError
-from .model import SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS, PlacedPrefab, Project, RoomObject
+from .model import SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS, PlacedPrefab, Project, RoomObject, Sound
 
 TEXT_WIDTH, TEXT_LINES = 38, 6
 PAGE, NEWLINE, END = 0xFD, 0xFE, 0xFF
@@ -106,6 +106,15 @@ def encode_text(text: str, width: int = TEXT_WIDTH, lines: int = TEXT_LINES, fil
             out.append(code)
     out.append(END)
     return bytes(out)
+
+
+TONES = {"pure": 0xA0, "noise": 0x80, "buzz": 0xC0}  # POKEY's distortion
+
+
+def encode_sound(sound: Sound) -> bytes:
+    """Pitch, tone with volume, and frames for each step; no frames mean the end."""
+    steps = [bytes([step.pitch, TONES[step.tone] | step.volume, step.frames]) for step in sound.steps]
+    return b"".join(steps) + bytes(3)
 
 
 def draw_prefab(tiles: bytearray, placed: PlacedPrefab, room_name: str, project: Project) -> None:

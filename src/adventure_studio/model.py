@@ -25,10 +25,12 @@ MAX_OBJECTS = 32
 MAX_STATES = 62  # an object's record must fit in 255 bytes
 MAX_HOTSPOTS = 20
 MAX_ROOMS = 200
+MAX_SOUNDS, MAX_SOUND_STEPS = 32, 64
 VERB_COUNT = 8
 
 CONFIG_FILES = ("project.json", "items.json", "texts.json")
-FOLDERS = {"charsets": ".fnt", "prefabs": ".json", "sprites": ".sprite.json", "rooms": ".json", "dialogs": ".json"}
+FOLDERS = {"charsets": ".fnt", "prefabs": ".json", "sprites": ".sprite.json", "rooms": ".json", "dialogs": ".json",
+           "sounds": ".json"}
 
 Byte = Annotated[int, Field(ge=0, le=255)]
 Column = Annotated[int, Field(ge=0, lt=SCREEN_COLUMNS)]
@@ -92,6 +94,7 @@ class Action(Strict):
     wait: Byte | None = None
     dialog: str | None = None
     goto_room: Place | None = None
+    sound: str | None = None
     end_game: str | None = None
     if_: list[Condition] | None = Field(None, alias="if")
     then: list[Action] = []
@@ -186,6 +189,17 @@ class Dialog(Strict):
     nodes: dict[str, DialogNode]
 
 
+class SoundStep(Strict):
+    tone: Literal["pure", "noise", "buzz"]
+    pitch: Byte  # the higher the number, the lower the tone
+    volume: Annotated[int, Field(ge=0, le=15)]
+    frames: Annotated[int, Field(ge=1, le=255)]
+
+
+class Sound(Strict):
+    steps: Annotated[list[SoundStep], Field(min_length=1, max_length=MAX_SOUND_STEPS)]
+
+
 class Item(Strict):
     name: str
     start: str | None
@@ -241,11 +255,12 @@ class Project:
     sprites: dict[str, dict[str, Animation]]
     rooms: dict[str, Room]
     dialogs: dict[str, Dialog]
+    sounds: dict[str, Sound]
 
 
 Files = dict[str, BaseModel | bytes]  # by relative path; sprites and charsets stay as bytes
 MODELS = {"project.json": Config, "items.json": Items, "texts.json": Texts}
-FOLDER_MODELS = {"prefabs": Prefab, "rooms": Room, "dialogs": Dialog}
+FOLDER_MODELS = {"prefabs": Prefab, "rooms": Room, "dialogs": Dialog, "sounds": Sound}
 
 
 def _parse(model: type[BaseModel], data: bytes, file: str) -> BaseModel:
@@ -324,6 +339,7 @@ def assemble(root: Path, files: Files) -> Project:
         sprites={name: _animations(content, file) for name, (file, content) in folder("sprites").items()},
         rooms={name: content for name, (_, content) in folder("rooms").items()},
         dialogs={name: content for name, (_, content) in folder("dialogs").items()},
+        sounds={name: content for name, (_, content) in folder("sounds").items()},
     )
 
 
@@ -412,6 +428,9 @@ class _Checker:
         with self.element():
             if len(p.rooms) > MAX_ROOMS:
                 self.fail("rooms", f"{len(p.rooms)} lokacji; limit to {MAX_ROOMS}")
+        with self.element():
+            if len(p.sounds) > MAX_SOUNDS:
+                self.fail("sounds", f"{len(p.sounds)} dźwięków; limit to {MAX_SOUNDS}")
         with self.element():
             self.animation(p.config.hero.sprite, p.config.hero.walk)
         with self.element():
@@ -562,6 +581,8 @@ class _Checker:
                 self.known(value, p.items, "przedmiot")
             elif kind in ("say", "end_game"):
                 self.text(value)
+            elif kind == "sound":
+                self.known(value, p.sounds, "dźwięk")
             elif kind == "walk":
                 if not contains(p.rooms[room].walk, value):
                     self.fail("walk", f"cel {list(value)} leży poza strefami ruchu")

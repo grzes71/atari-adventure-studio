@@ -14,6 +14,7 @@ start   lda PORTB               ; BASIC off, OS stays on
         ora #%10
         sta PORTB
         jsr init_screen
+        jsr init_sound
 
 new_game
         ldx #$ff
@@ -146,6 +147,7 @@ done    rts
 
         icl 'zx0.asm'
         icl 'memory.asm'
+        icl 'sound.asm'
         icl 'screen.asm'
         icl 'input.asm'
         icl 'text.asm'

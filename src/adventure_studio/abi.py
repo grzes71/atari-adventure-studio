@@ -62,6 +62,7 @@ OP = {
     "DIALOG": 0x0C,
     "GOTO_ROOM": 0x0D,
     "END_GAME": 0x0E,
+    "SOUND": 0x0F,
 }
 
 # Offsets in the room block header

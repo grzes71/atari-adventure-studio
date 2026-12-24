@@ -9,10 +9,10 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import abi
-from .assets import encode_text, render_map, zx0_pack, zx0_unpack
+from .assets import encode_sound, encode_text, render_map, zx0_pack, zx0_unpack
 from .emulator import find_mads
 from .errors import ProjectError
-from .logic import compile_room, shared_text_id, shared_texts, used_animations
+from .logic import compile_room, shared_text_id, shared_texts, used_animations, used_sounds
 from .model import Place, Project, load_project
 
 ENGINE_DIR = Path(__file__).resolve().parents[2] / "engine"
@@ -23,6 +23,7 @@ PANEL_FIELD = 10  # verbs and items stand in four columns this wide
 class MemoryReport:
     engine: int
     shared: int
+    sounds: dict[str, int]
     charsets: dict[str, int]
     rooms: dict[str, int]
     data_used: int
@@ -34,6 +35,7 @@ class MemoryReport:
 
     def __str__(self) -> str:
         lines = [f"Silnik: {self.engine} B z {abi.DATA - abi.ENGINE} B", f"Dane wspólne: {self.shared} B"]
+        lines += [f"Dźwięk {name}: {size} B" for name, size in self.sounds.items()]
         lines += [f"Zestaw znaków {name}: {size} B" for name, size in self.charsets.items()]
         lines += [f"Lokacja {name}: {size} B" for name, size in self.rooms.items()]
         lines += [f"Dane razem: {self.data_used} B, wolne: {self.data_free} B, w tym pod ROM-em {self.data_free - self.free['main']} B"]
@@ -161,6 +163,9 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
     data.table("ANIM_COLOR2", bytes(a.color2 for a in animations))
     data.pointers("ANIM", [data.add(b"".join(p + q for p, q in a.frames)) for a in animations])
 
+    sounds = {name: encode_sound(project.sounds[name]) for name in used_sounds(project)}
+    data.pointers("SOUND", [data.add(sound) for sound in sounds.values()] or [0])
+
     data.symbols |= {
         "START_ROOM": rooms.index(config.start.room),
         "START_COLUMN": config.start.at[0],
@@ -186,7 +191,9 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
         data.parts[region] += blocks[name]
         free[region] -= len(blocks[name])
 
-    return data, MemoryReport(0, shared, {name: len(block) for name, block in charsets.items()},
+    sound_sizes = {name: len(sound) for name, sound in sounds.items()}
+    return data, MemoryReport(0, shared - sum(sound_sizes.values()), sound_sizes,
+                              {name: len(block) for name, block in charsets.items()},
                               {name: len(maps[name]) + len(logic[name]) for name in rooms},
                               sum(map(len, data.parts.values())), free)
 

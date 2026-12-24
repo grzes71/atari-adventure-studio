@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 
 from ..assets import NEWLINE, PAGE, TEXT_LINES, TEXT_WIDTH, encode_text
 from ..errors import ProjectError
-from ..model import Condition, Dialog, DialogNode, Item, Project
+from ..model import Condition, Dialog, DialogNode, Item, Project, Sound, SoundStep
 from ..preview.wheel import ignore_wheel
 from .images import color_of
 
@@ -50,7 +50,8 @@ def names_for(kind: str, project: Project) -> list[str]:
 
 
 NEW_NAMES = {"flags": ("Nowa flaga…", "flaga"), "vars": ("Nowa zmienna…", "zmienna"),
-             "items": ("Nowy przedmiot…", "przedmiot"), "dialogs": ("Nowy dialog…", "dialog")}
+             "items": ("Nowy przedmiot…", "przedmiot"), "dialogs": ("Nowy dialog…", "dialog"),
+             "sounds": ("Nowy dźwięk…", "dzwiek")}
 KIND_OF = {"flag": "flags", "not_flag": "flags", "var_eq": "vars", "var_gt": "vars", "has_item": "items",
            "item_here": "items"}  # what a condition asks about
 Ask = Callable[[str, str], "str | None"]  # a title and a suggestion -> a name
@@ -69,6 +70,8 @@ def new_content(kind: str, room: str = ""):
         return Item(name="Nowy", start=None)
     if kind == "dialogs":
         return Dialog(room=room, start="start", nodes={"start": DialogNode(text="Witaj.")})
+    if kind == "sounds":
+        return Sound(steps=[SoundStep(tone="pure", pitch=60, volume=10, frames=10)])
     return 0 if kind == "vars" else None
 
 

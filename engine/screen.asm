@@ -89,6 +89,9 @@ panel   lda #>PANEL_FONT
 
 ; Loads room A: the only place that knows where rooms are stored.
 .proc load_room
+        pha
+        jsr finish_sound
+        pla
         sta ROOM
         lda #MODE_LOADING
         sta MODE

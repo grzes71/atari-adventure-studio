@@ -123,9 +123,11 @@ def fill_if(form):
     ("remove_item", fill_name("klucz"), "klucz"), ("dialog", fill_name("rozmowa"), "rozmowa"),
     ("goto_room", fill_place, {"room": "pokoj", "at": [3, 15]}), ("walk", fill_place, [3, 15]),
     ("anim", lambda form: choose(form.anim, form.anim.itemText(0)), {"actor": 0}),
+    ("sound", lambda form: None, "gong"),
     ("wait", lambda form: form.frames.setValue(99), 99), ("if", fill_if, [{"flag": "otwarte"}]),
 ])
 def test_every_kind_of_action(window, kind, fill, result):
+    window.names = ["gong"]  # there are no sounds yet
     rules_view = view(window, rule=0)
     rules_view.actions.add(kind)
     assert rules_view.actions.path == (1,) and rules_view.actions.form.kind == kind
