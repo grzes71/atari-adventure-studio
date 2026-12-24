@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import abi
@@ -12,7 +12,7 @@ from .assets import encode_text, render_map, zx0_pack
 from .emulator import find_mads
 from .errors import ProjectError
 from .logic import compile_room, shared_text_id, shared_texts, used_animations
-from .model import Project, load_project
+from .model import Place, Project, load_project
 
 ENGINE_DIR = Path(__file__).resolve().parents[2] / "engine"
 PANEL_FIELD = 10  # verbs and items stand in four columns this wide
@@ -40,6 +40,7 @@ class BuildResult:
     xex: Path
     labels: dict[str, int]
     report: MemoryReport
+    project: Project
 
 
 class _Data:
@@ -150,12 +151,15 @@ def _read_labels(path: Path) -> dict[str, int]:
     return labels
 
 
-def build(root: Path) -> BuildResult:
+def build(root: Path, start_room: str | None = None, out: Path | None = None) -> BuildResult:
+    """Build the game; `start_room` replaces the room it starts in, for trying a room out."""
     root = Path(root).resolve()
     project = load_project(root)
+    if start_room is not None:
+        project = _starting_in(start_room, project)
     data, sizes = _pack(project)
-    out = root / "build"
-    out.mkdir(exist_ok=True)
+    out = Path(out).resolve() if out else root / "build"
+    out.mkdir(parents=True, exist_ok=True)
     abi.write_inc(out / "abi.inc")
     (out / "data.bin").write_bytes(data.bytes)
     symbols = "".join(f"{name} = ${value:04X}\n" for name, value in data.symbols.items())
@@ -175,4 +179,12 @@ def build(root: Path) -> BuildResult:
     found = _read_labels(out / "labels.txt")
     engine = found["ENGINE_END"] - abi.ENGINE
     report = MemoryReport(engine, sizes.shared, sizes.charsets, sizes.rooms, sizes.data_used, sizes.data_free)
-    return BuildResult(xex, found, report)
+    return BuildResult(xex, found, report, project)
+
+
+def _starting_in(room: str, project: Project) -> Project:
+    if room not in project.rooms:
+        raise ProjectError("project.json", room, "nieznana nazwa: lokacja")
+    x1, y1, x2, y2 = project.rooms[room].walk[0]
+    start = Place(room=room, at=((x1 + x2) // 2, (y1 + y2) // 2))
+    return replace(project, config=project.config.model_copy(update={"start": start}))
