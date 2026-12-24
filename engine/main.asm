@@ -145,6 +145,7 @@ done    rts
 .endp
 
         icl 'zx0.asm'
+        icl 'memory.asm'
         icl 'screen.asm'
         icl 'input.asm'
         icl 'text.asm'
@@ -156,6 +157,17 @@ ENGINE_END
         .error 'engine does not fit below DATA'
         .endif
 
+        .if ROM_HIGH_SIZE > 0
+        org DATA                ; loaded here first, then moved under the ROM
+        ins 'rom_high.bin'
+        ini hide_high
+        .endif
+        .if ROM_LOW_SIZE > 0
         org DATA
-        ins 'data.bin'
+        ins 'rom_low.bin'
+        ini hide_low
+        .endif
+
+        org DATA
+        ins 'main.bin'
         run start

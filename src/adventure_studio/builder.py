@@ -26,13 +26,17 @@ class MemoryReport:
     charsets: dict[str, int]
     rooms: dict[str, int]
     data_used: int
-    data_free: int
+    free: dict[str, int]  # by abi.REGIONS
+
+    @property
+    def data_free(self) -> int:
+        return sum(self.free.values())
 
     def __str__(self) -> str:
         lines = [f"Silnik: {self.engine} B z {abi.DATA - abi.ENGINE} B", f"Dane wspólne: {self.shared} B"]
         lines += [f"Zestaw znaków {name}: {size} B" for name, size in self.charsets.items()]
         lines += [f"Lokacja {name}: {size} B" for name, size in self.rooms.items()]
-        lines += [f"Dane razem: {self.data_used} B, wolne: {self.data_free} B"]
+        lines += [f"Dane razem: {self.data_used} B, wolne: {self.data_free} B, w tym pod ROM-em {self.data_free - self.free['main']} B"]
         return "\n".join(lines)
 
 
@@ -45,10 +49,11 @@ class BuildResult:
 
 
 class _Data:
-    """The data segment and the symbols that point into it."""
+    """The contents of the regions and the symbols that point into the ordinary one."""
 
     def __init__(self):
-        self.bytes = bytearray()
+        self.parts = {region: bytearray() for region in abi.REGIONS}
+        self.bytes = self.parts["main"]
         self.symbols: dict[str, int] = {}
 
     def add(self, data: bytes) -> int:
@@ -92,7 +97,30 @@ class _Packer:
         return packed
 
 
-def _pack(project: Project, pack: _Packer) -> tuple[_Data, MemoryReport]:
+def place(blocks: dict[str, bytes], free: dict[str, int], hidden_first: bool = False) -> dict[str, int]:
+    """The address of every block, given the free bytes at the end of each region.
+
+    The largest blocks go first. Small games stay out of the memory under the ROM, because
+    some programs that load games live there.
+    """
+    left, places = dict(free), {}
+    order = sorted(left, key=lambda name: name == "main") if hidden_first else list(left)
+    for name, block in sorted(blocks.items(), key=lambda one: -len(one[1])):
+        region = next((region for region in order if left[region] >= len(block)), None)
+        if region is None:
+            total = sum(map(len, blocks.values()))
+            largest = sorted(blocks.items(), key=lambda one: -len(one[1]))[:8]
+            sizes = "; ".join(f"{name}: {len(block)} B" for name, block in largest)
+            raise ProjectError("project.json", "rooms", f"dane nie mieszczą się w pamięci: lokacje i zestawy znaków "
+                               f"zajmują {total} B, a wolne jest {sum(free.values())} B w częściach po "
+                               f"{', '.join(str(size) for size in free.values())} B. Największe: {sizes}")
+        start, size = abi.REGIONS[region]
+        places[name] = start + size - left[region]
+        left[region] -= len(block)
+    return places
+
+
+def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, MemoryReport]:
     data = _Data()
     config, items = project.config, list(project.items)
     rooms = list(project.rooms)
@@ -139,28 +167,28 @@ def _pack(project: Project, pack: _Packer) -> tuple[_Data, MemoryReport]:
         "START_ROW": config.start.at[1],
     }
 
-    charset_sizes, room_sizes = {}, {}
-    addresses = []
-    for name, charset in project.charsets.items():
-        packed = pack(charset)
-        charset_sizes[name] = len(packed)
-        addresses.append(data.add(packed))
-    data.pointers("CHARSET", addresses)
-    maps, blocks = [], []
-    for name in rooms:
-        packed_map, packed_block = pack(render_map(name, project)), pack(compile_room(name, project))
-        room_sizes[name] = len(packed_map) + len(packed_block)
-        maps.append(data.add(packed_map))
-        blocks.append(data.add(packed_block))
-    data.pointers("ROOM_MAP", maps)
-    data.pointers("ROOM_LOGIC", blocks)
+    charsets = {name: pack(charset) for name, charset in project.charsets.items()}
+    maps = {name: pack(render_map(name, project)) for name in rooms}
+    logic = {name: pack(compile_room(name, project)) for name in rooms}
+    labels = "zestaw znaków {}", "lokacja {}, obraz", "lokacja {}, reguły i teksty"
+    groups = charsets, maps, logic
+    shared = len(data.bytes) + 2 * sum(map(len, groups))  # with the tables of addresses
+    free = {region: size for region, (_, size) in abi.REGIONS.items()}
+    if shared > free["main"]:
+        raise ProjectError("project.json", "rooms", f"dane wspólne zajmują {shared} B, a mieści się {free['main']} B")
+    free["main"] -= shared
+    blocks = {label.format(name): block for label, group in zip(labels, groups) for name, block in group.items()}
+    places = place(blocks, free, hidden_first)
+    for symbol, label, group in zip(("CHARSET", "ROOM_MAP", "ROOM_LOGIC"), labels, groups):
+        data.pointers(symbol, [places[label.format(name)] for name in group])
+    for name, address in sorted(places.items(), key=lambda one: one[1]):  # as they lie in memory
+        region = next(region for region, (start, size) in abi.REGIONS.items() if start <= address < start + size)
+        data.parts[region] += blocks[name]
+        free[region] -= len(blocks[name])
 
-    used, limit = len(data.bytes), abi.DATA_END + 1 - abi.DATA
-    if used > limit:
-        sizes = "; ".join(f"{name}: {size} B" for name, size in room_sizes.items())
-        raise ProjectError("project.json", "rooms", f"dane zajmują {used} B, a mieści się {limit} B ({sizes})")
-    shared = used - sum(charset_sizes.values()) - sum(room_sizes.values())
-    return data, MemoryReport(0, shared, charset_sizes, room_sizes, used, limit - used)
+    return data, MemoryReport(0, shared, {name: len(block) for name, block in charsets.items()},
+                              {name: len(maps[name]) + len(logic[name]) for name in rooms},
+                              sum(map(len, data.parts.values())), free)
 
 
 def _read_labels(path: Path) -> dict[str, int]:
@@ -172,17 +200,24 @@ def _read_labels(path: Path) -> dict[str, int]:
     return labels
 
 
-def build(root: Path, start_room: str | None = None, out: Path | None = None) -> BuildResult:
-    """Build the game; `start_room` replaces the room it starts in, for trying a room out."""
+def build(root: Path, start_room: str | None = None, out: Path | None = None,
+          hidden_first: bool = False) -> BuildResult:
+    """Build the game; `start_room` replaces the room it starts in, for trying a room out.
+
+    `hidden_first` puts rooms under the system ROM even when there is room for them elsewhere.
+    """
     root = Path(root).resolve()
     project = load_project(root)
     if start_room is not None:
         project = _starting_in(start_room, project)
-    data, sizes = _pack(project, _Packer(root / "build/cache"))
+    data, sizes = _pack(project, _Packer(root / "build/cache"), hidden_first)
     out = Path(out).resolve() if out else root / "build"
     out.mkdir(parents=True, exist_ok=True)
     abi.write_inc(out / "abi.inc")
-    (out / "data.bin").write_bytes(data.bytes)
+    for region, part in data.parts.items():
+        (out / f"{region}.bin").write_bytes(part)
+        data.symbols[f"{region.upper()}_START"] = abi.REGIONS[region][0]
+        data.symbols[f"{region.upper()}_SIZE"] = len(part)
     symbols = "".join(f"{name} = ${value:04X}\n" for name, value in data.symbols.items())
     (out / "data.inc").write_text("; Generated by builder.py\n" + symbols, encoding="ascii")
     # MADS opens files through the ANSI API on Windows: give it only plain relative names.
@@ -199,7 +234,7 @@ def build(root: Path, start_room: str | None = None, out: Path | None = None) ->
     (out / "game.xex").replace(xex)
     found = _read_labels(out / "labels.txt")
     engine = found["ENGINE_END"] - abi.ENGINE
-    report = MemoryReport(engine, sizes.shared, sizes.charsets, sizes.rooms, sizes.data_used, sizes.data_free)
+    report = replace(sizes, engine=engine)
     return BuildResult(xex, found, report, project)
 
 

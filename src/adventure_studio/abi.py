@@ -9,6 +9,11 @@ from pathlib import Path
 # Memory map
 ENGINE = 0x2000
 DATA, DATA_END = 0x4000, 0x9FFF
+REGIONS = {  # where rooms can be stored: address and size; the last two are under the system ROM
+    "main": (DATA, DATA_END + 1 - DATA),
+    "rom_high": (0xD800, 0x27FA),  # up to the processor's vectors
+    "rom_low": (0xC000, 0x1000),
+}
 CHARSET_A, CHARSET_B, PANEL_FONT = 0xA800, 0xAC00, 0xB000
 SCREEN = 0xB400
 PANEL = SCREEN + 720
