@@ -1,0 +1,53 @@
+{
+  "colors": [0, 4, 8, 132, 30],
+  "charset_a": "wieza_gora",
+  "charset_b": "wieza_dol",
+  "map": [
+    {"prefab": "wieza_tlo_gora", "at": [0, 0]},
+    {"prefab": "wieza_tlo_dol", "at": [0, 9]}
+  ],
+  "objects": [
+    {
+      "id": "latarnia", "at": [18, 5],
+      "states": [
+        {"if": [{"flag": "latarnia_swieci"}], "prefab": "latarnia_zapalona"},
+        {"prefab": "latarnia_zgaszona"}
+      ]
+    }
+  ],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "latarnia", "name": "Latarnia", "rect": [17, 5, 22, 9], "stand": [16, 14], "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Zgasła, ale oliwy jest pod dostatkiem."}]},
+        {
+          "verb": "Użyj",
+          "do": [
+            {"set_flag": "latarnia_swieci"},
+            {"wait": 75},
+            {"end_game": "Światło znów omiata morze.\nStatki skręcają, a skały zostają w tyle.\n\nKONIEC"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "okno", "name": "Okno", "rect": [12, 2, 16, 9], "stand": [13, 14], "facing": "right",
+      "rules": [{"verb": "Patrz", "do": [{"say": "Morze. Gdzieś tam płyną statki."}]}]
+    },
+    {
+      "id": "skrzynia", "name": "Skrzynia", "rect": [32, 12, 36, 13], "stand": [32, 14], "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Skrzynia latarnika."}]},
+        {"verb": "Otwórz", "do": [{"say": "Same szmaty i pusta butelka."}]}
+      ]
+    },
+    {
+      "id": "schody", "name": "Schody", "rect": [2, 8, 7, 13], "stand": [5, 14], "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Schody w dół."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "podworze", "at": [33, 14]}}]}
+      ]
+    }
+  ]
+}

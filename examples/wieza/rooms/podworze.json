@@ -1,0 +1,68 @@
+{
+  "colors": [128, 178, 6, 36, 28],
+  "charset_a": "podworze_gora",
+  "charset_b": "podworze_dol",
+  "map": [
+    {"prefab": "podworze_tlo_gora", "at": [0, 0]},
+    {"prefab": "podworze_tlo_dol", "at": [0, 9]}
+  ],
+  "objects": [
+    {
+      "id": "drzwi_wiezy", "at": [31, 9],
+      "states": [
+        {"if": [{"flag": "wieza_otwarta"}], "prefab": "wieza_otwarta"},
+        {"prefab": "wieza_zamknieta"}
+      ]
+    }
+  ],
+  "npcs": [{"actor": 1, "sprite": "kot", "anim": "stoi", "at": [12, 13]}],
+  "walk": [[2, 14, 37, 17]],
+  "hotspots": [
+    {
+      "id": "studnia", "name": "Studnia", "rect": [16, 6, 23, 13], "stand": [19, 14], "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "if": [{"flag": "wie_o_studni"}, {"not_flag": "wieza_otwarta"}], "do": [{"say": "Głęboka. Na dnie coś błyszczy."}]},
+        {"verb": "Patrz", "do": [{"say": "Głęboka i ciemna."}]},
+        {
+          "verb": "Użyj", "item": "lina", "if": [{"flag": "wie_o_studni"}],
+          "do": [
+            {"say": "Zaczepiam linę i schodzę w dół..."},
+            {"wait": 50},
+            {"remove_item": "lina"},
+            {"take": "klucz"},
+            {"say": "Jest! Klucz leżał między kamieniami.\nLina niestety została na dole."}
+          ]
+        },
+        {"verb": "Użyj", "item": "lina", "do": [{"say": "Po co miałbym tam zaglądać?"}]},
+        {"verb": "Użyj", "do": [{"say": "Nie sięgnę dna. Za głęboko."}]}
+      ]
+    },
+    {
+      "id": "kot", "name": "Kot", "rect": [11, 12, 13, 13], "stand": [14, 14], "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "Czarny kot. Udaje, że mnie nie widzi."}]},
+        {"verb": "Podnieś", "do": [{"say": "Syczy. Wolę mieć obie ręce całe."}]}
+      ]
+    },
+    {
+      "id": "karczma", "name": "Karczma", "rect": [3, 9, 6, 13], "stand": [5, 14], "facing": "left",
+      "rules": [
+        {"verb": "Patrz", "do": [{"say": "W karczmie jeszcze się świeci."}]},
+        {"verb": null, "do": [{"goto_room": {"room": "karczma", "at": [5, 14]}}]}
+      ]
+    },
+    {
+      "id": "wieza", "name": "Drzwi wieży", "rect": [31, 9, 35, 13], "stand": [33, 14], "facing": "right",
+      "rules": [
+        {"verb": "Patrz", "if": [{"flag": "wieza_otwarta"}], "do": [{"say": "Otwarte. Schody prowadzą na górę."}]},
+        {"verb": "Patrz", "do": [{"say": "Solidne dębowe drzwi. Bez klucza ani rusz."}]},
+        {"verb": "Zamknij", "if": [{"flag": "wieza_otwarta"}], "do": [{"say": "Dopiero co je otworzyłem!"}]},
+        {"verb": null, "if": [{"flag": "wieza_otwarta"}], "do": [{"goto_room": {"room": "wieza", "at": [5, 14]}}]},
+        {"verb": "Użyj", "item": "klucz", "do": [{"set_flag": "wieza_otwarta"}, {"say": "Zamek zgrzytnął i puścił."}]},
+        {"verb": "Otwórz", "if": [{"has_item": "klucz"}], "do": [{"set_flag": "wieza_otwarta"}, {"say": "Klucz pasuje. Zamek zgrzytnął i puścił."}]},
+        {"verb": "Otwórz", "do": [{"say": "Zamknięte na klucz."}]},
+        {"verb": "Użyj", "do": [{"say": "Zamknięte na klucz."}]}
+      ]
+    }
+  ]
+}

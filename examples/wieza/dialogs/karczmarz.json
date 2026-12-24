@@ -1,0 +1,28 @@
+{
+  "room": "karczma",
+  "start": "powitanie",
+  "nodes": {
+    "powitanie": {
+      "text": "Czego chcesz? Zaraz zamykam.",
+      "options": [
+        {"text": "Szukam klucza do wieży.", "if": [{"not_flag": "wie_o_studni"}], "next": "klucz"},
+        {"text": "Gdzie był ten klucz?", "if": [{"flag": "wie_o_studni"}], "next": "klucz"},
+        {"text": "Czemu latarnia nie świeci?", "next": "latarnia"},
+        {"text": "Niczego. Dobranoc."}
+      ]
+    },
+    "klucz": {
+      "text": "Wpadł do studni na podwórzu. Bez liny go nie wyciągniesz.",
+      "options": [
+        {"text": "Dzięki.", "do": [{"set_flag": "wie_o_studni"}]},
+        {"text": "Mam jeszcze pytanie.", "do": [{"set_flag": "wie_o_studni"}], "next": "powitanie"}
+      ]
+    },
+    "latarnia": {
+      "text": "Latarnik odszedł, a wieżę zamknął na cztery spusty.",
+      "options": [
+        {"text": "Rozumiem.", "next": "powitanie"}
+      ]
+    }
+  }
+}

@@ -20,8 +20,9 @@ panel_hover dta NONE
 cursor_old  dta SCREEN_TOP
 
 cursor_shape
-        dta %11000000,%11110000,%11111100,%11111111
-        dta %11111100,%11011100,%00001110,%00000110
+        dta %10000000,%11000000,%11000000,%11100000,%11100000
+        dta %11110000,%11110000,%11111000,%11111000,%11100000
+        dta %10110000,%00110000,%00011000,%00011000
 CURSOR_HEIGHT = *-cursor_shape
 
 ; One frame: everything that has to happen while the game waits.
