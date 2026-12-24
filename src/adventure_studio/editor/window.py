@@ -167,7 +167,9 @@ class EditorWindow(QMainWindow):
 
     def _action(self, text: str, slot, shortcut=None) -> QAction:
         action = QAction(text, self)
-        if shortcut:
+        if isinstance(shortcut, QKeySequence.StandardKey):
+            action.setShortcuts(shortcut)  # all of them: redo has two
+        elif shortcut:
             action.setShortcut(shortcut)
         action.triggered.connect(lambda: slot())
         return action
@@ -634,7 +636,7 @@ class EditorWindow(QMainWindow):
         elif element in ("on_enter", "on_exit"):
             self.open_rules(element)
         elif element:
-            place = next(places_of(room, element), None)
+            place = next(iter(places_of(room, element)), None)
             if place:
                 self.open_rules(*place)
 

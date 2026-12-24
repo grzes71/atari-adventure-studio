@@ -45,10 +45,12 @@ class Step(NamedTuple):
 
 class _Goto(NamedTuple):
     room: str
+    asks: str = "goto"  # a named tuple equals any other one with the same content
 
 
 class _End(NamedTuple):
     text: str
+    asks: str = "end"
 
 
 STUCK = _End("")  # told apart by identity

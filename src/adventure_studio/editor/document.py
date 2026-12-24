@@ -360,6 +360,8 @@ def _fields(kind: str, file: str) -> set[str]:
         return set()
     if kind == "rooms" and file == "items.json":
         return {"start"}
+    if kind == "texts" and file.startswith("rooms/"):
+        return NAME_FIELDS[kind] | {"name"}  # of a hotspot
     return NAME_FIELDS[kind]
 
 

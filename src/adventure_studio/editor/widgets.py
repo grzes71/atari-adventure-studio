@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Callable, NamedTuple
+from typing import Callable, Iterator, NamedTuple
 
-from PySide6.QtCore import QSignalBlocker, QSize, Qt, Signal
-from PySide6.QtGui import QPainter, QPen
+from pydantic import BaseModel
+from PySide6.QtCore import QEvent, QSignalBlocker, QSize, Qt, Signal
+from PySide6.QtGui import QKeySequence, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox,
     QToolButton, QVBoxLayout, QWidget,
@@ -330,6 +331,23 @@ def follow(old: list, new: list, row: int) -> int | None:
     return new.index(old[row]) if old[row] in new else None
 
 
+def _strings(data) -> Iterator[str]:
+    if isinstance(data, str):
+        yield data
+    elif isinstance(data, (dict, list)):
+        for value in data.values() if isinstance(data, dict) else data:
+            yield from _strings(value)
+
+
+def holders(parts: dict, element: str) -> list:
+    """The keys of the parts of a project that hold the name or text; when there are none,
+    of those that hold it inside a longer text: a problem may be about one word."""
+    strings = {key: list(_strings(part.model_dump(mode="json", by_alias=True, exclude_unset=True)
+                                  if isinstance(part, BaseModel) else part)) for key, part in parts.items()}
+    return ([key for key, texts in strings.items() if element in texts]
+            or [key for key, texts in strings.items() if any(element in text for text in texts)])
+
+
 class NameField(QLineEdit):
     """A name that changes when it is ready, not at every letter."""
 
@@ -390,6 +408,15 @@ class TextField(QWidget):
         layout.addLayout(below)
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
         self.edit.textChanged.connect(self._typed)
+        self.edit.installEventFilter(self)
+
+    def eventFilter(self, watched, event) -> bool:
+        """Undo is the window's: every letter is already a change of the document."""
+        if event.type() == QEvent.ShortcutOverride and (
+                event.matches(QKeySequence.Undo) or event.matches(QKeySequence.Redo)):
+            event.ignore()
+            return True
+        return super().eventFilter(watched, event)
 
     @property
     def value(self) -> str:

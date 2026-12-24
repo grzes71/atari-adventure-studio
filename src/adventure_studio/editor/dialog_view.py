@@ -12,11 +12,11 @@ from PySide6.QtWidgets import (
 )
 
 from ..logic import DIALOG_TEXT_LINES
-from ..model import MAX_OPTIONS, Dialog, DialogOption, Project, walk_actions
+from ..model import MAX_OPTIONS, Dialog, Project
 from .actions import ActionList, dump
 from .document import Document
 from .layers import unique
-from .widgets import Ask, Choice, ConditionList, NameField, NewName, TextField, follow
+from .widgets import Ask, Choice, ConditionList, NameField, NewName, TextField, follow, holders
 
 END, NEW_NODE = "(koniec rozmowy)", "Nowy węzeł…"
 BLUE, GOLD, GRAY = QColor("#33658a"), QColor("#e0a800"), QColor("#777")
@@ -45,12 +45,7 @@ def layout(dialog: Dialog) -> dict[str, tuple[int, int]]:
 
 def nodes_with(dialog: Dialog, element: str) -> list[str]:
     """The nodes that are called so or hold the name or text."""
-    def holds(option: DialogOption) -> bool:
-        return element in (option.text, option.next) or any(
-            element in str(one.value) for one in [*option.conditions, *walk_actions(option.actions)])
-
-    return [name for name, node in dialog.nodes.items()
-            if element in (name, node.text) or any(map(holds, node.options))]
+    return [element] if element in dialog.nodes else holders(dialog.nodes, element)
 
 
 class Graph(QWidget):

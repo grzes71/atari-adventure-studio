@@ -371,3 +371,13 @@ def test_limits_are_checked(document, kind, limit, content):
     with pytest.raises(ProjectError, match=str(limit)):
         document.create(kind, "za_duzo", content)
     assert len(document.names(kind)) == limit
+
+
+def test_a_shared_text_as_the_name_of_a_hotspot(mini):
+    edit_json(mini / "texts.json", lambda t: t.update(shared={"brama": "Brama"}))
+    edit_json(mini / ROOM, lambda r: r["hotspots"][0].update(name="@brama"))
+    document = Document(mini)
+    with pytest.raises(ProjectError, match="drzwi"):
+        document.delete("texts", "brama")
+    document.rename("texts", "brama", "wrota")
+    assert document.project.rooms["pokoj"].hotspots[0].name == "@wrota" and document.problems() == []

@@ -2,36 +2,26 @@
 
 from __future__ import annotations
 
-from typing import Iterator
-
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QListWidget, QListWidgetItem, QPushButton,
     QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
-from ..model import Action, Hotspot, Project, Room, Rule, walk_actions
-from .actions import ActionList, describe_action
+from ..model import Hotspot, Project, Room, Rule
+from .actions import ActionList, describe_action, dump
 from .document import Document
-from .widgets import Ask, Choice, ConditionList, NameChoice, NewName, describe, follow
+from .widgets import Ask, Choice, ConditionList, NameChoice, NewName, describe, follow, holders
 
 SCRIPTS = {"on_enter": "Po wejściu do lokacji", "on_exit": "Przy wyjściu z lokacji"}
 ANY_VERB, NO_ITEM = "(każdy oprócz ostatniego)", "(bez przedmiotu)"
 
 
-def places_of(room: Room, element: str) -> Iterator[tuple[str, int | None]]:
+def places_of(room: Room, element: str) -> list[tuple[str, int | None]]:
     """The rules and scripts that hold the name or text."""
-    def inside(actions: list[Action]) -> bool:
-        return any(element in str(action.value) for action in walk_actions(actions))
-
-    for spot in room.hotspots:
-        for number, rule in enumerate(spot.rules):
-            if element in (rule.verb, rule.item) or any(element in str(one.value) for one in rule.conditions) \
-                    or inside(rule.actions):
-                yield spot.id, number
-    for script in SCRIPTS:
-        if inside(getattr(room, script)):
-            yield script, None
+    parts = {(spot.id, number): rule for spot in room.hotspots for number, rule in enumerate(spot.rules)}
+    parts |= {(script, None): dump(getattr(room, script)) for script in SCRIPTS}
+    return holders(parts, element)
 
 
 class RulesView(QWidget):
