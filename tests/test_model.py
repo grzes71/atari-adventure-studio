@@ -141,3 +141,24 @@ def test_sprite_out_of_range_is_a_project_error(mini, change):
     with pytest.raises(ProjectError) as caught:
         load_project(mini)
     assert caught.value.item == "fall"
+
+
+def test_repeated_verb_is_rejected(mini):
+    edit_json(mini / CONFIG, lambda c: c["verbs"].__setitem__(1, "Użyj"))
+    edit_json(mini / TEXTS, lambda t: t["defaults"].pop("Podnieś"))
+    edit_json(mini / ROOM, lambda r: r["hotspots"].pop(1))
+    with pytest.raises(ProjectError) as caught:
+        load_project(mini)
+    assert caught.value.item == "Użyj"
+
+
+def test_too_many_object_states_are_rejected(mini):
+    def states(count):
+        many = [{"if": [{"flag": "ok"}], "prefab": "klucz"}] * count
+        edit_json(mini / ROOM, lambda r: r["objects"][1].update(states=many))
+
+    states(61)  # and the hidden state the builder adds
+    load_project(mini)
+    states(63)
+    with pytest.raises(ProjectError):
+        load_project(mini)

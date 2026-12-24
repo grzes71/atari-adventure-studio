@@ -41,7 +41,9 @@ CURSOR_HEIGHT = *-cursor_shape
 @       jsr move_cursor
         jsr find_hover
         jmp update_status
-done    rts
+done    lda #0                  ; a push begun before a text is not a tap
+        sta held_frames
+        rts
 .endp
 
 .proc read_trigger

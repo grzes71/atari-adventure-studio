@@ -19,6 +19,7 @@ MAX_ITEMS = 12  # the inventory panel has 3 rows of 4 and does not scroll yet
 MAX_WALK_AREAS = 8
 MAX_OPTIONS = 4
 MAX_OBJECTS = 32
+MAX_STATES = 62  # an object's record must fit in 255 bytes
 MAX_HOTSPOTS = 20
 MAX_ROOMS = 200
 VERB_COUNT = 8
@@ -315,6 +316,8 @@ class _Checker:
 
         self.file = "texts.json"
         for verb in p.config.verbs:
+            if p.config.verbs.count(verb) > 1:
+                self.fail(verb, "czasownik powtarza się w project.json")
             if verb not in p.texts.defaults:
                 self.fail(verb, "brak domyślnej odpowiedzi dla czasownika")
         for verb in p.texts.defaults:
@@ -372,6 +375,9 @@ class _Checker:
         for placed in room.map:
             self.known(placed.prefab, p.prefabs, "prefab")
         for obj in room.objects:
+            states = len(obj.states) + bool(obj.states[-1].conditions)  # the builder may add a hidden one
+            if states > MAX_STATES:
+                self.fail(obj.id, f"za dużo stanów; limit to {MAX_STATES} razem ze stanem ukrytym")
             for state in obj.states:
                 self.conditions(state.conditions)
                 if state.prefab is not None:
