@@ -162,3 +162,38 @@ def test_too_many_object_states_are_rejected(mini):
     states(63)
     with pytest.raises(ProjectError):
         load_project(mini)
+
+
+@pytest.mark.parametrize("path, value", [
+    ([], []), (["sprites"], None), (["sprites"], [1]), (["sprites", 0, "height"], "wysoki"),
+    (["sprites", 0, "frames"], None), (["sprites", 0, "frames", 0], 5), (["sprites", 0, "frames", 0, "pixels"], None),
+    (["sprites", 0, "frames", 0, "pixels", 0], 7), (["sprites", 0, "animation"], None),
+    (["sprites", 0, "animation", "loop"], 300), (["sprites", 0, "animation", "frame_duration"], None),
+    (["sprites", 0, "color"], 1.5), (["sprites", 0, "color2"], "x"), (["sprites", 0, "width"], None),
+])
+def test_malformed_sprite_file_is_a_project_error(mini, path, value):
+    file = mini / "sprites/bohater.sprite.json"
+    data = json.loads(file.read_text(encoding="utf-8"))
+    if path:
+        target = data
+        for key in path[:-1]:
+            target = target[key]
+        target[path[-1]] = value
+    else:
+        data = value
+    file.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ProjectError) as caught:
+        load_project(mini)
+    assert caught.value.file == "sprites/bohater.sprite.json"
+
+
+@pytest.mark.parametrize("action", ["say", "end_game", "walk", "take", "dialog"])
+def test_action_without_a_value_is_a_project_error(mini, action):
+    edit_json(mini / ROOM, lambda r: r.update(on_enter=[{action: None}]))
+    with pytest.raises(ProjectError):
+        load_project(mini)
+
+
+def test_hidden_files_are_not_rooms(mini):
+    (mini / "rooms/.pokoj.json").write_text("{", encoding="utf-8")
+    load_project(mini)

@@ -28,7 +28,7 @@ Paczkę składają w systemie Linux `tools/build_windows_tools.sh` i `tools/pack
 
 - Strzałki lub WSAD to joystick, a spacja lub Enter to przycisk.
 - Po zapisaniu pliku projektu gra wczytuje się od nowa w tej samej lokacji, z tymi samymi flagami, zmiennymi i przedmiotami. Błąd w pliku nie przerywa gry.
-- Panel „Stan gry” pokazuje stan i pozwala go zmienić. Obiekty w lokacji uwzględnią zmianę po „Wczytaj ze stanem” (F6).
+- Panel „Stan gry” pokazuje stan i pozwala go zmienić. Obiekty w lokacji i ekwipunek na ekranie gry uwzględnią zmianę po „Wczytaj ze stanem” (F6).
 
 ## Instalacja w systemie Linux
 

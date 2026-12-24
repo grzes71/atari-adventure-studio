@@ -190,7 +190,7 @@ def build(root: Path, start_room: str | None = None, out: Path | None = None) ->
     run = subprocess.run(
         [find_mads(), "engine/main.asm", "-c", "-i:.", "-i:engine",
          "-o:game.xex", "-t:labels.txt", "-l:listing.txt"],
-        cwd=out, capture_output=True, text=True, encoding="latin-1",
+        cwd=out, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="latin-1",
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),  # exists on Windows only
     )
     if run.returncode:

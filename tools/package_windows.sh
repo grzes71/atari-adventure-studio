@@ -37,12 +37,13 @@ cd "$root"
 git archive HEAD src engine examples README.md docs/images | tar x -C "$app/app"
 cp .tools/windows/{mads.exe,atari800.dll} "$app/app/.tools/"
 cp LICENSE "$app/LICENSE.txt"
+cp /usr/share/common-licenses/LGPL-3 "$app/LICENSE-Qt-LGPL.txt"
 cat > "$app/LICENCJE.txt" <<'TEXT'
 Atari Adventure Studio: GNU GPL v3 (LICENSE.txt), https://github.com/grzes71/atari-adventure-studio
 atari800.dll: emulator Atari800 5.2.0, GNU GPL v2 lub nowsza, https://github.com/atari800/atari800
     Wersja źródeł, jedyna zmiana i sposób kompilacji: tools/build_windows_tools.sh w repozytorium.
 mads.exe: MADS, licencja MIT, https://github.com/tebe6502/mad-assembler
-Qt i PySide6: GNU LGPL v3, https://www.qt.io ; pozostałe biblioteki: katalogi lib/*.dist-info/licenses
+Qt i PySide6: GNU LGPL v3 (LICENSE-Qt-LGPL.txt), https://www.qt.io ; pozostałe biblioteki: katalogi lib/*.dist-info/licenses
 Python: python/LICENSE.txt
 TEXT
 

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 
 from ..game_state import INVENTORY_NAME, GameState
 from ..model import Project
+from .wheel import ignore_wheel
 
 NOWHERE_NAME = "nigdzie"
 MODE_NAMES = {
@@ -24,6 +25,7 @@ class StatePanel(QScrollArea):
     flag_edited = Signal(str, bool)
     var_edited = Signal(str, int)
     item_edited = Signal(str, str)
+    edit_finished = Signal()
 
     def __init__(self):
         super().__init__()
@@ -56,6 +58,7 @@ class StatePanel(QScrollArea):
             for name in project.config.vars
         }
         for name, box in self.vars.items():
+            box.lineEdit().returnPressed.connect(self.edit_finished)
             box.valueChanged.connect(partial(self.var_edited.emit, name))
         self._group(layout, "Zmienne", self.vars)
 
@@ -65,6 +68,8 @@ class StatePanel(QScrollArea):
             box.textActivated.connect(partial(self.item_edited.emit, name))
         self._group(layout, "Przedmioty", self.items)
 
+        for control in [*self.vars.values(), *self.items.values()]:
+            ignore_wheel(control)
         layout.addStretch()
         self.setWidget(content)
 

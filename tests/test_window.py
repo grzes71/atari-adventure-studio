@@ -3,8 +3,8 @@ import subprocess
 import sys
 
 import pytest
-from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QFocusEvent, QKeyEvent
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QFocusEvent, QKeyEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -353,3 +353,73 @@ def test_unexpected_error_is_shown_in_the_window(app, mini, monkeypatch, capsys)
 def test_package_runs_as_a_module(mini):
     run = subprocess.run([sys.executable, "-m", "adventure_studio", "build", str(mini)], capture_output=True)
     assert run.returncode == 0 and (mini / "build/mini.xex").is_file()
+
+
+def wheel(widget):
+    event = QWheelEvent(QPointF(5, 5), widget.mapToGlobal(QPointF(5, 5)), QPoint(), QPoint(0, -120),
+                        Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False)
+    QApplication.sendEvent(widget, event)
+
+
+def test_wheel_does_not_change_anything(window):
+    window.panel.show_state(window.session.state)
+    emulator, before = window.session.emulator, window.session.state
+    for control in (window.panel.items["klucz"], window.panel.vars["licznik"], window.rooms, window.zoom):
+        wheel(control)
+    window.advance()
+    assert window.session.emulator is emulator and window.session.state == before
+    assert window.zoom.currentIndex() == 1
+
+
+def test_state_edited_during_a_pause_is_kept(window):
+    window.pause_action.trigger()
+    window.advance()
+    window.panel.flags["ok"].click()
+    window.keep_action.trigger()
+    advance_until(window, lambda state: state.mode == "IDLE")
+    assert window.session.state.flags["ok"]
+
+
+def test_state_survives_two_reloads_in_a_row(window):
+    window.restart("sien")
+    window.panel.flags["ok"].click()
+    window.keep_action.trigger()
+    window.keep_action.trigger()
+    window.clock.stop()
+    advance_until(window, lambda state: state.mode == "IDLE")
+    assert window.session.state.flags["ok"] and window.session.state.room == "sien"
+    assert not window.keep_action.autoRepeat()
+
+
+@pytest.mark.parametrize("file", [".git/index", "rooms/.pokoj.json.swp", "rooms/pokoj.json~", "notatki.txt"])
+def test_other_files_do_not_restart_the_game(window, mini, file):
+    old = window.session.emulator
+    (mini / file).parent.mkdir(exist_ok=True)
+    (mini / file).write_text("x", encoding="utf-8")
+    settle(window)
+    assert window.session.emulator is old
+
+
+def test_keyboard_returns_to_the_game(window):
+    window.activateWindow()
+    box = window.panel.vars["licznik"]
+    box.setFocus()
+    box.selectAll()
+    QTest.keyClicks(box, "12")
+    QTest.keyClick(box, Qt.Key_Return)
+    assert window.focusWidget() is window.screen
+    window.advance()
+    assert window.session.state.vars["licznik"] == 12
+    box.setFocus()
+    window.keep_action.trigger()
+    assert window.focusWidget() is window.screen
+
+
+def test_unexpected_build_error_does_not_close_the_window(app, mini, monkeypatch):
+    def broken(*args, **kwargs):
+        raise AttributeError("niespodzianka")
+
+    monkeypatch.setattr("adventure_studio.preview.session.build", broken)
+    window = PreviewWindow(Session(mini))
+    assert "niespodzianka" in window.error.text()
+    window.close()

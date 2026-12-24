@@ -1,3 +1,5 @@
+import subprocess
+
 import pytest
 
 from adventure_studio import abi
@@ -82,3 +84,12 @@ def test_damaged_cache_is_packed_again(mini):
     for file in (mini / "build/cache").iterdir():
         file.write_bytes(file.read_bytes()[:5])
     assert build(mini).xex.read_bytes() == first
+
+
+def test_mads_gets_no_standard_input(mini, monkeypatch):
+    """In a Windows program without a console the inherited handle may be invalid."""
+    options = {}
+    run = subprocess.run
+    monkeypatch.setattr(subprocess, "run", lambda command, **kw: options.update(kw) or run(command, **kw))
+    build(mini)
+    assert options["stdin"] == subprocess.DEVNULL

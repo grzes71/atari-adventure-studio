@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
+
+from ..model import project_files
 
 
 class Watcher:
@@ -11,18 +12,14 @@ class Watcher:
         self.root = Path(root)
         self._known = self._last = self._snapshot()
 
-    def _snapshot(self) -> dict[str, tuple[int, int]]:
+    def _snapshot(self) -> dict[Path, tuple[int, int]]:
         files = {}
-        for folder, subfolders, names in os.walk(self.root):
-            if Path(folder) == self.root and "build" in subfolders:
-                subfolders.remove("build")
-            for name in names:
-                path = os.path.join(folder, name)
-                try:
-                    info = os.stat(path)
-                except OSError:
-                    continue  # removed in the meantime
-                files[path] = info.st_mtime_ns, info.st_size
+        for path in project_files(self.root):
+            try:
+                info = path.stat()
+            except OSError:
+                continue  # missing or just removed
+            files[path] = info.st_mtime_ns, info.st_size
         return files
 
     def mark(self) -> None:

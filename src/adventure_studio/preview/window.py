@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import time
+import traceback
 
 from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtGui import QAction, QImage, QPainter
@@ -15,6 +16,7 @@ from ..game_state import GameState
 from .session import Session
 from .state_panel import NOWHERE_NAME, StatePanel
 from .watcher import Watcher
+from .wheel import ignore_wheel
 
 MARGIN = 24  # the emulator adds this many empty columns on each side
 WIDTH, HEIGHT = SCREEN_WIDTH - 2 * MARGIN, SCREEN_HEIGHT
@@ -89,6 +91,7 @@ class PreviewWindow(QMainWindow):
         self.start_room = room
         self.screen = Screen(session)
         self.panel = StatePanel()
+        self.panel.edit_finished.connect(lambda: self.screen.setFocus())
         self.panel.flag_edited.connect(lambda name, value: self._edit(session.set_flag, name, value))
         self.panel.var_edited.connect(lambda name, value: self._edit(session.set_var, name, value))
         self.panel.item_edited.connect(
@@ -128,6 +131,7 @@ class PreviewWindow(QMainWindow):
             if shortcut:
                 result.setShortcut(shortcut)
                 result.setText(f"{text} ({shortcut})")
+            result.setAutoRepeat(False)
             result.triggered.connect(slot)
             bar.addAction(result)
             return result
@@ -148,6 +152,8 @@ class PreviewWindow(QMainWindow):
         self.zoom.activated.connect(lambda index: self._zoom(index + 1))
         bar.addWidget(QLabel(" Powiększenie: "))
         bar.addWidget(self.zoom)
+        ignore_wheel(self.rooms)
+        ignore_wheel(self.zoom)
 
     # --- running the game ----------------------------------------------------
 
@@ -158,8 +164,11 @@ class PreviewWindow(QMainWindow):
         self.error.repaint()
         try:
             self.session.restart(room, keep)
-        except (ProjectError, RuntimeError, OSError) as error:
+        except (ProjectError, EmulatorError, OSError) as error:
             self.show_error(str(error))
+        except Exception as error:  # a bug must not close the window, least of all without a word
+            traceback.print_exc()
+            self.show_error(f"Błąd programu: {type(error).__name__}: {error}")
         else:
             self.start_room = room
             self.session.paused = False
@@ -177,6 +186,7 @@ class PreviewWindow(QMainWindow):
         self.rooms.setCurrentText(self.start_room or project.config.start.room)
         self.panel.set_project(project)
         self._panel_due = 0.0
+        self.screen.setFocus()  # the old panel may have had it
 
     def check_files(self) -> None:
         """Load the changed project; the game goes on in the same room."""

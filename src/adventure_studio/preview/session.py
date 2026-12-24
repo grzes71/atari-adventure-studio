@@ -46,6 +46,7 @@ class Session:
         self.project: Project | None = None
         self.emulator: Emulator | None = None
         self._frame: Frame | None = None
+        self._state: bytes | None = None
         self._frame_time = 1 / 50
 
     def restart(self, room: str | None = None, keep: GameState | None = None) -> None:
@@ -58,8 +59,11 @@ class Session:
         _skip_boot(emulator)
         if keep:
             _restore(keep, emulator, result.project)
+        # The engine sets this a few frames later; `state` may be asked for it before that.
+        start = list(result.project.rooms).index(result.project.config.start.room)
+        emulator.poke(abi.STATE["ROOM"], bytes([start]))
         self.close()
-        self.project, self.emulator, self._frame = result.project, emulator, None
+        self.project, self.emulator, self._frame, self._state = result.project, emulator, None, None
         self._frame_time = 1 / 50 if self.pal else 1 / 60
         self.keys.release_all()
 
@@ -70,7 +74,13 @@ class Session:
 
     @property
     def state(self) -> GameState | None:
-        return self._frame and GameState.read(self._frame.state, self.project)
+        """The game's memory now; after the emulator has died, the last state seen."""
+        if self.emulator:
+            try:
+                self._state = self.emulator.peek(abi.STATE["FLAGS"], abi.STATE_SIZE)
+            except EmulatorError:
+                pass
+        return self._state and GameState.read(self._state, self.project)
 
     def set_flag(self, name: str, value: bool) -> None:
         state = self.emulator.peek(abi.STATE["FLAGS"], abi.STATE_SIZE)
@@ -87,6 +97,7 @@ class Session:
             raise EmulatorError("Gra nie działa")
         if self._frame is None or not self.paused:
             self._frame = self.emulator.step(*self.keys.next_frame())
+            self._state = self._frame.state
         return self._frame
 
     def close(self) -> None:
