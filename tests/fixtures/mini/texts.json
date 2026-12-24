@@ -1,0 +1,15 @@
+{
+  "defaults": {
+    "Użyj": "To nie zadziała.",
+    "Podnieś": "To nie zadziała.",
+    "Otwórz": "To nie zadziała.",
+    "Zamknij": "To nie zadziała.",
+    "Popchnij": "To nie zadziała.",
+    "Pociągnij": "To nie zadziała.",
+    "Daj": "To nie zadziała.",
+    "Patrz": "To nie zadziała."
+  },
+  "shared": {
+    "cisza": "Nikt nie odpowiada."
+  }
+}
