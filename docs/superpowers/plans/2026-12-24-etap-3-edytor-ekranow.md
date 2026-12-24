@@ -20,7 +20,9 @@
 
 **Nie wchodzi:** edycja reguł, skryptów, dialogów, flag, zmiennych i przedmiotów (etap 4); edytor pikseli znaków i sprite'ów. Pliki `.fnt` powstają w osobnym programie, na przykład Atari FontMaker, a sprite'y w Sprite Editorze. Edytor pokazuje ich zmiany zaraz po zapisie.
 
-**Dodane do specyfikacji:** import tła z obrazka PNG (zadanie 8). Można je pominąć bez wpływu na resztę.
+Ustalone 24 grudnia 2026: edytor prefabów jest w tym etapie, a edytora znaków nie ma.
+
+**Opcja spoza specyfikacji:** import tła z obrazka PNG (zadanie 8). Wykonuje się je tylko po osobnej zgodzie; reszta planu od niego nie zależy.
 
 ## Global Constraints
 
@@ -213,7 +215,7 @@
 - [ ] **Step 4: Uruchom.** jw.; Expected: PASS.
 - [ ] **Step 5: Commit.** `feat: prefab editor, charset and sprite import`
 
-### Task 8: Tło z obrazka PNG
+### Task 8 (opcja): Tło z obrazka PNG
 
 **Files:** Create: `src/adventure_studio/picture_import.py`; Modify: `editor/window.py`; Test: `tests/test_picture_import.py`
 
