@@ -46,6 +46,7 @@ BROKEN = {
         ROOM, lambda r: first_rule(r, verb="Użyj", do=[{"take": "klucz", "wait": 5}]), "do"),
     "stand poza strefą": (ROOM, lambda r: r["hotspots"][0].update(stand=[5, 5]), "drzwi"),
     "za dużo stref": (ROOM, lambda r: r.update(walk=[[2, 14, 37, 17]] * 9), "walk"),
+    "za dużo obiektów": (ROOM, lambda r: r.update(objects=r["objects"] * 17), "objects"),
     "zły cel": (CONFIG, lambda c: c.update(target="xe128"), "target"),
     "siedem czasowników": (CONFIG, lambda c: c["verbs"].pop(), "verbs"),
     "start poza strefą": (CONFIG, lambda c: c["start"].update(at=[0, 0]), "start"),

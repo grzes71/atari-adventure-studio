@@ -18,6 +18,7 @@ SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS = 40, 18, 9
 MAX_ITEMS = 12  # the inventory panel has 3 rows of 4 and does not scroll yet
 MAX_WALK_AREAS = 8
 MAX_OPTIONS = 4
+MAX_OBJECTS = 32
 MAX_ROOMS = 200
 VERB_COUNT = 8
 
@@ -149,7 +150,7 @@ class Room(Strict):
     charset_a: str
     charset_b: str
     map: list[PlacedPrefab]
-    objects: list[RoomObject] = []
+    objects: Annotated[list[RoomObject], Field(max_length=MAX_OBJECTS)] = []
     npcs: Annotated[list[Npc], Field(max_length=2)] = []
     walk: Annotated[list[Rect], Field(min_length=1, max_length=MAX_WALK_AREAS)]
     hotspots: list[Hotspot] = []

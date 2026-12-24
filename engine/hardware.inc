@@ -1,0 +1,39 @@
+; OS shadows and vectors
+RTCLOK  = $14
+ATRACT  = $4D
+VDSLST  = $200
+SDMCTL  = $22F
+SDLSTL  = $230
+GPRIOR  = $26F
+STICK0  = $278
+STRIG0  = $284
+PCOLR0  = $2C0
+COLOR0  = $2C4          ; COLPF0..COLPF3, then the background in COLOR4
+COLOR4  = $2C8
+CHBAS   = $2F4
+
+; GTIA, PIA, ANTIC
+HPOSP0  = $D000
+HPOSM0  = $D004
+SIZEP0  = $D008
+SIZEM   = $D00C
+COLPF1  = $D017
+COLPF2  = $D018
+COLBK   = $D01A
+GRACTL  = $D01D
+PORTB   = $D301
+PMBASE  = $D407
+CHBASE  = $D409
+WSYNC   = $D40A
+VCOUNT  = $D40B
+NMIEN   = $D40E
+
+; Player/missile memory, single-line resolution
+PMG      = $A000
+MISSILES = PMG+$300
+PLAYER0  = PMG+$400
+PLAYER1  = PMG+$500
+PLAYER2  = PMG+$600
+PLAYER3  = PMG+$700
+
+DLIST   = SCREEN+960    ; the 64 bytes left in the screen's kilobyte
