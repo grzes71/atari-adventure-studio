@@ -1,4 +1,4 @@
-"""Command line: aas build PROJECT_DIR"""
+"""Command line: aas build, check, preview and edit."""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     build_command = commands.add_parser("build", help="zbuduj plik .xex z katalogu projektu")
     build_command.add_argument("project", type=Path)
+    check_command = commands.add_parser("check", help="sprawdź, czy grę da się ukończyć")
+    check_command.add_argument("project", type=Path)
     preview_command = commands.add_parser("preview", help="uruchom grę w oknie z podglądem stanu")
     preview_command.add_argument("project", type=Path)
     preview_command.add_argument("--room", help="zacznij w tej lokacji")
@@ -31,6 +33,8 @@ def main(argv: list[str] | None = None) -> int:
         from .preview.window import run
 
         return run(Session(args.project), args.room)
+    if args.command == "check":
+        return check(args.project)
     try:
         result = build(args.project)
     except (ProjectError, EmulatorError) as error:
@@ -39,3 +43,29 @@ def main(argv: list[str] | None = None) -> int:
     print(result.report)
     print(f"Gotowe: {result.xex}")
     return 0
+
+
+def check(root: Path) -> int:
+    """Print the problems, a way to finish the game and the warnings."""
+    from .analysis import analyse, describe_move, summary, warnings
+    from .model import read_project
+    from .problems import find_problems
+
+    try:
+        project = read_project(root)
+        problems = find_problems(project)
+    except ProjectError as error:
+        problems = [error]
+    if problems:
+        for problem in problems:
+            print(f"Błąd: {problem}", file=sys.stderr)
+        return 1
+    analysis = analyse(project)
+    print(summary(analysis))
+    for text, moves in analysis.endings.items():
+        print(f"\nZakończenie „{' '.join(text.split())}”:")
+        for number, move in enumerate(moves, start=1):
+            print(f"  {number}. {describe_move(move, project)}")
+    for warning in warnings(project, analysis):
+        print(f"Ostrzeżenie: {warning}")
+    return 0 if analysis.endings else 1

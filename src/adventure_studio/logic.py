@@ -68,6 +68,18 @@ def _gate(a: Area, b: Area) -> tuple[tuple[int, int], tuple[int, int]] | None:
     return None
 
 
+def connected(areas: list[Area]) -> bool:
+    """Whether the hero can walk from any area to any other."""
+    reached, waiting = {0}, [0]
+    while waiting:
+        area = waiting.pop()
+        for other in range(len(areas)):
+            if other not in reached and _gate(areas[area], areas[other]):
+                reached.add(other)
+                waiting.append(other)
+    return len(reached) == len(areas)
+
+
 def walk_table(areas: list[Area]) -> bytes:
     """Areas, next-area matrix and gate matrix; gate [i][j] lies in area i."""
     n = len(areas)

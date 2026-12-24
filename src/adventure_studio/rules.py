@@ -94,7 +94,11 @@ class Game:
         self.look = config.verbs[-1]
         self._vars = {name: number for number, name in enumerate(config.vars)}
         self._items = {name: number for number, name in enumerate(project.items)}
-        self._read = self._names_read() if only_read else {*config.flags, *config.vars, *project.items}
+        read = self._names_read()
+        self.used_items = read & project.items.keys()  # those that some rule or condition asks about
+        if any(self._any_item_matters(spot) for room in project.rooms.values() for spot in room.hotspots):
+            read |= project.items.keys()
+        self._read = read if only_read else {*config.flags, *config.vars, *project.items}
         self._cells = {id(spot): _cells(spot.rect) for room in project.rooms.values() for spot in room.hotspots}
 
     def _names_read(self) -> set[str]:
@@ -124,10 +128,12 @@ class Game:
                     add(rule.conditions)
                     if rule.item:
                         read.add(rule.item)
-                bare = {rule.verb for rule in spot.rules if rule.item is None}
-                if None in bare and bare >= set(project.config.verbs[:-1]):
-                    read.update(project.items)  # any held item reaches a rule that bare hands do not
         return read
+
+    def _any_item_matters(self, spot: Hotspot) -> bool:
+        """Whether holding anything reaches a rule that bare hands do not."""
+        bare = {rule.verb for rule in spot.rules if rule.item is None}
+        return None in bare and bare >= set(self.project.config.verbs[:-1])
 
     # --- conditions and scripts ----------------------------------------------
 
