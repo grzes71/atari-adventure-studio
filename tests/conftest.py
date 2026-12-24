@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from adventure_studio.model import load_project
 from adventure_studio.player import Player
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # windows without a screen
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="aas-tests-")  # settings of the windows
 FIXTURES = Path(__file__).parent / "fixtures"
 
 ROOM = "rooms/pokoj.json"
