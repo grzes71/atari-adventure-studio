@@ -101,7 +101,7 @@ def test_the_tree_lists_the_project(window):
              for n in range(tree.topLevelItemCount())}
     assert found["Lokacje"] == ["pokoj", "sien"] and found["Zestawy znaków"] == ["a"]
     assert found["Sprite'y"] == ["bohater"] and "klucz" in found["Prefaby"]
-    tree.setCurrentItem(tree.topLevelItem(0).child(1))
+    tree.setCurrentItem(tree.topLevelItem(1).child(1))
     assert window.current == ("rooms", "sien") and window.canvas.room == "sien"
 
 

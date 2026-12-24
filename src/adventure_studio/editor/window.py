@@ -23,6 +23,7 @@ from ..preview.wheel import ignore_wheel
 from ..preview.window import PreviewWindow
 from .canvas import RoomCanvas
 from .document import Document
+from .game_view import GameView
 from .games import remember_game
 from .forms import FORMS, MapForm, ObjectForm, RoomForm
 from .layers import LAYERS, NEW_COLORS, cut_prefab, unique
@@ -30,7 +31,7 @@ from .prefab_editor import CharsetView, PrefabView
 from .sprite_view import SpriteView
 from .start import StartDialog, ask_new_game, ask_open_game
 
-KINDS = {"rooms": "Lokacje", "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
+KINDS = {"game": "Gra", "rooms": "Lokacje", "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
 LAYER_NAMES = {"map": "Tło", "objects": "Obiekty", "hotspots": "Hotspoty", "walk": "Strefy ruchu",
                "actors": "Postacie"}
 NEW_WALK = (2, 14, 37, 17)
@@ -62,7 +63,9 @@ class EditorWindow(QMainWindow):
         self.prefab_view.edited.connect(self.apply)
         self.prefab_view.hovered.connect(lambda x, y: self.place_label.setText(f"kolumna {x}, wiersz {y}"))
         self.sprite_view.edited.connect(self.apply)
-        for view in (self.prefab_view, self.charset_view, self.sprite_view):
+        self.game_view = GameView()
+        self.game_view.act.connect(lambda change: self.attempt(change, self.document))
+        for view in (self.prefab_view, self.charset_view, self.sprite_view, self.game_view):
             self.views.addWidget(view)
         self.setCentralWidget(self.views)
 
@@ -266,7 +269,7 @@ class EditorWindow(QMainWindow):
             action.setText(text)
             action.setToolTip(f"{text}: {label}" if label else text)
         self._fill_tree()
-        if self.current and self.current[1] not in document.names(self.current[0]):
+        if self.current and self.current[1] not in self.names_of(self.current[0]):
             self.current = None
         self._show_current()
         self.checker.start()
@@ -293,7 +296,7 @@ class EditorWindow(QMainWindow):
         item = self.tree.currentItem()
         chosen = self.current is not None and item is not None and item.data(0, Qt.UserRole) == self.current
         for action in (self.duplicate_action, self.rename_action, self.delete_action):
-            action.setEnabled(chosen)
+            action.setEnabled(chosen and self.current[0] != "game")
 
     def show_other(self, kind: str | None, name: str) -> None:
         project, like = self.document.project, self.canvas.room
@@ -304,6 +307,9 @@ class EditorWindow(QMainWindow):
         elif kind == "charsets":
             self.charset_view.load(project, name, like)
             self.views.setCurrentWidget(self.charset_view)
+        elif kind == "game":
+            self.game_view.load(self.document, name)
+            self.views.setCurrentWidget(self.game_view)
         elif kind == "sprites":
             self.sprite_view.load(project, name)
             self.views.setCurrentWidget(self.sprite_view)
@@ -334,8 +340,11 @@ class EditorWindow(QMainWindow):
 
     # --- the project tree ----------------------------------------------------
 
+    def names_of(self, kind: str) -> list[str]:
+        return list(self.game_view.pages) if kind == "game" else self.document.names(kind)
+
     def _fill_tree(self) -> None:
-        names = {kind: self.document.names(kind) for kind in KINDS}
+        names = {kind: self.names_of(kind) for kind in KINDS}
         if names == self._names:
             return
         self._names = names
@@ -351,7 +360,7 @@ class EditorWindow(QMainWindow):
                 item.setData(0, Qt.UserRole, (kind, name))
                 if (kind, name) == self.current:
                     self.tree.setCurrentItem(item)
-            top.setExpanded(kind in (open_kinds or {"rooms"}))
+            top.setExpanded(kind in (open_kinds or {"game", "rooms"}))
         self.tree.blockSignals(False)
 
     def _tree_chosen(self, item, _previous) -> None:
@@ -362,12 +371,12 @@ class EditorWindow(QMainWindow):
         self._enable_actions()
 
     def open_element(self, kind: str, name: str) -> None:
-        if name not in self.document.names(kind):
+        if name not in self.names_of(kind):
             return
         self.current = kind, name
         self.tree.blockSignals(True)
         top = self.tree.topLevelItem(list(KINDS).index(kind))
-        self.tree.setCurrentItem(top.child(self.document.names(kind).index(name)))
+        self.tree.setCurrentItem(top.child(self.names_of(kind).index(name)))
         self.tree.blockSignals(False)
         self._show_current()
 

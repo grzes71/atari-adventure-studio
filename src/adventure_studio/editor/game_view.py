@@ -1,0 +1,363 @@
+"""Pages about the whole game: settings, items, flags, variables and texts."""
+
+from __future__ import annotations
+
+from typing import Callable
+
+from PySide6.QtCore import QSignalBlocker, Signal
+from PySide6.QtWidgets import (
+    QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QScrollArea, QSpinBox, QStackedWidget,
+    QVBoxLayout, QWidget,
+)
+
+from ..assets import encode_text
+from ..builder import PANEL_FIELD
+from ..errors import ProjectError
+from ..model import Item
+from ..preview.wheel import ignore_wheel
+from .document import Document
+from .layers import unique
+from .widgets import BAD_FIELD, Choice, NameField, TextField
+
+NOWHERE = "(nigdzie)"
+Act = Callable[[Document], None]
+
+
+def label_problem(text: str) -> str:
+    """Why the text cannot stand in a field of the game's panel; empty when it can."""
+    try:
+        size = len(encode_text(text)) - 1
+    except ProjectError as error:
+        return error.message
+    return "" if text.strip() and size < PANEL_FIELD else f"nazwa musi mieć od 1 do {PANEL_FIELD - 1} znaków"
+
+
+class Page(QWidget):
+    """Changes go out as functions of the document, because the document may refuse them."""
+
+    act = Signal(object)
+
+    def __init__(self):
+        super().__init__()
+        self.document: Document | None = None
+
+    def load(self, document: Document) -> None:
+        self.document = document
+        self.show_document()
+
+    def show_document(self) -> None:
+        raise NotImplementedError
+
+
+class Settings(Page):
+    def __init__(self):
+        super().__init__()
+        self.title = QLineEdit()
+        self.title.textEdited.connect(lambda text: self._set("zmiana tytułu", "title", title=text))
+        self.sprite, self.walk = Choice(), Choice()
+        self.sprite.chosen.connect(self._change_sprite)
+        self.walk.chosen.connect(lambda name: self._set_hero(walk=name))
+        self.start = QLabel(wordWrap=True)
+        form = QFormLayout(self)
+        form.addRow("Tytuł", self.title)
+        form.addRow("Bohater", self.sprite)
+        form.addRow("Animacja chodu", self.walk)
+        form.addRow("Start", self.start)
+        self.verbs = []
+        for number in range(8):
+            verb = NameField()
+            verb.renamed.connect(lambda new, number=number: self._rename_verb(number, new))
+            self.verbs.append(verb)
+            form.addRow(f"Czasownik {number + 1}" + (" (patrz)" if number == 7 else ""), verb)
+        form.addRow(QLabel("Ostatni czasownik działa bez podchodzenia i nie pasuje do reguł dla każdego czasownika.",
+                           wordWrap=True))
+
+    def show_document(self) -> None:
+        project = self.document.project
+        config = project.config
+        if self.title.text() != config.title:
+            self.title.setText(config.title)
+        self.sprite.show_names(list(project.sprites), config.hero.sprite)
+        self.walk.show_names(list(project.sprites.get(config.hero.sprite, {})), config.hero.walk)
+        column, row = config.start.at
+        self.start.setText(f"{config.start.room}, {column}, {row}. Zmienia się go w lokacji, w warstwie „Postacie”.")
+        for field, verb in zip(self.verbs, config.verbs):
+            field.show_name(verb)
+
+    def _set(self, label: str, merge: str, **fields) -> None:
+        self.act.emit(lambda document: document.change(
+            label, {"project.json": document.project.config.model_copy(update=fields)}, merge))
+
+    def _set_hero(self, **fields) -> None:
+        self._set("zmiana bohatera", "", hero=self.document.project.config.hero.model_copy(update=fields))
+
+    def _change_sprite(self, name: str) -> None:
+        animations = list(self.document.project.sprites.get(name, {}))
+        walk = self.document.project.config.hero.walk
+        self._set_hero(sprite=name, walk=walk if walk in animations or not animations else animations[0])
+
+    def _rename_verb(self, number: int, new: str) -> None:
+        def rename(document: Document) -> None:
+            problem = label_problem(new)
+            if problem:
+                raise ProjectError("project.json", new, problem)
+            document.rename_verb(document.project.config.verbs[number], new)
+
+        self.act.emit(rename)
+
+
+class EntryPage(Page):
+    """A list of names and a form for the selected one."""
+
+    kind = ""
+    title = ""
+    new_name = ""
+
+    def __init__(self):
+        super().__init__()
+        self.list = QListWidget()
+        self.list.currentRowChanged.connect(lambda _: self._chosen())
+        self.add, self.delete = QPushButton("Dodaj"), QPushButton("Usuń")
+        self.add.clicked.connect(self._add)
+        self.delete.clicked.connect(lambda: self._change(lambda document, name: document.delete(self.kind, name)))
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.add)
+        buttons.addWidget(self.delete)
+        side = QVBoxLayout()
+        side.addWidget(QLabel(self.title))
+        side.addWidget(self.list)
+        side.addLayout(buttons)
+        self.form = QWidget()
+        self.fields = QFormLayout(self.form)
+        self.name = NameField()
+        self.name.renamed.connect(self._rename)
+        self.fields.addRow("Identyfikator", self.name)
+        self.build_fields()
+        self.uses = QLabel(wordWrap=True)
+        self.fields.addRow("Używane w", self.uses)
+        layout = QHBoxLayout(self)
+        layout.addLayout(side, 1)
+        layout.addWidget(self.form, 2)
+
+    def build_fields(self) -> None:
+        pass
+
+    def show_entry(self, content) -> None:
+        pass
+
+    def new_content(self, name: str):
+        return None
+
+    @property
+    def selected(self) -> str | None:
+        return self.list.currentItem().text() if self.list.currentItem() else None
+
+    def select(self, name: str | None) -> None:
+        names = [self.list.item(n).text() for n in range(self.list.count())]
+        self.list.setCurrentRow(names.index(name) if name in names else -1)
+
+    def show_document(self) -> None:
+        names, current = self.document.names(self.kind), self.selected
+        if names != [self.list.item(n).text() for n in range(self.list.count())]:
+            first = not self.list.count()
+            with QSignalBlocker(self.list):
+                self.list.clear()
+                self.list.addItems(names)
+                self.select(names[0] if first and names else current)
+        self._show()
+
+    def _chosen(self) -> None:
+        self.document.finish_selection(self.kind, self.selected)
+        self._show()
+
+    def _show(self) -> None:
+        name = self.selected
+        self.form.setVisible(name is not None)
+        self.delete.setEnabled(name is not None)
+        if name is not None:
+            self.name.show_name(name)
+            self.uses.setText("\n".join(self.document.uses(self.kind, name)) or "nigdzie")
+            self.show_entry(self.document.content(self.kind, name))
+
+    def _change(self, change: Callable[[Document, str], None]) -> None:
+        name, row = self.selected, self.list.currentRow()
+        if name is None:
+            return
+        self.act.emit(lambda document: change(document, name))
+        if self.selected is None and self.list.count():  # it was deleted
+            self.list.setCurrentRow(min(row, self.list.count() - 1))
+
+    def set_content(self, content, field: str = "") -> None:
+        self._change(lambda document, name: document.set_entry(
+            self.kind, name, content, f"{self.kind}-{name}-{field}"))
+
+    def _add(self) -> None:
+        name = unique(self.new_name, self.document.names(self.kind))
+        self.act.emit(lambda document: document.create(self.kind, name, self.new_content(name)))
+        if name in self.document.names(self.kind):
+            self.select(name)
+            self.name.setFocus()
+            self.name.selectAll()
+
+    def _rename(self, new: str) -> None:
+        old = self.selected
+        if old is None:
+            return
+        self.act.emit(lambda document: document.rename(self.kind, old, new))
+        if new in self.document.names(self.kind):
+            self.select(new)
+        else:
+            self.name.show_name(old)
+
+
+class ItemPage(EntryPage):
+    kind, title, new_name = "items", "Przedmioty", "przedmiot"
+
+    def build_fields(self) -> None:
+        self.label = QLineEdit()
+        self.label.textEdited.connect(lambda text: self._set("name", name=text))
+        self.look, self.start = TextField(), Choice()
+        self.look.edited.connect(lambda: self._set("look", look=self.look.value or None))
+        self.start.chosen.connect(lambda room: self._set("start", start=None if room == NOWHERE else room))
+        self.fields.addRow("Nazwa", self.label)
+        self.fields.addRow("Opis (patrz)", self.look)
+        self.fields.addRow("Na początku w", self.start)
+
+    def new_content(self, name: str) -> Item:
+        return Item(name="Nowy", start=None)
+
+    def show_entry(self, content: Item) -> None:
+        if self.label.text() != content.name:
+            self.label.setText(content.name)
+        problem = label_problem(content.name)
+        self.label.setStyleSheet(BAD_FIELD if problem else "")
+        self.label.setToolTip(problem)
+        self.look.show_value(content.look or "", self.document.project)
+        self.start.show_names([*self.document.names("rooms"), NOWHERE], content.start or NOWHERE)
+
+    def _set(self, field: str, **fields) -> None:
+        content = self.document.content(self.kind, self.selected)
+        data = {"name": content.name, "start": content.start, "look": content.look} | fields
+        self.set_content(Item(**{key: value for key, value in data.items() if key != "look" or value}), field)
+
+
+class FlagPage(EntryPage):
+    kind, title, new_name = "flags", "Flagi (na początku nieustawione)", "flaga"
+
+
+class VariablePage(EntryPage):
+    kind, title, new_name = "vars", "Zmienne (liczby od 0 do 255)", "zmienna"
+
+    def build_fields(self) -> None:
+        self.value = QSpinBox(maximum=255)
+        ignore_wheel(self.value)
+        self.value.valueChanged.connect(lambda value: self.set_content(value, "value"))
+        self.fields.addRow("Na początku", self.value)
+
+    def new_content(self, name: str) -> int:
+        return 0
+
+    def show_entry(self, content: int) -> None:
+        with QSignalBlocker(self.value):
+            self.value.setValue(content)
+
+
+class SharedTextPage(EntryPage):
+    kind, title, new_name = "texts", "Teksty wspólne (w regułach: @identyfikator)", "tekst"
+
+    def build_fields(self) -> None:
+        self.text = TextField()
+        self.text.edited.connect(lambda: self.set_content(self.text.value, "text"))
+        self.fields.addRow("Tekst", self.text)
+
+    def new_content(self, name: str) -> str:
+        return "Nowy tekst."
+
+    def show_entry(self, content: str) -> None:
+        self.text.show_value(content, self.document.project)
+
+
+class Pages(Page):
+    """Several pages side by side."""
+
+    def _join(self, *pages: Page) -> None:
+        layout = QHBoxLayout(self)
+        self.pages = pages
+        for page in pages:
+            page.act.connect(self.act)
+            layout.addWidget(page)
+
+    def show_document(self) -> None:
+        for page in self.pages:
+            page.load(self.document)
+
+
+class NamePage(Pages):
+    def __init__(self):
+        super().__init__()
+        self.flags, self.vars = FlagPage(), VariablePage()
+        self._join(self.flags, self.vars)
+
+
+class DefaultTexts(Page):
+    """What the hero says when no rule fits."""
+
+    def __init__(self):
+        super().__init__()
+        self.fields: dict[str, TextField] = {}
+        self._layout = QVBoxLayout(self)
+        self._layout.addWidget(QLabel("Odpowiedzi, gdy nie pasuje żadna reguła"))
+        area = QScrollArea(widgetResizable=True)
+        self._layout.addWidget(area)
+        inside = QWidget()
+        self._form = QFormLayout(inside)
+        area.setWidget(inside)
+
+    def show_document(self) -> None:
+        project = self.document.project
+        if list(self.fields) != project.config.verbs:
+            while self._form.rowCount():
+                self._form.removeRow(0)
+            self.fields = {}
+            for verb in project.config.verbs:
+                field = self.fields[verb] = TextField()
+                field.edited.connect(lambda verb=verb, field=field: self._set(verb, field.value))
+                self._form.addRow(verb, field)
+        for verb, field in self.fields.items():
+            field.show_value(project.texts.defaults.get(verb, ""), project)
+
+    def _set(self, verb: str, text: str) -> None:
+        def change(document: Document) -> None:
+            texts = document.project.texts
+            changed = texts.model_copy(update={"defaults": texts.defaults | {verb: text}})
+            document.change(f"zmiana odpowiedzi: {verb}", {"texts.json": changed}, f"default-{verb}")
+
+        self.act.emit(change)
+
+
+class TextPage(Pages):
+    def __init__(self):
+        super().__init__()
+        default_texts, self.shared = DefaultTexts(), SharedTextPage()
+        self._join(default_texts, self.shared)
+        self._default_texts = default_texts
+
+    @property
+    def defaults(self) -> dict[str, TextField]:
+        return self._default_texts.fields
+
+
+class GameView(QStackedWidget):
+    act = Signal(object)
+
+    def __init__(self):
+        super().__init__()
+        self.pages: dict[str, Page] = {
+            "Ustawienia": Settings(), "Przedmioty": ItemPage(), "Flagi i zmienne": NamePage(), "Teksty": TextPage()}
+        for page in self.pages.values():
+            page.act.connect(self.act)
+            self.addWidget(page)
+
+    def load(self, document: Document, title: str) -> None:
+        self.setCurrentWidget(self.pages[title])
+        self.pages[title].load(document)

@@ -12,11 +12,10 @@ from PySide6.QtWidgets import (
 from ..model import MAX_STATES, ObjectState, Project, Room
 from .images import prefab_icon
 from .layers import LAYERS, Changes, usable_prefabs
-from .widgets import Choice, ColorButton, ConditionList, describe
+from .widgets import BAD_FIELD, Choice, ColorButton, ConditionList, describe
 
 HIDDEN = "(ukryty)"
 FACING = {"left": "w lewo", "right": "w prawo"}
-BAD_FIELD = "border: 2px solid #c1121f;"
 
 
 def _place(rect: tuple[int, ...]) -> str:

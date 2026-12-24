@@ -5,13 +5,17 @@ from __future__ import annotations
 from PySide6.QtCore import QSignalBlocker, QSize, Qt, Signal
 from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QHBoxLayout, QLabel, QPushButton, QSpinBox, QToolButton, QVBoxLayout, QWidget,
+    QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox,
+    QToolButton, QVBoxLayout, QWidget,
 )
 
+from ..assets import NEWLINE, PAGE, TEXT_LINES, TEXT_WIDTH, encode_text
+from ..errors import ProjectError
 from ..model import Condition, Project
 from ..preview.wheel import ignore_wheel
 from .images import color_of
 
+BAD_FIELD = "border: 2px solid #c1121f;"
 CONDITIONS = {
     "flag": "flaga ustawiona", "not_flag": "flaga nieustawiona", "var_eq": "zmienna równa",
     "var_gt": "zmienna większa niż", "has_item": "przedmiot w ekwipunku", "item_here": "przedmiot w lokacji",
@@ -221,3 +225,117 @@ class ColorButton(QPushButton):
         grid.chosen.connect(self.chosen)
         grid.chosen.connect(dialog.accept)
         dialog.exec()
+
+
+class NameField(QLineEdit):
+    """A name that changes when it is ready, not at every letter."""
+
+    renamed = Signal(str)
+
+    def __init__(self):
+        super().__init__()
+        self.shown = ""
+        self.editingFinished.connect(self._finish)
+
+    def show_name(self, name: str) -> None:
+        self.shown = name
+        if self.text() != name:
+            self.setText(name)
+
+    def _finish(self) -> None:
+        text = self.text()
+        if text != self.shown:
+            self.setText(self.shown)  # it stays when the new name is refused
+            self.renamed.emit(text)
+
+
+def lines_text(count: int, one: str, few: str, many: str) -> str:
+    """A Polish noun after a number."""
+    if count == 1:
+        return f"1 {one}"
+    return f"{count} {few if count % 10 in (2, 3, 4) and count % 100 not in (12, 13, 14) else many}"
+
+
+class _TextEdit(QPlainTextEdit):
+    def __init__(self, rows: int):
+        super().__init__(tabChangesFocus=True)
+        self.setFixedHeight(self.fontMetrics().lineSpacing() * rows + 14)
+
+
+class TextField(QWidget):
+    """A text of the game: how much room it takes and what cannot be shown."""
+
+    edited = Signal()
+
+    def __init__(self, lines: int = TEXT_LINES, single: bool = False):
+        super().__init__()
+        self.lines, self.single = lines, single
+        self.project: Project | None = None
+        self.edit = QLineEdit() if single else _TextEdit(min(lines, 4))
+        self.info = QLabel(wordWrap=True)
+        self.shared_menu = QMenu(self)
+        self.shared_menu.aboutToShow.connect(self._fill_menu)
+        shared = QToolButton(text="@", toolTip="Wstaw tekst wspólny", popupMode=QToolButton.InstantPopup)
+        shared.setMenu(self.shared_menu)
+        below = QHBoxLayout()
+        below.addWidget(self.info, 1)
+        below.addWidget(shared)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(2)
+        layout.addWidget(self.edit)
+        layout.addLayout(below)
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        self.edit.textChanged.connect(self._typed)
+
+    @property
+    def value(self) -> str:
+        return self.edit.text() if self.single else self.edit.toPlainText()
+
+    def show_value(self, text: str, project: Project) -> None:
+        self.project = project
+        if self.value != text:
+            with QSignalBlocker(self.edit):
+                self.edit.setText(text) if self.single else self.edit.setPlainText(text)
+        self._describe()
+
+    def _typed(self) -> None:
+        self._describe()
+        self.edited.emit()
+
+    def _describe(self) -> None:
+        try:
+            text, good = self._size(), True
+        except ProjectError as error:
+            text, good = error.message, False
+        self.info.setText(text)
+        self.edit.setStyleSheet("" if good else BAD_FIELD)
+
+    def _size(self) -> str:
+        text = self.value
+        if text.startswith("@"):
+            if text[1:] not in self.project.texts.shared:
+                raise ProjectError("", text, f"brak tekstu wspólnego {text[1:]}")
+            return f"wspólny tekst: {self.project.texts.shared[text[1:]]}"
+        encoded = encode_text(text, lines=self.lines)
+        lines = 1 + encoded.count(NEWLINE) + encoded.count(PAGE)
+        if self.single:
+            if lines > 1:
+                raise ProjectError("", text, "tekst musi zmieścić się w jednym wierszu")
+            return f"{len(encoded) - 1} z {TEXT_WIDTH} znaków"
+        if lines <= self.lines:
+            return f"{lines} z {self.lines} wierszy"
+        pages = 1 + encoded.count(PAGE)
+        return (f"{lines_text(lines, 'wiersz', 'wiersze', 'wierszy')}, "
+                f"{lines_text(pages, 'strona', 'strony', 'stron')} po {self.lines}")
+
+    def _fill_menu(self) -> None:
+        self.shared_menu.clear()
+        for name, text in self.project.texts.shared.items():
+            action = self.shared_menu.addAction(f"{name}: {text[:40]}")
+            action.triggered.connect(lambda _=False, name=name: self._use_shared(name))
+        if not self.project.texts.shared:
+            self.shared_menu.addAction("Teksty wspólne dodaje się w „Gra” → „Teksty”").setEnabled(False)
+
+    def _use_shared(self, name: str) -> None:
+        self.edit.setText(f"@{name}") if self.single else self.edit.setPlainText(f"@{name}")
