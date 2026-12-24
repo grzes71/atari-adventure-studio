@@ -119,3 +119,21 @@ def test_npc_stands_in_its_place(start):
     assert player.emu.peek(0xA600 + top, 24) == first
     assert player.emu.peek(0xA700 + top, 24) == second
     assert player.emu.peek(0x2C2, 2) == bytes([246, 250])
+
+
+def test_animation_in_fewer_colors_leaves_no_old_pixels(play, mini):
+    def one_color(data):
+        for sprite in data["sprites"]:
+            if sprite["description"] == "jump-right":
+                for frame in sprite["frames"]:
+                    frame["pixels"] = [row.replace("2", "1").replace("3", "1") for row in frame["pixels"]]
+
+    edit_json(mini / "sprites/bohater.sprite.json", one_color)
+    player = play(do=[{"set_flag": "ok"}, {"anim": {"actor": 0, "anim": "jump-right"}}])
+    assert any(player.emu.peek(0xA500, 256))
+    player.verb("Otwórz")
+    player.hotspot("drzwi")
+    player.run_until(lambda: player.flag("ok"))
+    player.emu.frame(3)
+    assert player.state("MODE") != abi.MODE["IDLE"]
+    assert not any(player.emu.peek(0xA500, 256))

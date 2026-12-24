@@ -127,3 +127,13 @@ def test_verb_of_two_words_is_shown_whole(mini):
         player.wait_idle()
         player.move_to(*player.hotspot_center("drzwi"))
         assert player.read_panel()[0].split() == ["Idź", "do", "Drzwi"]
+
+
+@pytest.mark.parametrize("up_or_down", [-1, 1])
+def test_diagonal_tap_goes_to_the_side_it_points_to(player, up_or_down):
+    player.move_to(80, 100)
+    player.tap(1, up_or_down)
+    assert player.state("CUR_X") > 80
+    player.move_to(80, 100)
+    player.tap(-1, up_or_down)
+    assert player.state("CUR_X") < 80

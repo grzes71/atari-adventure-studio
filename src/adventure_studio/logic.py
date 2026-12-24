@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import deque
 
 from . import abi
-from .assets import NEWLINE, PAGE, encode_text, object_tiles
+from .assets import NEWLINE, PAGE, TEXT_LINES, encode_text, object_tiles
 from .errors import ProjectError
 from .model import Action, Condition, Project, walk_actions
 
@@ -120,9 +120,14 @@ class RoomCompiler:
             self.data += data
         return self.placed[data]
 
-    def text(self, text: str, lines: int = 6, single: bool = False, file: str = "") -> int:
+    def text(self, text: str, lines: int = TEXT_LINES, single: bool = False, file: str = "") -> int:
         if text.startswith("@"):
-            return shared_text_id(text, self.project)
+            shared = self.project.texts.shared
+            if text[1:] not in shared:
+                raise ProjectError(file or self.file, text, "brak takiego tekstu w texts.json")
+            if not single and lines == TEXT_LINES:
+                return shared_text_id(text, self.project)
+            text = shared[text[1:]]  # needs another layout, so the room gets its own copy
         encoded = encode_text(text, lines=lines, file=file or self.file)
         if single and (NEWLINE in encoded or PAGE in encoded):
             raise ProjectError(file or self.file, text, "tekst musi zmieścić się w jednym wierszu (38 znaków)")
@@ -233,8 +238,17 @@ class RoomCompiler:
 
     def _objects(self) -> int:
         out = bytearray([len(self.room.objects)])
+        placed = []
         for obj in self.room.objects:
             rect, tiles = object_tiles(obj, self.name, self.project)
+            x, y, width, height = rect
+            for other, (left, top, columns, rows) in placed:
+                if x < left + columns and left < x + width and y < top + rows and top < y + height:
+                    # hiding one of them would also erase the other
+                    raise ProjectError(
+                        self.file, obj.id, f"obiekt zachodzi na {other}; zrób z nich jeden obiekt o kilku stanach"
+                    )
+            placed.append((obj.id, rect))
             conditions = [self.conditions(state.conditions) for state in obj.states]
             conditions += [0] * (len(tiles) - len(conditions))
             out += bytes([*rect, len(tiles)])

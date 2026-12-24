@@ -153,3 +153,12 @@ def test_holding_the_button_does_not_skip_pages(talk):
     player.emu.frame(100)
     assert player.state("MODE") == abi.MODE["DIALOG"] and panel(player)[0] == "Trzeci wiersz."
     player.emu.joystick(0, 0, False)
+
+
+def test_shared_text_in_a_node_leaves_room_for_options(talk, mini):
+    edit_json(mini / "texts.json", lambda t: t["shared"].update(dluga=TWO_PAGES))
+    player = talk({"a": {"text": "@dluga", "options": [option("Pa.")]}})
+    assert panel(player)[:3] == ["Pierwszy wiersz.", "Drugi wiersz.", ""]
+    player.click()
+    player.emu.frame(3)
+    assert panel(player)[:3] == ["Trzeci wiersz.", "", "Pa."]

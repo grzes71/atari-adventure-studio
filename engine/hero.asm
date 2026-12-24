@@ -119,8 +119,13 @@ planes  dta 0
         lda ANIM_HEIGHT,y
         ldy new
         cmp ANIM_HEIGHT,y
+        bne wipe
+        ldy actor_anim,x
+        lda ANIM_PLANES,y
+        ldy new
+        cmp ANIM_PLANES,y
         beq set
-        jsr first_player
+wipe    jsr first_player
         tya
         clc
         adc #>PLAYER0

@@ -157,3 +157,22 @@ def test_inc_file_lists_every_constant(tmp_path):
     abi.write_inc(tmp_path / "abi.inc")
     text = (tmp_path / "abi.inc").read_text()
     assert "HERO_X = $A0A1\n" in text and "OP_GOTO_ROOM = $0D\n" in text and "COND_ITEM_HERE = $06\n" in text
+
+
+def test_overlapping_objects_are_rejected(mini):
+    def table_with_a_key(room):
+        room["objects"] = [{"id": "stol", "at": [4, 10], "states": [{"prefab": "drzwi_zamkniete"}]},
+                           {"id": "drobiazg", "at": [6, 13], "states": [{"prefab": "klucz"}]}]
+
+    edit_json(mini / "rooms/pokoj.json", table_with_a_key)
+    with pytest.raises(ProjectError, match="stol") as caught:
+        compile_room("pokoj", load_project(mini))
+    assert caught.value.item == "drobiazg"
+
+
+@pytest.mark.parametrize("text", ["@nie_ma", "@dlugi"])
+def test_shared_text_as_a_hotspot_name_is_checked(mini, text):
+    edit_json(mini / "texts.json", lambda t: t["shared"].update(dlugi="Dwa\nwiersze"))
+    edit_json(mini / "rooms/pokoj.json", lambda r: r["hotspots"][0].update(name=text))
+    with pytest.raises(ProjectError):
+        compile_room("pokoj", load_project(mini))

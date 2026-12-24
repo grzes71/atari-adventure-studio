@@ -338,6 +338,20 @@ class _Checker:
         for name, dialog in p.dialogs.items():
             self.file = f"dialogs/{name}.json"
             self.dialog(dialog)
+        for name in p.dialogs:
+            self.dialog_cycle(name, [])
+
+    def dialog_cycle(self, name: str, path: list[str]) -> None:
+        """Each dialog started inside another one takes engine stack until both end."""
+        if name in path:
+            self.file = f"dialogs/{path[-1]}.json"
+            loop = " → ".join([*path[path.index(name):], name])
+            self.fail(name, f"dialogi uruchamiają się w kółko: {loop}; połącz je w jeden i użyj next")
+        for node in self.p.dialogs[name].nodes.values():
+            for option in node.options:
+                for action in walk_actions(option.actions):
+                    if action.dialog:
+                        self.dialog_cycle(action.dialog, [*path, name])
 
     def text(self, text: str) -> None:
         if text.startswith("@") and text[1:] not in self.p.texts.shared:
@@ -444,7 +458,9 @@ class _Checker:
                     if npc is None:
                         self.fail("anim", f"w lokacji nie ma postaci {value.actor}")
                     sprite = npc.sprite
-                self.animation(sprite, value.anim)
+                animation = self.animation(sprite, value.anim)
+                if value.actor and animation.two_players and len(p.rooms[room].npcs) > 1:
+                    self.fail(value.anim, "postać w 3 kolorach musi być jedynym NPC w lokacji")
 
 
 def walk_actions(actions: list[Action]) -> Iterator[Action]:

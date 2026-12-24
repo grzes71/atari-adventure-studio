@@ -217,9 +217,14 @@ consider
         eor tmp
         bmi reject
         lda target_x
+        pha
+        lda direction           ; Z = right, also when pushed diagonally
+        and #RIGHT
+        eor #RIGHT
+        tay
+        pla
         ldx CUR_X
-        ldy direction
-        cpy #RIGHT
+        cpy #0
         jsr along
         bcc reject
         lda target_y

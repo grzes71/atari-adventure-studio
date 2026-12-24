@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from adventure_studio.model import ProjectError, load_project
@@ -86,3 +88,56 @@ def test_charset_must_have_1024_bytes(mini):
     with pytest.raises(ProjectError) as caught:
         load_project(mini)
     assert caught.value.file == "charsets/a.fnt"
+
+
+def add_dialog(mini, name, *targets):
+    options = [{"text": target, "do": [{"if": [], "then": [{"dialog": target}]}]} for target in targets]
+    data = {"room": "pokoj", "start": "a", "nodes": {"a": {"text": "Tak?", "options": options}}}
+    (mini / f"dialogs/{name}.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_dialogs_that_start_each_other_are_rejected(mini):
+    add_dialog(mini, "temat", "powrot")
+    add_dialog(mini, "powrot", "temat")
+    with pytest.raises(ProjectError, match="w kółko") as caught:
+        load_project(mini)
+    assert caught.value.file.startswith("dialogs/")
+
+
+def test_two_dialogs_may_start_the_same_one(mini):
+    add_dialog(mini, "a", "b", "c")
+    add_dialog(mini, "b", "c")
+    add_dialog(mini, "c")
+    load_project(mini)
+
+
+def test_three_color_animation_needs_the_npc_to_be_alone(mini):
+    def flatten(data):
+        for sprite in data["sprites"]:
+            if sprite["description"] == "fall":
+                for frame in sprite["frames"]:
+                    frame["pixels"] = [row.replace("2", "1").replace("3", "1") for row in frame["pixels"]]
+
+    def two_npcs(room):
+        room["npcs"] = [{"actor": n, "sprite": "bohater", "anim": "fall", "at": [10 * n, 15]} for n in (1, 2)]
+
+    edit_json(mini / "sprites/bohater.sprite.json", flatten)
+    edit_json(mini / "rooms/pokoj.json", two_npcs)
+    load_project(mini)
+    edit_json(mini / "rooms/pokoj.json", lambda r: r.update(on_enter=[{"anim": {"actor": 1, "anim": "up-down"}}]))
+    with pytest.raises(ProjectError, match="3 kolorach"):
+        load_project(mini)
+
+
+@pytest.mark.parametrize("change", [{"color": 300}, {"color2": -1}, {"frames": 128}])
+def test_sprite_out_of_range_is_a_project_error(mini, change):
+    def spoil(data):
+        sprite = data["sprites"][0]
+        sprite.update(change)
+        if "frames" in change:
+            sprite["frames"] = [{"pixels": ["0" * 8] * sprite["height"]}] * change["frames"]
+
+    edit_json(mini / "sprites/bohater.sprite.json", spoil)
+    with pytest.raises(ProjectError) as caught:
+        load_project(mini)
+    assert caught.value.item == "fall"

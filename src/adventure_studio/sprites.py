@@ -9,6 +9,7 @@ from pathlib import Path
 from .errors import ProjectError
 
 MAX_HEIGHT = 32
+MAX_FRAMES = 127  # the engine doubles the frame number in one byte
 
 
 @dataclass(frozen=True)
@@ -46,11 +47,16 @@ def _animation(raw: dict) -> Animation:
         frames.append((_plane(rows, 0), _plane(rows, 1)))
     if not frames:
         raise ValueError("animacja nie ma klatek")
+    if len(frames) > MAX_FRAMES:
+        raise ValueError(f"{len(frames)} klatek; limit to {MAX_FRAMES}")
     duration = raw["animation"]["frame_duration"]
     if not 1 <= duration <= 255:
         raise ValueError(f"czas klatki {duration} poza zakresem 1–255")
     color = raw["color"]
-    return Animation(raw["description"], duration, raw["animation"]["loop"], color, raw.get("color2", color), frames)
+    color2 = raw.get("color2", color)
+    if not (0 <= color <= 255 and 0 <= color2 <= 255):
+        raise ValueError(f"kolory {color} i {color2}; dozwolone 0–255")
+    return Animation(raw["description"], duration, raw["animation"]["loop"], color, color2, frames)
 
 
 def load_sprites(path: Path, label: str | None = None) -> dict[str, Animation]:
