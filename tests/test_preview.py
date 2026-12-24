@@ -75,10 +75,15 @@ def test_starts_in_the_chosen_room(session):
 
 def test_short_press_reaches_the_game(session):
     run_until(session, idle)
+    session.keys.press("down")  # to the floor
+    for _ in range(40):
+        session.step()
+    session.keys.release("down")
+    session.step()
+    x = session.state.hero[0]
     session.keys.press("fire")
     session.keys.release("fire")
-    x = session.state.hero[0]
-    run_until(session, lambda state: state.hero[0] != x)  # the cursor starts over the floor
+    run_until(session, lambda state: state.hero[0] != x)
 
 
 def test_release_all_stops_the_cursor(session):
