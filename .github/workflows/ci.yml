@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  packages:
+    name: Pakiety
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Gotowe narzędzia
+        id: tools
+        uses: actions/cache@v6
+        with:
+          path: .tools
+          key: tools-ubuntu-24.04-${{ hashFiles('tools/build_*.sh') }}
+      - name: Zbuduj MADS i emulator
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends autoconf automake fp-compiler fp-units-win-rtl-3.2.2 \
+            fp-units-win-base-3.2.2 gcc-mingw-w64-x86-64
+          tools/build_mads.sh
+          tools/build_libatari800.sh
+          tools/build_windows_tools.sh
+      - name: Zbuduj pakiety
+        run: |
+          AAS_PLATFORM=linux python -m pip wheel --no-deps -w dist .
+          AAS_PLATFORM=windows python -m pip wheel --no-deps -w dist .
+          tools/package_windows.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: dist/
+          if-no-files-found: error
+
+  test:
+    name: Testy (${{ matrix.os }})
+    needs: packages
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: dist
+      - name: Biblioteki systemu
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 \
+            libportaudio2
+      - name: Zainstaluj pakiet
+        run: python -m pip install dist/*${{ runner.os == 'Windows' && 'win_amd64' || 'linux_x86_64' }}.whl "pytest>=9,<10" "pytest-xdist>=3.6"
+      - name: Uruchom program z pakietu i z paczki .zip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Expand-Archive dist/atari-adventure-studio-win64.zip "$env:RUNNER_TEMP/zip ąę"
+          $game = (Resolve-Path examples/wieza).Path
+          foreach ($program in (Get-Command atari-adventure-studio).Source,
+                               "$env:RUNNER_TEMP/zip ąę/atari-adventure-studio/Atari Adventure Studio.exe") {
+            Start-Process $program -ArgumentList "`"$game`""
+            $title = ""
+            foreach ($second in 1..60) {
+              Start-Sleep 1
+              $window = Get-Process pythonw -ErrorAction SilentlyContinue | Where-Object MainWindowTitle
+              if ($window) { $title = @($window)[0].MainWindowTitle; break }
+            }
+            Get-Process pythonw -ErrorAction SilentlyContinue | Stop-Process -Force
+            Write-Host "$program -> '$title'"
+            if ($title -notlike "*edytor*") { throw "Nie pojawiło się okno edytora" }
+          }
+      - name: Testy zainstalowanego pakietu
+        run: python -m pytest -n auto -o pythonpath=
+
+  release:
+    name: Wydanie
+    # A new version number in pyproject.toml, once it is on main, becomes a release.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: dist
+      - name: Opublikuj, jeśli tej wersji jeszcze nie ma
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "Wersja $version jest już wydana."
+            exit 0
+          fi
+          {
+            echo "**Windows i Linux, z Pythonem 3.11 lub nowszym:** zainstaluj pakiet \`.whl\` dla swojego systemu i uruchom \`atari-adventure-studio\`:"
+            echo
+            echo '```'
+            for wheel in dist/*.whl; do
+              echo "pip install https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/$(basename "$wheel")"
+            done
+            echo '```'
+            echo
+            echo "**Windows bez Pythona:** rozpakuj całość \`atari-adventure-studio-win64.zip\` i uruchom \`Atari Adventure Studio.exe\`."
+          } > notes.md
+          gh release create "v$version" dist/* --target "$GITHUB_SHA" --title "Atari Adventure Studio $version" \
+            --notes-file notes.md --generate-notes

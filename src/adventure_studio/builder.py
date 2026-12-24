@@ -12,10 +12,12 @@ from . import abi
 from .assets import encode_sound, encode_text, render_map, zx0_pack, zx0_unpack
 from .emulator import find_mads
 from .errors import ProjectError
-from .logic import PANEL_FIELD, compile_room, panel_label, shared_text_id, shared_texts, used_animations, used_sounds, verb_center, verb_columns
+from .logic import (
+    PANEL_FIELD, compile_room, panel_label, shared_text_id, shared_texts, used_animations, used_sounds, verb_center,
+    verb_columns,
+)
 from .model import Place, Project, load_project
-
-ENGINE_DIR = Path(__file__).resolve().parents[2] / "engine"
+from .paths import ENGINE
 
 
 @dataclass(frozen=True)
@@ -146,7 +148,7 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
         ("VERB_X", lambda row, column: verb_center(columns[column])),
     ):
         data.table(name, bytes(value(*places[verb]) for verb in range(abi.VERB_COUNT)))
-    data.table("FONT_PACKED", pack((ENGINE_DIR / "font.fnt").read_bytes()))
+    data.table("FONT_PACKED", pack((ENGINE / "font.fnt").read_bytes()))
     data.pointers("SHARED", [data.add(encode_text(text, file="texts.json")) for text in texts])
 
     data.symbols["ITEM_COUNT"] = len(items)
@@ -228,7 +230,7 @@ def read_labels(path: Path) -> dict[str, int]:
 def assemble(source: str, out: Path) -> None:
     """Assemble a file of the engine; makes game.xex and labels.txt in `out`."""
     # MADS opens files through the ANSI API on Windows: give it only plain relative names.
-    shutil.copytree(ENGINE_DIR, out / "engine", dirs_exist_ok=True)
+    shutil.copytree(ENGINE, out / "engine", dirs_exist_ok=True)
     run = subprocess.run(
         [find_mads(), f"engine/{source}", "-c", "-i:.", "-i:engine",
          "-o:game.xex", "-t:labels.txt", "-l:listing.txt"],

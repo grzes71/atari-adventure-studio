@@ -13,4 +13,4 @@ git checkout -q FETCH_HEAD
 mkdir "$work/out"
 fpc -Mdelphi -O3 "-FE$work/out" mads.pas
 mv "$work/out/mads" "$root/.tools/mads"
-"$root/.tools/mads" | head -1
+{ "$root/.tools/mads" || true; } | head -1          # without arguments it shows its version and fails

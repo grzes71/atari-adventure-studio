@@ -1,4 +1,4 @@
-"""Command line: aas build, check, preview and edit."""
+"""Command line: aas build, check, preview and edit; without a command the editor."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from .errors import ProjectError
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aas", description="Atari Adventure Studio")
-    commands = parser.add_subparsers(dest="command", required=True)
+    commands = parser.add_subparsers(dest="command")
     build_command = commands.add_parser("build", help="zbuduj plik .xex z katalogu projektu")
     build_command.add_argument("project", type=Path)
     build_command.add_argument("--under-rom", action="store_true",
@@ -26,10 +26,10 @@ def main(argv: list[str] | None = None) -> int:
     edit_command = commands.add_parser("edit", help="otwórz edytor ekranów")
     edit_command.add_argument("project", type=Path, nargs="?", help="bez katalogu: lista gier")
     args = parser.parse_args(argv)
-    if args.command == "edit":
+    if args.command in (None, "edit"):
         from .editor.window import run as run_editor
 
-        return run_editor(args.project)
+        return run_editor(getattr(args, "project", None))
     if args.command == "preview":
         from .preview.session import Session
         from .preview.window import run
