@@ -7,7 +7,7 @@ Z gry zapisanej w plikach JSON powstaje plik `.xex`, a okno podglądu uruchamia 
 ![Przykładowa gra „Wieża”](docs/images/wieza.png)
 
 - [Specyfikacja](docs/superpowers/specs/2026-12-24-atari-adventure-studio-design.md)
-- Plany: [etap 1](docs/superpowers/plans/2026-12-24-etap-1-grywalny-wycinek.md), [etap 2](docs/superpowers/plans/2026-12-24-etap-2-podglad.md)
+- Plany: [etap 1](docs/superpowers/plans/2026-12-24-etap-1-grywalny-wycinek.md), [etap 2](docs/superpowers/plans/2026-12-24-etap-2-podglad.md), [etap 3](docs/superpowers/plans/2026-12-24-etap-3-edytor-ekranow.md)
 
 ## Windows
 
