@@ -10,7 +10,8 @@ from typing import Iterator
 from pydantic import BaseModel
 
 from ..errors import ProjectError
-from ..model import Project, assemble, file_name, project_files, read_file, read_files
+from ..logic import MAX_SHARED_TEXTS
+from ..model import MAX_FLAGS, MAX_ITEMS, MAX_VARS, Project, assemble, file_name, project_files, read_file, read_files
 from ..problems import find_problems
 from ..writer import save_file, to_json
 
@@ -22,8 +23,24 @@ NAME_FIELDS = {
     "prefabs": {"prefab"},
     "charsets": {"charset", "charset_a", "charset_b"},
     "sprites": {"sprite"},
+    "dialogs": {"dialog"},
+    "flags": {"flag", "not_flag", "set_flag", "clear_flag"},
+    "vars": {"var_eq", "var_gt", "set_var", "add_var"},  # pairs of a name and a number
+    "items": {"item", "has_item", "item_here", "take", "drop", "remove_item"},
+    "texts": {"say", "end_game", "text", "look"},  # with @ before the name
+    "verbs": {"verb"},
 }
-KIND_NAMES = {"rooms": "lokacja", "prefabs": "prefab", "charsets": "zestaw znaków", "sprites": "plik sprite'ów"}
+KIND_NAMES = {
+    "rooms": "lokacja", "prefabs": "prefab", "charsets": "zestaw znaków", "sprites": "plik sprite'ów",
+    "dialogs": "dialog", "flags": "flaga", "vars": "zmienna", "items": "przedmiot", "texts": "tekst",
+}
+# Kinds that are entries of one file: the file, the place in it (empty: the whole file) and the limit.
+ENTRIES = {
+    "flags": ("project.json", "flags", MAX_FLAGS),
+    "vars": ("project.json", "vars", MAX_VARS),
+    "items": ("items.json", "", MAX_ITEMS),
+    "texts": ("texts.json", "shared", MAX_SHARED_TEXTS),
+}
 RESERVED = {"con", "nul", "aux", "prn"} | {f"{port}{n}" for port in ("com", "lpt") for n in range(1, 10)}
 
 
@@ -189,53 +206,144 @@ class Document:
 
     # --- names ---------------------------------------------------------------
 
-    def names(self, kind: str) -> list[str]:
-        return list(getattr(self.project, kind))
+    def _entries(self, kind: str) -> list[str] | dict:
+        project = self.project
+        return {"flags": project.config.flags, "vars": project.config.vars, "items": project.items,
+                "texts": project.texts.shared}[kind]
 
-    def content(self, kind: str, name: str) -> BaseModel | bytes:
+    def names(self, kind: str) -> list[str]:
+        return list(self._entries(kind) if kind in ENTRIES else getattr(self.project, kind))
+
+    def content(self, kind: str, name: str) -> BaseModel | bytes | int | str | None:
+        if kind in ENTRIES:
+            entries = self._entries(kind)
+            return entries[name] if isinstance(entries, dict) else None
         return self._files[file_name(kind, name)]
 
-    def check_name(self, kind: str, name: str) -> None:
-        file = file_name(kind, name)
-        if not re.fullmatch(r"[a-z0-9_]{1,40}", name):
-            raise ProjectError(file, name, "nazwa może mieć małe litery a–z, cyfry i znak _, najwyżej 40 znaków")
-        if name in RESERVED:
-            raise ProjectError(file, name, "tej nazwy nie wolno używać w systemie Windows")
-        if name in self.names(kind):
-            raise ProjectError(file, name, "taka nazwa już istnieje")
+    @staticmethod
+    def _home(kind: str, name: str) -> str:
+        """The file in which the name is defined."""
+        return ENTRIES[kind][0] if kind in ENTRIES else file_name(kind, name)
 
-    def create(self, kind: str, name: str, content: BaseModel | bytes) -> None:
+    def check_name(self, kind: str, name: str) -> None:
+        file = self._home(kind, name)
+        _check_name(file, name, self.names(kind))
+        if kind not in ENTRIES and name in RESERVED:
+            raise ProjectError(file, name, "tej nazwy nie wolno używać w systemie Windows")
+
+    def with_new(self, kind: str, name: str, content) -> dict[str, Content]:
+        """The files changed by adding the name; a flag has no content."""
         self.check_name(kind, name)
-        self.change(f"dodanie: {KIND_NAMES[kind]} {name}", {file_name(kind, name): content})
+        if kind not in ENTRIES:
+            return {file_name(kind, name): content}
+        file, _, limit = ENTRIES[kind]
+        if len(self.names(kind)) >= limit:
+            raise ProjectError(file, name, f"nie można dodać: limit to {limit}")
+        return self._with_entries(kind, lambda entries: _put_entry(entries, name, content))
+
+    def _with_entries(self, kind: str, change) -> dict[str, Content]:
+        file, place, _ = ENTRIES[kind]
+        data = _dump(self._files[file])
+        change(data.setdefault(place, [] if kind == "flags" else {}) if place else data)
+        return {file: type(self._files[file]).model_validate(data)}
+
+    def create(self, kind: str, name: str, content) -> None:
+        self.change(f"dodanie: {KIND_NAMES[kind]} {name}", self.with_new(kind, name, content))
+
+    def set_entry(self, kind: str, name: str, content, merge: str | None = None) -> None:
+        self.change(f"zmiana: {KIND_NAMES[kind]} {name}",
+                    self._with_entries(kind, lambda entries: _put_entry(entries, name, content)), merge)
 
     def uses(self, kind: str, name: str) -> list[str]:
         """The places that refer to the name: a file and, in a room, the element."""
         return [f"{file}: {element}" if element else file
                 for file, content in self._files.items() if isinstance(content, BaseModel)
-                for element in dict.fromkeys(_uses(_dump(content), _fields(kind, file), name, ""))]
+                for element in dict.fromkeys(
+                    _uses(_dump(content), _fields(kind, file), _reference(kind, name), "", file == "items.json"))]
 
     def delete(self, kind: str, name: str) -> None:
-        own = file_name(kind, name)
+        own = self._home(kind, name)
         uses = [use for use in self.uses(kind, name) if use.partition(": ")[0] != own]
         if uses:
-            raise ProjectError(file_name(kind, name), name, "nie można usunąć, bo używają tego: " + "; ".join(uses))
-        self.change(f"usunięcie: {KIND_NAMES[kind]} {name}", {file_name(kind, name): None})
+            raise ProjectError(own, name, "nie można usunąć, bo używają tego: " + "; ".join(uses))
+        files = {own: None}
+        if kind in ENTRIES:
+            files = self._with_entries(kind, lambda entries: entries.remove(name) if kind == "flags" else entries.pop(name))
+        self.change(f"usunięcie: {KIND_NAMES[kind]} {name}", files)
 
     def rename(self, kind: str, old: str, new: str) -> None:
-        """Give a file another name, here and in every reference to it."""
+        """Give something another name, here and in every reference to it."""
         if old == new:
             return
         self.check_name(kind, new)
-        old_file, new_file = file_name(kind, old), file_name(kind, new)
+        files = self._with_references(kind, old, new)
+        old_file = self._home(kind, old)
+        content = files.pop(old_file, self._files[old_file])
+        if kind in ENTRIES:
+            data, place = _dump(content), ENTRIES[kind][1]
+            if place:
+                data[place] = _renamed(data[place], old, new)
+            else:
+                data = _renamed(data, old, new)
+            files[old_file] = type(content).model_validate(data)
+        else:
+            files |= {file_name(kind, new): content, old_file: None}
+        self.change(f"zmiana nazwy {old} na {new}", files)
+
+    def _with_references(self, kind: str, old: str, new: str) -> dict[str, Content]:
         files: dict[str, Content] = {}
         for file, content in self._files.items():
             if isinstance(content, BaseModel):
                 data = _dump(content)
-                if _replace(data, _fields(kind, file), old, new):
+                if _replace(data, _fields(kind, file), _reference(kind, old), _reference(kind, new)):
                     files[file] = type(content).model_validate(data)
-        files[new_file] = files.pop(old_file, self._files[old_file])
-        files[old_file] = None
-        self.change(f"zmiana nazwy {old} na {new}", files)
+        return files
+
+    def rename_verb(self, old: str, new: str) -> None:
+        verbs, texts = self.project.config.verbs, self.project.texts
+        if old == new:
+            return
+        if not new.strip() or new in verbs:
+            raise ProjectError("project.json", new, "taki czasownik już jest" if new.strip() else "podaj czasownik")
+        files = self._with_references("verbs", old, new)
+        files["project.json"] = self.project.config.model_copy(update={"verbs": _renamed(verbs, old, new)})
+        files["texts.json"] = texts.model_copy(update={"defaults": _renamed(texts.defaults, old, new)})
+        self.change(f"zmiana czasownika {old} na {new}", files)
+
+    def rename_node(self, dialog: str, old: str, new: str) -> None:
+        if old == new:
+            return
+        file, content = file_name("dialogs", dialog), self.project.dialogs[dialog]
+        _check_name(file, new, list(content.nodes))
+        data = _dump(content)
+        _replace(data, {"start", "next"}, old, new)
+        data["nodes"] = _renamed(data["nodes"], old, new)
+        self.change(f"zmiana nazwy węzła {old} na {new}", {file: type(content).model_validate(data)})
+
+
+def _check_name(file: str, name: str, names: list[str]) -> None:
+    if not re.fullmatch(r"[a-z0-9_]{1,40}", name):
+        raise ProjectError(file, name, "nazwa może mieć małe litery a–z, cyfry i znak _, najwyżej 40 znaków")
+    if name in names:
+        raise ProjectError(file, name, "taka nazwa już istnieje")
+
+
+def _put_entry(entries: list | dict, name: str, content) -> None:
+    if isinstance(entries, list):
+        entries.append(name)
+    else:
+        entries[name] = _dump(content) if isinstance(content, BaseModel) else content
+
+
+def _renamed(entries: list | dict, old: str, new: str) -> list | dict:
+    """The same order, one name changed."""
+    if isinstance(entries, list):
+        return [new if name == old else name for name in entries]
+    return {new if name == old else name: content for name, content in entries.items()}
+
+
+def _reference(kind: str, name: str) -> str:
+    return f"@{name}" if kind == "texts" else name
 
 
 def _to_bytes(content: BaseModel | bytes) -> bytes:
@@ -254,24 +362,31 @@ def _fields(kind: str, file: str) -> set[str]:
     return NAME_FIELDS[kind]
 
 
-def _uses(data, fields: set[str], name: str, element: str) -> Iterator[str]:
+def _uses(data, fields: set[str], name: str, element: str, named: bool = False) -> Iterator[str]:
+    """The elements that hold the name; the keys of a `named` dictionary are elements too."""
     if isinstance(data, dict):
         element = data.get("id", element)
         for key, value in data.items():
-            if key in fields and value == name:
+            if not named and key in fields and _first(value) == name:
                 yield element
-            yield from _uses(value, fields, name, element)
+            inside = key if named or key in ("on_enter", "on_exit") else element
+            yield from _uses(value, fields, name, inside, key == "nodes" and not named)
     elif isinstance(data, list):
         for value in data:
             yield from _uses(value, fields, name, element)
+
+
+def _first(value):
+    """The name in a field: a pair has a number after it."""
+    return value[0] if isinstance(value, list) and len(value) == 2 else value
 
 
 def _replace(data, fields: set[str], old: str, new: str) -> bool:
     found = False
     if isinstance(data, dict):
         for key, value in data.items():
-            if key in fields and value == old:
-                data[key], found = new, True
+            if key in fields and _first(value) == old:
+                data[key], found = [new, value[1]] if isinstance(value, list) else new, True
             else:
                 found |= _replace(value, fields, old, new)
     elif isinstance(data, list):

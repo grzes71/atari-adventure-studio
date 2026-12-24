@@ -2,12 +2,12 @@
 
 Generator przygodówek point-and-click dla 8-bitowych komputerów Atari (65XE/800XL, 64 KB, PAL i NTSC).
 
-Z gry zapisanej w plikach JSON powstaje plik `.xex`, a okno podglądu uruchamia go w emulatorze. Lokacje i obiekty układa się w edytorze; reguły, dialogi i przedmioty na razie w plikach JSON.
+Z gry zapisanej w plikach JSON powstaje plik `.xex`, a okno podglądu uruchamia go w emulatorze. Całą grę, od lokacji po reguły i dialogi, robi się w edytorze, który sprawdza też, czy da się ją ukończyć.
 
 ![Przykładowa gra „Wieża”](docs/images/wieza.png)
 
 - [Specyfikacja](docs/superpowers/specs/2026-12-24-atari-adventure-studio-design.md)
-- Plany: [etap 1](docs/superpowers/plans/2026-12-24-etap-1-grywalny-wycinek.md), [etap 2](docs/superpowers/plans/2026-12-24-etap-2-podglad.md), [etap 3](docs/superpowers/plans/2026-12-24-etap-3-edytor-ekranow.md)
+- Plany: [etap 1](docs/superpowers/plans/2026-12-24-etap-1-grywalny-wycinek.md), [etap 2](docs/superpowers/plans/2026-12-24-etap-2-podglad.md), [etap 3](docs/superpowers/plans/2026-12-24-etap-3-edytor-ekranow.md), [etap 4](docs/superpowers/plans/2026-12-24-etap-4-edytor-logiki.md)
 
 ## Windows
 
@@ -31,7 +31,24 @@ Paczkę składają w systemie Linux `tools/build_windows_tools.sh` i `tools/pack
 - Hotspoty i strefy rysuje się, przeciągając myszą po pustym miejscu.
 - Prefab składa się ze znaków zestawu: lewy przycisk maluje, prawy pobiera znak.
 - Znaki (`.fnt`, 1024 B) rysuje się w osobnym programie, na przykład w Atari FontMaker, a postacie w Sprite Editorze. Dodaje je menu „Projekt”. Gdy inny program zapisze plik gry, edytor od razu go wczyta.
+- Reguły hotspotów oraz skrypty wejścia i wyjścia są w lokacji, w zakładce „Reguły”. Działa pierwsza reguła od góry, która pasuje. Z przedmiotem z ekwipunku łączą się tylko czasowniki pierwszy i siódmy („Użyj” i „Daj”). Na listach flag, zmiennych, przedmiotów i dialogów jest też pozycja, która dodaje nową nazwę.
+- Dialog to graf: przeciągnięcie od odpowiedzi do węzła łączy je, a na puste miejsce dodaje nowy węzeł.
+- Przedmioty, flagi, zmienne, teksty i czasowniki są w gałęzi „Gra”.
 - F5 zapisuje grę i uruchamia ją od otwartej lokacji. Każdy następny zapis odświeża podgląd.
+
+![Edytor reguł](docs/images/reguly.png)
+
+![Edytor dialogów](docs/images/dialog.png)
+
+### Czy grę da się ukończyć?
+
+Edytor sam przegląda wszystko, co może zrobić gracz, i pokazuje wynik na liście problemów oraz na stronie „Gra” → „Sprawdzenie gry”: przejście gry krok po kroku i ruchy, po których jest już za późno. To samo robi polecenie:
+
+```bash
+.venv/bin/aas check examples/wieza
+```
+
+Sprawdzanie zna tylko reguły gry i zakłada, że bohater dojdzie do każdego hotspotu. Gdy wiele zagadek można rozwiązywać w dowolnej kolejności, wynik bywa niepełny i program to pisze.
 
 ## Podgląd
 

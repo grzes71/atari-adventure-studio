@@ -12,29 +12,38 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDockWidget, QFileDialog, QInputDialog, QLabel, QListWidget, QListWidgetItem,
-    QMainWindow, QMessageBox, QScrollArea, QSpinBox, QStackedWidget, QTreeWidget, QTreeWidgetItem,
+    QMainWindow, QMessageBox, QScrollArea, QSpinBox, QStackedWidget, QStyle, QTabWidget, QTreeWidget,
+    QTreeWidgetItem,
 )
 
+from ..analysis import Analysis, summary, warnings
 from ..errors import ProjectError
-from ..model import FOLDERS, Prefab, Room, file_name, parse_file
+from ..model import FOLDERS, Prefab, Project, Room, file_name, parse_file
 from ..preview.session import Session
 from ..preview.watcher import Watcher
 from ..preview.wheel import ignore_wheel
 from ..preview.window import PreviewWindow
+from .analyst import Analyst
 from .canvas import RoomCanvas
+from .dialog_view import DialogView, nodes_with
 from .document import Document
+from .game_view import GameView
 from .games import remember_game
 from .forms import FORMS, MapForm, ObjectForm, RoomForm
 from .layers import LAYERS, NEW_COLORS, cut_prefab, unique
 from .prefab_editor import CharsetView, PrefabView
+from .rules_view import RulesView, places_of
 from .sprite_view import SpriteView
 from .start import StartDialog, ask_new_game, ask_open_game
+from .widgets import NameField, new_content
 
-KINDS = {"rooms": "Lokacje", "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
+KINDS = {"game": "Gra", "rooms": "Lokacje", "dialogs": "Dialogi", "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
 LAYER_NAMES = {"map": "Tło", "objects": "Obiekty", "hotspots": "Hotspoty", "walk": "Strefy ruchu",
                "actors": "Postacie"}
 NEW_WALK = (2, 14, 37, 17)
 CHECK_DELAY = 300  # ms after the last change
+ANALYSIS_DELAY = 1200  # ms after that
+LONG_CHECK = 60.0, 1_500_000  # seconds and states
 WATCH_PERIOD = 500
 
 
@@ -44,6 +53,7 @@ class EditorWindow(QMainWindow):
         self.document = document
         self.current: tuple[str, str] | None = None  # kind and name of the open element
         self._names = None
+        self._refused = False  # whether the last change was
         self.preview: PreviewWindow | None = None
 
         self.canvas = RoomCanvas()
@@ -57,22 +67,40 @@ class EditorWindow(QMainWindow):
         self.empty = QLabel("Wybierz lokację z listy po lewej.", alignment=Qt.AlignCenter)
         self.views = QStackedWidget()
         self.views.addWidget(self.empty)
-        self.views.addWidget(self.room_view)
+        self.rules_view = RulesView(lambda title, name: self.ask_name(title, name))
+        self.rules_view.act.connect(lambda change: self.attempt(change, self.document))
+        self.room_tabs = QTabWidget(documentMode=True)
+        self.room_tabs.addTab(self.room_view, "Ekran")
+        self.room_tabs.addTab(self.rules_view, "Reguły")
+        self.views.addWidget(self.room_tabs)
         self.prefab_view, self.charset_view, self.sprite_view = PrefabView(), CharsetView(), SpriteView()
         self.prefab_view.edited.connect(self.apply)
         self.prefab_view.hovered.connect(lambda x, y: self.place_label.setText(f"kolumna {x}, wiersz {y}"))
         self.sprite_view.edited.connect(self.apply)
-        for view in (self.prefab_view, self.charset_view, self.sprite_view):
+        self.game_view = GameView()
+        self.game_view.check.longer.connect(self.check_longer)
+        self.game_view.check.opened.connect(self._open_step)
+        self.game_view.act.connect(lambda change: self.attempt(change, self.document))
+        self.dialog_view = DialogView(lambda title, name: self.ask_name(title, name))
+        self.dialog_view.act.connect(lambda change: self.attempt(change, self.document))
+        for view in (self.prefab_view, self.charset_view, self.sprite_view, self.game_view, self.dialog_view):
             self.views.addWidget(view)
         self.setCentralWidget(self.views)
 
         self._add_docks()
         self._add_actions()
+        self.room_tabs.currentChanged.connect(lambda _: self._show_current())
         self.place_label = QLabel()
         self.statusBar().addPermanentWidget(self.place_label)
 
         self.checker = QTimer(self, singleShot=True, interval=CHECK_DELAY)
         self.checker.timeout.connect(self.check_problems)
+        self.analysis: Analysis | None = None
+        self.checked: Project | None = None  # the version of the game that the analysis is about
+        self.analyst = Analyst(self)
+        self.analyst.finished.connect(self._analysed)
+        self.analysis_clock = QTimer(self, singleShot=True, interval=ANALYSIS_DELAY)
+        self.analysis_clock.timeout.connect(lambda: self.analyst.start(self.checked))
         self.watcher = Watcher(document.root)
         self.watch_clock = QTimer(self, interval=WATCH_PERIOD)
         self.watch_clock.timeout.connect(self.check_files)
@@ -108,6 +136,7 @@ class EditorWindow(QMainWindow):
             form.moved.connect(self.canvas.select)
         map_form: MapForm = self.forms["map"]
         map_form.cut_requested.connect(self._cut_prefab)
+        self.forms["hotspots"].rules_requested.connect(self.open_rules)
         object_form: ObjectForm = self.forms["objects"]
         object_form.state_shown.connect(self.canvas.show_state)
         self.item_dock = self._dock("Element", self.form_stack, Qt.RightDockWidgetArea)
@@ -137,10 +166,12 @@ class EditorWindow(QMainWindow):
         self.undo_action = self._action("Cofnij", lambda: self._step(self.document.undo), QKeySequence.Undo)
         self.redo_action = self._action("Ponów", lambda: self._step(self.document.redo), QKeySequence.Redo)
         self.new_room_action = self._action("Nowa lokacja…", self.new_room)
+        self.new_dialog_action = self._action("Nowy dialog…", self.new_dialog)
         self.new_prefab_action = self._action("Nowy prefab…", self.new_prefab)
         self.add_charset_action = self._action("Dodaj zestaw znaków…", lambda: self.add_files("charsets"))
         self.add_sprites_action = self._action("Dodaj sprite'y…", lambda: self.add_files("sprites"))
-        new = [self.new_room_action, self.new_prefab_action, self.add_charset_action, self.add_sprites_action]
+        new = [self.new_room_action, self.new_dialog_action, self.new_prefab_action, self.add_charset_action,
+               self.add_sprites_action]
         self.duplicate_action = self._action("Duplikuj…", self.duplicate)
         self.rename_action = self._action("Zmień nazwę…", self.rename, "F2")
         self.delete_action = self._action("Usuń…", self.delete)
@@ -244,6 +275,7 @@ class EditorWindow(QMainWindow):
         try:
             change(*values)
         except ProjectError as error:
+            self._refused = True
             self.tell(error.message)
             self.refresh()
             return False
@@ -266,7 +298,7 @@ class EditorWindow(QMainWindow):
             action.setText(text)
             action.setToolTip(f"{text}: {label}" if label else text)
         self._fill_tree()
-        if self.current and self.current[1] not in document.names(self.current[0]):
+        if self.current and self.current[1] not in self.names_of(self.current[0]):
             self.current = None
         self._show_current()
         self.checker.start()
@@ -275,16 +307,21 @@ class EditorWindow(QMainWindow):
         kind, name = self.current or (None, "")
         self._enable_actions()
         is_room = kind == "rooms"
-        self.item_dock.setVisible(is_room)
-        self.room_dock.setVisible(is_room)
+        on_screen = is_room and self.room_tabs.currentWidget() is self.room_view
+        self.item_dock.setVisible(on_screen)
+        self.room_dock.setVisible(on_screen)
         for action in self.layer_actions.values():
-            action.setEnabled(is_room)
+            action.setEnabled(on_screen)
         if is_room:
-            self.views.setCurrentWidget(self.room_view)
+            self.views.setCurrentWidget(self.room_tabs)
             self.room_dock.setWindowTitle("Kolory i znaki")
             self.room_form.load(self.document.project, name)
             self.canvas.show_room(self.document.project, name)
-            self._show_item()
+            if on_screen:
+                self._show_item()
+            else:
+                self.place_label.clear()
+                self.rules_view.load(self.document, name)
         else:
             self.show_other(kind, name)
 
@@ -293,7 +330,7 @@ class EditorWindow(QMainWindow):
         item = self.tree.currentItem()
         chosen = self.current is not None and item is not None and item.data(0, Qt.UserRole) == self.current
         for action in (self.duplicate_action, self.rename_action, self.delete_action):
-            action.setEnabled(chosen)
+            action.setEnabled(chosen and self.current[0] != "game")
 
     def show_other(self, kind: str | None, name: str) -> None:
         project, like = self.document.project, self.canvas.room
@@ -304,6 +341,12 @@ class EditorWindow(QMainWindow):
         elif kind == "charsets":
             self.charset_view.load(project, name, like)
             self.views.setCurrentWidget(self.charset_view)
+        elif kind == "dialogs":
+            self.dialog_view.load(self.document, name)
+            self.views.setCurrentWidget(self.dialog_view)
+        elif kind == "game":
+            self.game_view.load(self.document, name)
+            self.views.setCurrentWidget(self.game_view)
         elif kind == "sprites":
             self.sprite_view.load(project, name)
             self.views.setCurrentWidget(self.sprite_view)
@@ -313,6 +356,15 @@ class EditorWindow(QMainWindow):
     def set_scale(self, scale: int) -> None:
         self.canvas.set_scale(scale)
         self.prefab_view.set_scale(scale)
+
+    def open_rules(self, place: str | None = None, rule: int | None = None) -> None:
+        """Show the rules of the open room, of the selected hotspot if no place is given."""
+        spots, selection = self.document.project.rooms[self.current[1]].hotspots, self.canvas.selection
+        if place is None and self.canvas.layer == "hotspots" and selection is not None:
+            place = spots[selection].id
+        self.room_tabs.setCurrentWidget(self.rules_view)
+        if place is not None:
+            self.rules_view.select(place, rule)
 
     def _show_item(self) -> None:
         self.document.finish_selection(self.canvas.layer, self.canvas.selection)
@@ -334,8 +386,11 @@ class EditorWindow(QMainWindow):
 
     # --- the project tree ----------------------------------------------------
 
+    def names_of(self, kind: str) -> list[str]:
+        return list(self.game_view.pages) if kind == "game" else self.document.names(kind)
+
     def _fill_tree(self) -> None:
-        names = {kind: self.document.names(kind) for kind in KINDS}
+        names = {kind: self.names_of(kind) for kind in KINDS}
         if names == self._names:
             return
         self._names = names
@@ -351,7 +406,7 @@ class EditorWindow(QMainWindow):
                 item.setData(0, Qt.UserRole, (kind, name))
                 if (kind, name) == self.current:
                     self.tree.setCurrentItem(item)
-            top.setExpanded(kind in (open_kinds or {"rooms"}))
+            top.setExpanded(kind in (open_kinds or {"game", "rooms"}))
         self.tree.blockSignals(False)
 
     def _tree_chosen(self, item, _previous) -> None:
@@ -362,12 +417,12 @@ class EditorWindow(QMainWindow):
         self._enable_actions()
 
     def open_element(self, kind: str, name: str) -> None:
-        if name not in self.document.names(kind):
+        if name not in self.names_of(kind):
             return
         self.current = kind, name
         self.tree.blockSignals(True)
         top = self.tree.topLevelItem(list(KINDS).index(kind))
-        self.tree.setCurrentItem(top.child(self.document.names(kind).index(name)))
+        self.tree.setCurrentItem(top.child(self.names_of(kind).index(name)))
         self.tree.blockSignals(False)
         self._show_current()
 
@@ -386,6 +441,13 @@ class EditorWindow(QMainWindow):
         room = Room(colors=like.colors if like else NEW_COLORS, charset_a=like.charset_a if like else charset,
                     charset_b=like.charset_b if like else charset, map=[], walk=[NEW_WALK])
         self.create("rooms", name, room)
+
+    def new_dialog(self) -> None:
+        project = self.document.project
+        name = self.ask_name("Nowy dialog", unique("dialog", project.dialogs))
+        if name is not None:
+            room = self.canvas.room if self.canvas.room in project.rooms else project.config.start.room
+            self.create("dialogs", name, new_content("dialogs", room))
 
     def new_prefab(self) -> None:
         project = self.document.project
@@ -458,38 +520,110 @@ class EditorWindow(QMainWindow):
     # --- problems ------------------------------------------------------------
 
     def check_problems(self) -> None:
+        """List what is wrong now; the search for a way to finish the game follows in the background."""
         self.checker.stop()
+        problems, project = self.document.problems(), self.document.project
+        if problems or project != self.checked:
+            self.analysis_clock.stop()
+            self.analyst.stop()
+            self.analysis = self.checked = None
+        idle = self.analysis is None and not self.analysis_clock.isActive() and not self.analyst.busy
+        if not problems and idle:  # also when a result was dropped because of a change taken back since
+            self.checked = project
+            self.analysis_clock.start()
+        self._list_problems(problems)
+
+    def check_longer(self) -> None:
+        if self.checked is not None and not self.analyst.busy:
+            self.analysis_clock.stop()
+            self.analyst.start(self.checked, *LONG_CHECK)
+            self.analysis = None
+            self._list_problems([])
+
+    def _analysed(self, analysis: Analysis | None) -> None:
+        if self.checked != self.document.project:
+            return  # changed a moment ago; check_problems will start again
+        self.analysis = analysis or Analysis()
+        self._list_problems([])
+
+    def _list_problems(self, problems: list[ProjectError]) -> None:
+        if problems:
+            text = "Najpierw trzeba poprawić błędy z listy na dole."
+        else:
+            text = summary(self.analysis) if self.analysis else "Sprawdzam, czy grę da się ukończyć…"
+        project = self.document.project
+        self.game_view.check.show_report(text, self.analysis, project)
         self.problem_list.clear()
-        for problem in self.document.problems():
-            item = QListWidgetItem(str(problem))
-            item.setData(Qt.UserRole, (problem.file, problem.item))
-            self.problem_list.addItem(item)
-        if not self.problem_list.count():
-            self.problem_list.addItem("Brak błędów")
+        if not problems:
+            self.problem_list.addItem(f"Brak błędów. {text}")
+        for problem in problems:
+            self._list_problem(problem, str(problem))
+        if not problems:
+            sign = self.style().standardIcon(QStyle.SP_MessageBoxWarning)
+            for warning in warnings(project, self.analysis):
+                self._list_problem(warning, f"Ostrzeżenie: {warning}").setIcon(sign)
+
+    def _list_problem(self, problem: ProjectError, text: str) -> QListWidgetItem:
+        item = QListWidgetItem(text, self.problem_list)
+        item.setData(Qt.UserRole, (problem.file, problem.item, problem.rule))
+        return item
+
+    def _open_step(self, room: str, hotspot: str) -> None:
+        if room in self.document.project.rooms:
+            self.open_element("rooms", room)
+            self.open_rules(hotspot)
 
     def _open_problem(self, item) -> None:
-        file, element = item.data(Qt.UserRole) or ("", "")
+        file, element, rule = item.data(Qt.UserRole) or ("", "", None)
+        page = {"items.json": "Przedmioty", "texts.json": "Teksty", "project.json": "Ustawienia"}.get(file)
+        if page:
+            self.open_element("game", page)
+            if page == "Przedmioty":
+                self.game_view.currentWidget().select(element)
+            return
         kind, _, name = file.partition("/")
         if kind not in KINDS:
             return
         self.open_element(kind, name.partition(".")[0])
         if kind == "rooms":
-            for layer in ("hotspots", "objects"):
-                ids = [one.id for one in LAYERS[layer].content(self.document.project, self.canvas.room)]
-                if element in ids:
-                    self.set_layer(layer)
-                    self.canvas.select(ids.index(element))
+            self._open_place(element, rule)
+        elif kind == "dialogs" and self.current == (kind, name.partition(".")[0]):
+            nodes = nodes_with(self.document.project.dialogs[self.current[1]], element)
+            if nodes:
+                self.dialog_view.select(nodes[0])
+
+    def _open_place(self, element: str, rule: int | None) -> None:
+        """Show the element of the open room that a problem is about."""
+        room = self.document.project.rooms[self.canvas.room]
+        for layer in ("hotspots", "objects"):
+            ids = [one.id for one in LAYERS[layer].content(self.document.project, self.canvas.room)]
+            if element in ids and rule is None:
+                self.room_tabs.setCurrentWidget(self.room_view)
+                self.set_layer(layer)
+                self.canvas.select(ids.index(element))
+                return
+        if rule is not None:
+            self.open_rules(element, rule - 1 if rule else None)
+        elif element in ("on_enter", "on_exit"):
+            self.open_rules(element)
+        elif element:
+            place = next(places_of(room, element), None)
+            if place:
+                self.open_rules(*place)
 
     # --- the disk ------------------------------------------------------------
 
-    def _finish_typing(self) -> None:
-        """A number typed without Enter counts too."""
+    def _finish_typing(self) -> bool:
+        """A number or a name typed without Enter counts too; false when the name is refused."""
         for box in self.findChildren(QSpinBox):
             box.interpretText()
+        self._refused = False
+        for field in self.findChildren(NameField):
+            field.finish()
+        return not self._refused
 
     def save(self) -> bool:
-        self._finish_typing()
-        if not self._load_disk_changes():
+        if not self._finish_typing() or not self._load_disk_changes():
             return False
         if self.document.broken and not self.ask_overwrite(sorted(self.document.broken)):
             return False
@@ -555,7 +689,9 @@ class EditorWindow(QMainWindow):
         QApplication.setQuitOnLastWindowClosed(True)
 
     def closeEvent(self, event) -> None:
-        self._finish_typing()
+        if not self._finish_typing():
+            event.ignore()
+            return
         if self.document.changed_files():
             answer = self.ask_save()
             if answer == "cancel" or (answer == "save" and not self.save()):
@@ -563,6 +699,8 @@ class EditorWindow(QMainWindow):
                 return
         self.watch_clock.stop()
         self.checker.stop()
+        self.analysis_clock.stop()
+        self.analyst.stop()
         if self.preview:
             self.preview.close()
         super().closeEvent(event)

@@ -19,6 +19,7 @@ __all__ = ["Project", "ProjectError", "load_project"]
 SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS = 40, 18, 9
 MAX_ITEMS = 12  # the inventory panel has 3 rows of 4 and does not scroll yet
 MAX_WALK_AREAS = 8
+MAX_FLAGS, MAX_VARS = 256, 64
 MAX_OPTIONS = 4
 MAX_OBJECTS = 32
 MAX_STATES = 62  # an object's record must fit in 255 bytes
@@ -224,8 +225,8 @@ class Config(Strict):
     title: str
     start: Place
     hero: Hero
-    flags: Annotated[list[str], Field(max_length=256)] = []
-    vars: Annotated[dict[str, Byte], Field(max_length=64)] = {}
+    flags: Annotated[list[str], Field(max_length=MAX_FLAGS)] = []
+    vars: Annotated[dict[str, Byte], Field(max_length=MAX_VARS)] = {}
     verbs: Annotated[list[str], Field(min_length=VERB_COUNT, max_length=VERB_COUNT)]
 
 
@@ -442,6 +443,15 @@ class _Checker:
                     if action.dialog:
                         self.dialog_cycle(action.dialog, [*path, name])
 
+    def dialog_leaves(self, name: str, seen: set[str]) -> bool:
+        """Whether the dialog, or one started in it, can change the room."""
+        if name in seen or name not in self.p.dialogs:
+            return False
+        seen.add(name)
+        actions = [action for node in self.p.dialogs[name].nodes.values() for option in node.options
+                   for action in walk_actions(option.actions)]
+        return any(action.goto_room or action.dialog and self.dialog_leaves(action.dialog, seen) for action in actions)
+
     def text(self, text: str) -> None:
         if text.startswith("@") and text[1:] not in self.p.texts.shared:
             self.fail(text, "brak takiego tekstu w texts.json")
@@ -488,6 +498,8 @@ class _Checker:
             if any(action.goto_room for action in walk_actions(room.on_exit)):
                 self.fail("on_exit", "skrypt wyjścia nie może zmieniać lokacji")
             self.actions(room.on_exit, name)
+            if any(self.dialog_leaves(action.dialog, set()) for action in walk_actions(room.on_exit) if action.dialog):
+                self.fail("on_exit", "dialog ze skryptu wyjścia nie może zmieniać lokacji")
 
     def hotspot(self, spot: Hotspot, name: str, room: Room) -> None:
         x1, y1, x2, y2 = spot.rect

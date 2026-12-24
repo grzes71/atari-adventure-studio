@@ -1,12 +1,13 @@
 import json
 import os
+import re
 
 import pytest
 
 from adventure_studio.builder import build
 from adventure_studio.editor.document import Document
 from adventure_studio.errors import ProjectError
-from adventure_studio.model import load_project, project_files
+from adventure_studio.model import Item, load_project, project_files
 from conftest import ROOM, edit_json
 
 SIEN = "rooms/sien.json"
@@ -233,3 +234,140 @@ def test_failed_save_keeps_files_marked_as_changed(document, mini, monkeypatch):
 def test_a_project_with_problems_opens(mini):
     edit_json(mini / ROOM, lambda r: r["map"][0].update(prefab="duch"))
     assert [problem.item for problem in Document(mini).problems()] == ["duch"]
+
+
+# --- names inside files ----------------------------------------------------
+
+EVERYWHERE = [
+    {"if": [{"flag": "ok"}, {"var_gt": ["licznik", 1]}, {"has_item": "klucz"}],
+     "then": [{"if": [{"not_flag": "ok"}, {"var_eq": ["licznik", 2]}, {"item_here": "klucz"}],
+               "else": [{"clear_flag": "ok"}, {"add_var": ["licznik", 1]}, {"drop": "klucz"}]}]},
+    {"set_flag": "ok"}, {"set_var": ["licznik", 4]}, {"take": "klucz"}, {"remove_item": "klucz"},
+    {"say": "@cisza"}, {"say": "ok"}, {"dialog": "rozmowa"},
+]
+
+
+@pytest.fixture
+def busy(mini):
+    """Every kind of name used in a rule, a script, an object, an item and a dialog."""
+    def room(r):
+        r["hotspots"][0]["rules"] = [{"verb": "Użyj", "item": "klucz", "do": EVERYWHERE}]
+        r["on_enter"] = [{"end_game": "@cisza"}]
+        r["objects"][0]["states"][0]["if"] = [{"flag": "ok"}]
+
+    def talk(d):
+        d["nodes"]["b"] = {"text": "@cisza", "options": [
+            {"text": "@cisza", "if": [{"flag": "ok"}], "do": [{"clear_flag": "ok"}], "next": "a"}]}
+
+    edit_json(mini / ROOM, room)
+    edit_json(mini / "dialogs/rozmowa.json", talk)
+    edit_json(mini / "items.json", lambda items: items["klucz"].update(look="@cisza", name="ok"))
+    return Document(mini)
+
+
+def text_of(document) -> str:
+    return "\n".join(json.dumps(content.model_dump(mode="json", by_alias=True, exclude_unset=True), ensure_ascii=False)
+                     for content in document._files.values() if not isinstance(content, bytes))
+
+
+def expect_renamed(document, kind, old, new, before_after):
+    """The rename changes these quoted names everywhere and nothing else; one undo step brings them back."""
+    before = text_of(document)
+    document.rename(kind, old, new)
+    goal = before
+    for pattern, replacement in before_after:
+        goal, count = re.subn(pattern, replacement, goal)
+        assert count, pattern
+    assert text_of(document) == goal
+    assert document.problems() == []
+    document.undo()
+    assert text_of(document) == before
+
+
+def test_renaming_a_flag_updates_conditions_and_actions(busy):
+    expect_renamed(busy, "flags", "ok", "gotowe", [
+        (r'("(?:not_|set_|clear_)?flag": )"ok"', r'\1"gotowe"'), (r'("otwarte",\s*)"ok"', r'\1"gotowe"')])
+
+
+def test_renaming_a_variable(busy):
+    expect_renamed(busy, "vars", "licznik", "punkty", [('"licznik"', '"punkty"')])
+
+
+def test_renaming_an_item(busy):
+    expect_renamed(busy, "items", "klucz", "wytrych", [
+        (r'("(?:item|has_item|item_here|take|drop|remove_item)": )"klucz"', r'\1"wytrych"'),
+        (r'"klucz": \{', '"wytrych": {')])
+
+
+def test_renaming_a_shared_text(busy):
+    expect_renamed(busy, "texts", "cisza", "nikt", [('"@cisza"', '"@nikt"'), ('"cisza":', '"nikt":')])
+
+
+def test_renaming_a_dialog(busy):
+    busy.rename("dialogs", "rozmowa", "pogawedka")
+    assert busy.names("dialogs") == ["pogawedka"] and busy.problems() == []
+    assert '"dialog": "pogawedka"' in text_of(busy)
+
+
+def test_renaming_a_node(busy):
+    busy.rename_node("rozmowa", "a", "poczatek")
+    dialog = busy.project.dialogs["rozmowa"]
+    assert list(dialog.nodes) == ["poczatek", "b"] and dialog.start == "poczatek"
+    assert dialog.nodes["b"].options[0].next == "poczatek"
+    with pytest.raises(ProjectError):
+        busy.rename_node("rozmowa", "b", "poczatek")
+
+
+def test_renaming_a_verb(busy):
+    before = text_of(busy)
+    busy.rename_verb("Użyj", "Zastosuj")
+    project = busy.project
+    assert project.config.verbs[0] == "Zastosuj" and "Zastosuj" in project.texts.defaults
+    assert project.rooms["pokoj"].hotspots[0].rules[0].verb == "Zastosuj" and busy.problems() == []
+    busy.undo()
+    assert text_of(busy) == before
+    for bad in ("Patrz", " "):
+        with pytest.raises(ProjectError):
+            busy.rename_verb("Użyj", bad)
+
+
+@pytest.mark.parametrize("kind, name, place", [
+    ("flags", "ok", "rooms/pokoj.json: drzwi"), ("vars", "licznik", "rooms/pokoj.json: drzwi"),
+    ("items", "klucz", "rooms/pokoj.json: klucz"), ("texts", "cisza", "rooms/pokoj.json: on_enter"),
+    ("texts", "cisza", "items.json: klucz"), ("flags", "ok", "dialogs/rozmowa.json: b"),
+    ("dialogs", "rozmowa", "rooms/pokoj.json: drzwi"),
+])
+def test_a_used_name_cannot_be_deleted(busy, kind, name, place):
+    assert place in busy.uses(kind, name)
+    with pytest.raises(ProjectError, match="używają"):
+        busy.delete(kind, name)
+
+
+@pytest.mark.parametrize("kind, content", [
+    ("flags", None), ("vars", 7), ("items", Item(name="But", start=None)), ("texts", "Cześć.")])
+def test_create_and_delete_an_entry(document, kind, content):
+    names = document.names(kind)
+    document.create(kind, "nowe", content)
+    assert set(document.names(kind)) == {*names, "nowe"} and document.content(kind, "nowe") == content
+    with pytest.raises(ProjectError, match="istnieje"):
+        document.create(kind, "nowe", content)
+    document.delete(kind, "nowe")
+    assert document.names(kind) == names
+    document.undo()
+    document.undo()
+    assert document.names(kind) == names
+
+
+def test_the_order_of_flags_is_kept(document):
+    document.rename("flags", "otwarte", "zzz")
+    assert document.names("flags") == ["zzz", "ok"]
+
+
+@pytest.mark.parametrize("kind, limit, content", [
+    ("flags", 256, None), ("vars", 64, 0), ("items", 12, Item(name="But", start=None))])
+def test_limits_are_checked(document, kind, limit, content):
+    for number in range(limit - len(document.names(kind))):
+        document.create(kind, f"n{number}", content)
+    with pytest.raises(ProjectError, match=str(limit)):
+        document.create(kind, "za_duzo", content)
+    assert len(document.names(kind)) == limit
