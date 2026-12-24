@@ -590,7 +590,7 @@ def test_an_example_is_copied_before_it_is_opened(settings, app, installed, mini
     dialog.open_button.click()
     assert dialog.game == installed / "wieza" and load_project(dialog.game).config.title == "Wieża"
     assert recent_games() == [installed / "wieza", EXAMPLES[1]]
-    (installed / "wieza/moje.txt").write_text("nie ruszać")
+    (installed / "wieza/moje.txt").write_text("zostaw", encoding="utf-8")
     assert own_game(EXAMPLES[0]) == installed / "wieza" and (installed / "wieza/moje.txt").exists()
     assert own_game(mini) == mini
 

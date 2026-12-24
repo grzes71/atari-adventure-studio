@@ -77,8 +77,6 @@ jobs:
             libportaudio2
       - name: Zainstaluj pakiet
         run: python -m pip install dist/*${{ runner.os == 'Windows' && 'win_amd64' || 'linux_x86_64' }}.whl "pytest>=9,<10" "pytest-xdist>=3.6"
-      - name: Testy zainstalowanego pakietu
-        run: python -m pytest -n auto -o pythonpath=
       - name: Uruchom program z pakietu i z paczki .zip
         if: runner.os == 'Windows'
         shell: pwsh
@@ -98,6 +96,8 @@ jobs:
             Write-Host "$program -> '$title'"
             if ($title -notlike "*edytor*") { throw "Nie pojawiło się okno edytora" }
           }
+      - name: Testy zainstalowanego pakietu
+        run: python -m pytest -n auto -o pythonpath=
 
   release:
     name: Wydanie
