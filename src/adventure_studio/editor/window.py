@@ -23,6 +23,7 @@ from ..preview.watcher import Watcher
 from ..preview.wheel import ignore_wheel
 from ..preview.window import PreviewWindow
 from .canvas import RoomCanvas
+from .dialog_view import DialogView, nodes_with
 from .document import Document
 from .game_view import GameView
 from .games import remember_game
@@ -32,8 +33,9 @@ from .prefab_editor import CharsetView, PrefabView
 from .rules_view import RulesView, places_of
 from .sprite_view import SpriteView
 from .start import StartDialog, ask_new_game, ask_open_game
+from .widgets import new_content
 
-KINDS = {"game": "Gra", "rooms": "Lokacje", "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
+KINDS = {"game": "Gra", "rooms": "Lokacje", "dialogs": "Dialogi", "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
 LAYER_NAMES = {"map": "Tło", "objects": "Obiekty", "hotspots": "Hotspoty", "walk": "Strefy ruchu",
                "actors": "Postacie"}
 NEW_WALK = (2, 14, 37, 17)
@@ -72,7 +74,9 @@ class EditorWindow(QMainWindow):
         self.sprite_view.edited.connect(self.apply)
         self.game_view = GameView()
         self.game_view.act.connect(lambda change: self.attempt(change, self.document))
-        for view in (self.prefab_view, self.charset_view, self.sprite_view, self.game_view):
+        self.dialog_view = DialogView(lambda title, name: self.ask_name(title, name))
+        self.dialog_view.act.connect(lambda change: self.attempt(change, self.document))
+        for view in (self.prefab_view, self.charset_view, self.sprite_view, self.game_view, self.dialog_view):
             self.views.addWidget(view)
         self.setCentralWidget(self.views)
 
@@ -149,10 +153,12 @@ class EditorWindow(QMainWindow):
         self.undo_action = self._action("Cofnij", lambda: self._step(self.document.undo), QKeySequence.Undo)
         self.redo_action = self._action("Ponów", lambda: self._step(self.document.redo), QKeySequence.Redo)
         self.new_room_action = self._action("Nowa lokacja…", self.new_room)
+        self.new_dialog_action = self._action("Nowy dialog…", self.new_dialog)
         self.new_prefab_action = self._action("Nowy prefab…", self.new_prefab)
         self.add_charset_action = self._action("Dodaj zestaw znaków…", lambda: self.add_files("charsets"))
         self.add_sprites_action = self._action("Dodaj sprite'y…", lambda: self.add_files("sprites"))
-        new = [self.new_room_action, self.new_prefab_action, self.add_charset_action, self.add_sprites_action]
+        new = [self.new_room_action, self.new_dialog_action, self.new_prefab_action, self.add_charset_action,
+               self.add_sprites_action]
         self.duplicate_action = self._action("Duplikuj…", self.duplicate)
         self.rename_action = self._action("Zmień nazwę…", self.rename, "F2")
         self.delete_action = self._action("Usuń…", self.delete)
@@ -321,6 +327,9 @@ class EditorWindow(QMainWindow):
         elif kind == "charsets":
             self.charset_view.load(project, name, like)
             self.views.setCurrentWidget(self.charset_view)
+        elif kind == "dialogs":
+            self.dialog_view.load(self.document, name)
+            self.views.setCurrentWidget(self.dialog_view)
         elif kind == "game":
             self.game_view.load(self.document, name)
             self.views.setCurrentWidget(self.game_view)
@@ -419,6 +428,13 @@ class EditorWindow(QMainWindow):
                     charset_b=like.charset_b if like else charset, map=[], walk=[NEW_WALK])
         self.create("rooms", name, room)
 
+    def new_dialog(self) -> None:
+        project = self.document.project
+        name = self.ask_name("Nowy dialog", unique("dialog", project.dialogs))
+        if name is not None:
+            room = self.canvas.room if self.canvas.room in project.rooms else project.config.start.room
+            self.create("dialogs", name, new_content("dialogs", room))
+
     def new_prefab(self) -> None:
         project = self.document.project
         if not project.charsets:
@@ -507,6 +523,10 @@ class EditorWindow(QMainWindow):
         self.open_element(kind, name.partition(".")[0])
         if kind == "rooms":
             self._open_place(element, rule)
+        elif kind == "dialogs" and self.current == (kind, name.partition(".")[0]):
+            nodes = nodes_with(self.document.project.dialogs[self.current[1]], element)
+            if nodes:
+                self.dialog_view.select(nodes[0])
 
     def _open_place(self, element: str, rule: int | None) -> None:
         """Show the element of the open room that a problem is about."""

@@ -60,6 +60,8 @@ def dump(actions: list[Action]) -> list[dict]:
 
 
 def _middle(project: Project, room: str) -> list[int]:
+    if room not in project.rooms:
+        return [0, 0]
     x1, y1, x2, y2 = project.rooms[room].walk[0]
     return [(x1 + x2) // 2, (y1 + y2) // 2]
 
