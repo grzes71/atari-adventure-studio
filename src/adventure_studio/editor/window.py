@@ -35,7 +35,7 @@ from .prefab_editor import CharsetView, PrefabView
 from .rules_view import RulesView, places_of
 from .sprite_view import SpriteView
 from .start import StartDialog, ask_new_game, ask_open_game
-from .widgets import new_content
+from .widgets import NameField, new_content
 
 KINDS = {"game": "Gra", "rooms": "Lokacje", "dialogs": "Dialogi", "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
 LAYER_NAMES = {"map": "Tło", "objects": "Obiekty", "hotspots": "Hotspoty", "walk": "Strefy ruchu",
@@ -53,6 +53,7 @@ class EditorWindow(QMainWindow):
         self.document = document
         self.current: tuple[str, str] | None = None  # kind and name of the open element
         self._names = None
+        self._refused = False  # whether the last change was
         self.preview: PreviewWindow | None = None
 
         self.canvas = RoomCanvas()
@@ -274,6 +275,7 @@ class EditorWindow(QMainWindow):
         try:
             change(*values)
         except ProjectError as error:
+            self._refused = True
             self.tell(error.message)
             self.refresh()
             return False
@@ -525,7 +527,8 @@ class EditorWindow(QMainWindow):
             self.analysis_clock.stop()
             self.analyst.stop()
             self.analysis = self.checked = None
-        if not problems and self.checked is None:
+        idle = self.analysis is None and not self.analysis_clock.isActive() and not self.analyst.busy
+        if not problems and idle:  # also when a result was dropped because of a change taken back since
             self.checked = project
             self.analysis_clock.start()
         self._list_problems(problems)
@@ -610,14 +613,17 @@ class EditorWindow(QMainWindow):
 
     # --- the disk ------------------------------------------------------------
 
-    def _finish_typing(self) -> None:
-        """A number typed without Enter counts too."""
+    def _finish_typing(self) -> bool:
+        """A number or a name typed without Enter counts too; false when the name is refused."""
         for box in self.findChildren(QSpinBox):
             box.interpretText()
+        self._refused = False
+        for field in self.findChildren(NameField):
+            field.finish()
+        return not self._refused
 
     def save(self) -> bool:
-        self._finish_typing()
-        if not self._load_disk_changes():
+        if not self._finish_typing() or not self._load_disk_changes():
             return False
         if self.document.broken and not self.ask_overwrite(sorted(self.document.broken)):
             return False
@@ -683,7 +689,9 @@ class EditorWindow(QMainWindow):
         QApplication.setQuitOnLastWindowClosed(True)
 
     def closeEvent(self, event) -> None:
-        self._finish_typing()
+        if not self._finish_typing():
+            event.ignore()
+            return
         if self.document.changed_files():
             answer = self.ask_save()
             if answer == "cancel" or (answer == "save" and not self.save()):

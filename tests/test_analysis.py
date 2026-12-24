@@ -13,7 +13,7 @@ from adventure_studio.cli import main
 from adventure_studio.model import load_project
 from adventure_studio.player import Player
 from conftest import ROOM, edit_json
-from test_game_rules import HALL, make_move, settle
+from test_game_rules import HALL, make_move, questions, settle
 
 WIEZA = Path(__file__).parents[1] / "examples/wieza"
 YARD = "rooms/podworze.json"
@@ -204,3 +204,32 @@ def test_check_command(wieza, good, mini, capsys):
     assert "nigdzie" in capsys.readouterr().err
     (mini / "items.json").write_text(json.dumps([]))
     assert main(["check", str(mini)]) == 1
+
+
+def test_an_item_with_a_verb_that_takes_none(mini, capsys):
+    door(mini, {"verb": "Otwórz", "item": "klucz", "do": [END]})
+    project = load_project(mini)
+    result = analyse(project)
+    assert result.complete and not result.endings
+    for known in (None, result):  # also before the search ends
+        texts = [warning.message for warning in warnings(project, known) if warning.item == "drzwi"]
+        assert texts == ["reguła 1 nigdy nie działa: przedmiotu można użyć tylko z czasownikami „Użyj” i „Daj”"]
+    assert main(["check", str(mini)]) == 1
+    capsys.readouterr()
+
+
+def test_a_long_conversation_keeps_to_the_time_limit(mini):
+    questions(mini, 6, 3)
+    door(mini, {"verb": "Otwórz", "do": [{"dialog": "rozmowa"}, END]})
+    started = time.monotonic()
+    result = analyse(load_project(mini), seconds=1)
+    assert time.monotonic() - started < 1.5
+    assert not result.complete and not result.dead_ends
+
+
+def test_a_long_conversation_at_the_very_start(mini):
+    questions(mini, 6, 3)
+    edit_json(mini / ROOM, lambda r: r.update(on_enter=[{"dialog": "rozmowa"}]))
+    started = time.monotonic()
+    result = analyse(load_project(mini), seconds=0.5)
+    assert time.monotonic() - started < 1 and not result.complete

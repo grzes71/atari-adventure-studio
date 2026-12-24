@@ -201,3 +201,29 @@ def test_a_problem_opens_the_node(window, mini):
     window.check_problems()
     window._open_problem(window.problem_list.item(0))
     assert window.current == ("dialogs", "rozmowa") and window.dialog_view.node == "b"
+
+
+def test_undo_that_removes_the_selected_answer_closes_its_form(window, view):
+    before = content(view)
+    view.add.click()
+    type_in(view.option_text.edit, "Nowa.")
+    undo(window)
+    assert view.option == len(before["nodes"]["a"]["options"])
+    undo(window)
+    assert content(view) == before
+    assert view.option is None and not view.option_form.isVisible() and not view.delete.isEnabled()
+
+
+def test_undo_of_a_move_follows_the_answer(window, view):
+    view.select("a", 1)
+    text = view.option_text.value
+    view.up.click()
+    assert view.option == 0
+    undo(window)
+    assert view.option == 1 and view.option_text.value == text
+
+
+def test_a_node_name_without_enter_is_saved(window, view):
+    type_in(view.id, "poczatek")
+    assert window.save()
+    assert "poczatek" in load_project(window.document.root).dialogs["rozmowa"].nodes

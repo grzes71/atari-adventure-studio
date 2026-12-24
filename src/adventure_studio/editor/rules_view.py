@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 from ..model import Action, Hotspot, Project, Room, Rule, walk_actions
 from .actions import ActionList, describe_action
 from .document import Document
-from .widgets import Ask, Choice, ConditionList, NameChoice, NewName, describe
+from .widgets import Ask, Choice, ConditionList, NameChoice, NewName, describe, follow
 
 SCRIPTS = {"on_enter": "Po wejściu do lokacji", "on_exit": "Przy wyjściu z lokacji"}
 ANY_VERB, NO_ITEM = "(każdy oprócz ostatniego)", "(bez przedmiotu)"
@@ -161,7 +161,7 @@ class RulesView(QWidget):
         self.list.setVisible(spot is not None)
         self.rule_fields.setVisible(spot is not None)
         rules = spot.rules if spot else []
-        row = self._row_of_old_rule(rules) if key == self._place else 0 if rules else None
+        row = follow(self._rules, rules, self.table.currentRow()) if key == self._place else 0 if rules else None
         self._place, self._rules = key, rules
         with QSignalBlocker(self.table):
             self.table.setRowCount(len(rules))
@@ -174,14 +174,6 @@ class RulesView(QWidget):
                     self.table.setItem(number, column, item)
             self.table.setCurrentCell(-1 if row is None else row, 0)
         self._show_rule()
-
-    def _row_of_old_rule(self, rules: list[Rule]) -> int | None:
-        """Where the selected rule is after a change made elsewhere, such as an undo."""
-        row = self.table.currentRow()
-        if len(rules) == len(self._rules):
-            return row if row >= 0 else None
-        old = self._rules[row] if 0 <= row < len(self._rules) else None
-        return rules.index(old) if old in rules else None
 
     def _show_rule(self) -> None:
         spot, number = self.spot, self.rule
@@ -228,8 +220,7 @@ class RulesView(QWidget):
         """`same` tells that the selected rule stays the same one, so its selected action stays too."""
         spots = [spot.model_copy(update={"rules": rules}) if spot.id == self.place else spot
                  for spot in self.content.hotspots]
-        if len(rules) != len(self._rules):  # what is selected next is known here, not found by comparing
-            self._rules = rules
+        self._rules = rules  # what is selected next is known here, not found by comparing
         if not same:
             self._form_of = None
         with QSignalBlocker(self.table):

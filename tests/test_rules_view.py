@@ -334,3 +334,50 @@ def test_describe_action():
              "wait": (25, "Czekaj: 0,5 s"), "walk": ((3, 4), "Idź do punktu: 3, 4")}
     for kind, (value, text) in texts.items():
         assert describe_action(Action(**{kind: value})) == text
+
+
+def test_undo_of_a_move_follows_the_rule(window):
+    rules_view = view(window, rule=0)
+    rules_view.add.click()
+    rules_view.up.click()
+    assert rules_view.rule == 0
+    undo(window)
+    assert rules_view.rule == 1 and rules(window)[1].verb == "Użyj"
+    rules_view.delete.click()
+    assert [rule.verb for rule in rules(window)] == ["Otwórz"]
+
+
+def test_undo_of_a_move_follows_the_action(window, mini):
+    set_door(mini, {"say": "a"}, {"if": [], "then": [{"say": "b"}, {"say": "c"}]})
+    window._load_disk_changes()
+    actions = view(window, rule=0).actions
+    actions.select((1, "then", 1))
+    actions.up.click()
+    assert actions.path == (1, "then", 0)
+    undo(window)
+    assert actions.path == (1, "then", 1)
+    actions.delete.click()
+    assert do(window)[1]["then"] == [{"say": "b"}]
+
+
+def test_another_program_that_reorders_actions(window, mini):
+    set_door(mini, {"say": "a"}, {"say": "b"})
+    window._load_disk_changes()
+    actions = view(window, rule=0).actions
+    actions.select((1,))
+    set_door(mini, {"say": "b"}, {"say": "a"})
+    window._load_disk_changes()
+    assert actions.path == (0,)
+    set_door(mini, {"say": "x"}, {"say": "y"})  # nothing known is left
+    window._load_disk_changes()
+    assert actions.path == () and actions.form is None
+
+
+def test_undo_in_the_selected_action_keeps_it(window, mini):
+    set_door(mini, {"say": "a"}, {"say": "b"})
+    window._load_disk_changes()
+    actions = view(window, rule=0).actions
+    actions.select((1,))
+    type_in(actions.form.text.edit, "nowy")
+    undo(window)
+    assert actions.path == (1,) and actions.form.text.value == "b"

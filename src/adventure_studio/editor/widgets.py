@@ -316,6 +316,15 @@ class ColorButton(QPushButton):
         dialog.exec()
 
 
+def follow(old: list, new: list, row: int) -> int | None:
+    """Where the element of a list is after a change made elsewhere, such as an undo; None when it is gone."""
+    if not 0 <= row < len(old):
+        return None
+    if len(old) == len(new) and (old[row] == new[row] or old[:row] + old[row + 1 :] == new[:row] + new[row + 1 :]):
+        return row  # nothing moved
+    return new.index(old[row]) if old[row] in new else None
+
+
 class NameField(QLineEdit):
     """A name that changes when it is ready, not at every letter."""
 
@@ -324,14 +333,14 @@ class NameField(QLineEdit):
     def __init__(self):
         super().__init__()
         self.shown = ""
-        self.editingFinished.connect(self._finish)
+        self.editingFinished.connect(self.finish)
 
     def show_name(self, name: str) -> None:
         self.shown = name
         if self.text() != name:
             self.setText(name)
 
-    def _finish(self) -> None:
+    def finish(self) -> None:
         text = self.text()
         if text != self.shown:
             self.setText(self.shown)  # it stays when the new name is refused

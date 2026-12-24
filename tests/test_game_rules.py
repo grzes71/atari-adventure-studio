@@ -10,7 +10,7 @@ from adventure_studio import abi
 from adventure_studio.builder import build
 from adventure_studio.model import ProjectError, load_project
 from adventure_studio.player import Player
-from adventure_studio.rules import INVENTORY, Game, State
+from adventure_studio.rules import INVENTORY, Game, OutOfTime, State
 from conftest import ROOM, edit_json
 
 WIEZA = Path(__file__).parents[1] / "examples/wieza"
@@ -39,6 +39,16 @@ def game(mini):
 
 def state(room="pokoj", flags=(), licznik=0, klucz: str | None = "pokoj") -> State:
     return State(room, frozenset(flags), (licznik,), (klucz,))
+
+
+def questions(root, nodes: int, each: int) -> None:
+    """A conversation with questions that can be asked once, in any order: 2 ** (nodes * each) states."""
+    flags = [f"t{number}" for number in range(nodes * each)]
+    edit_json(root / "project.json", lambda c: c["flags"].extend(flags))
+    edit_json(root / DIALOG, lambda d: d.update(start="n0", nodes={f"n{node}": {"text": "Tak?", "options": [
+        *({"text": flag, "if": [{"not_flag": flag}], "do": [{"set_flag": flag}], "next": f"n{node}"}
+          for flag in flags[node * each : (node + 1) * each]),
+        {"text": "Dalej.", **({"next": f"n{node + 1}"} if node + 1 < nodes else {})}]} for node in range(nodes)}))
 
 
 def steps(game, at, hotspot="drzwi"):
@@ -294,3 +304,39 @@ def test_random_moves_match_the_engine_in_a_harder_game(mini, seed):
     edit_json(mini / ROOM, room)
     edit_json(mini / HALL, lambda r: r.update(on_enter=[{"if": [{"flag": "ok"}], "then": [{"clear_flag": "ok"}, back]}]))
     wander(mini, seed, 40)
+
+
+def test_only_use_and_give_take_an_item(game):
+    """Clicking an item with another verb only shows a text; the next click goes without it."""
+    held = state(klucz=INVENTORY)
+    verbs = game().project.config.verbs
+    rules = game([{"verb": verb, "item": "klucz", "do": [{"set_flag": "ok"}]} for verb in verbs])
+    assert {step.move.verb for step in steps(rules, held)} == {"Użyj", "Daj"}
+
+
+def test_an_item_held_with_each_verb_in_the_engine(game, mini):
+    rules = game([{"verb": verb, "item": "klucz", "do": [{"add_var": ["licznik", number]}]}
+                  for number, verb in enumerate(game().project.config.verbs, start=1)],
+                 room=lambda r: r.update(on_enter=[{"take": "klucz"}]))
+    held = rules.start()[0].state
+    expected = {step.move.verb: step.state for step in steps(rules, held)}
+    with Player(build(mini), rules.project) as player:
+        settle(player)
+        for verb in rules.project.config.verbs:
+            before = engine_state(player).vars[0]
+            player.verb(verb)
+            player.item("klucz")
+            settle(player)
+            player.hotspot("drzwi")
+            settle(player)
+            added = engine_state(player).vars[0] - before
+            assert added == (expected[verb].vars[0] if verb in expected else 0), verb
+
+
+def test_a_long_conversation_stops_at_the_time_limit(game, mini):
+    questions(mini, 6, 3)
+    rules = game(do=[{"dialog": "rozmowa"}])
+    rules.deadline = time.monotonic() + 0.3
+    with pytest.raises(OutOfTime):
+        list(rules.moves(state()))
+    assert time.monotonic() - rules.deadline < 0.3

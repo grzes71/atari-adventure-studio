@@ -16,7 +16,7 @@ from ..model import MAX_OPTIONS, Dialog, DialogOption, Project, walk_actions
 from .actions import ActionList, dump
 from .document import Document
 from .layers import unique
-from .widgets import Ask, Choice, ConditionList, NameField, NewName, TextField
+from .widgets import Ask, Choice, ConditionList, NameField, NewName, TextField, follow
 
 END, NEW_NODE = "(koniec rozmowy)", "Nowy węzeł…"
 BLUE, GOLD, GRAY = QColor("#33658a"), QColor("#e0a800"), QColor("#777")
@@ -194,6 +194,8 @@ class DialogView(QWidget):
         self.document: Document | None = None
         self.name, self.node = "", ""
         self._form_of: tuple | None = None
+        self._options: list = []  # the answers shown, and the dialog and node they belong to
+        self._options_of: tuple | None = None
 
         self.room = Choice()
         self.room.chosen.connect(lambda room: self._change("zmiana lokacji dialogu", lambda data: data.update(room=room)))
@@ -324,12 +326,13 @@ class DialogView(QWidget):
             self.id.show_name(self.node)
             self.text.show_value(node.text, self.project)
             texts = [option.text for option in node.options]
-            same = self._form_of is not None and self._form_of[:2] == key and len(texts) == self.options.count()
-            row = self.options.currentRow() if same else 0
+            same = self._options_of == key
+            row = follow(self._options, node.options, self.options.currentRow()) if same else 0
+            self._options_of, self._options = key, node.options
             with QSignalBlocker(self.options):
                 self.options.clear()
                 self.options.addItems(texts)
-                self.options.setCurrentRow(row if texts else -1)
+                self.options.setCurrentRow(-1 if row is None or not texts else row)
             self.add.setEnabled(len(texts) < MAX_OPTIONS)
         self._show_option()
 

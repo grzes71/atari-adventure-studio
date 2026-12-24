@@ -31,7 +31,7 @@ Paczkę składają w systemie Linux `tools/build_windows_tools.sh` i `tools/pack
 - Hotspoty i strefy rysuje się, przeciągając myszą po pustym miejscu.
 - Prefab składa się ze znaków zestawu: lewy przycisk maluje, prawy pobiera znak.
 - Znaki (`.fnt`, 1024 B) rysuje się w osobnym programie, na przykład w Atari FontMaker, a postacie w Sprite Editorze. Dodaje je menu „Projekt”. Gdy inny program zapisze plik gry, edytor od razu go wczyta.
-- Reguły hotspotów oraz skrypty wejścia i wyjścia są w lokacji, w zakładce „Reguły”. Działa pierwsza reguła od góry, która pasuje. Na listach flag, zmiennych, przedmiotów i dialogów jest też pozycja, która dodaje nową nazwę.
+- Reguły hotspotów oraz skrypty wejścia i wyjścia są w lokacji, w zakładce „Reguły”. Działa pierwsza reguła od góry, która pasuje. Z przedmiotem z ekwipunku łączą się tylko czasowniki pierwszy i siódmy („Użyj” i „Daj”). Na listach flag, zmiennych, przedmiotów i dialogów jest też pozycja, która dodaje nową nazwę.
 - Dialog to graf: przeciągnięcie od odpowiedzi do węzła łączy je, a na puste miejsce dodaje nowy węzeł.
 - Przedmioty, flagi, zmienne, teksty i czasowniki są w gałęzi „Gra”.
 - F5 zapisuje grę i uruchamia ją od otwartej lokacji. Każdy następny zapis odświeża podgląd.

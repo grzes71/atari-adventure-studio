@@ -152,3 +152,14 @@ def test_a_problem_of_the_whole_game_opens_its_page(window, mini, file, change, 
     window.check_problems()
     window._open_problem(window.problem_list.item(0))
     assert window.current == ("game", page)
+
+
+def test_a_change_taken_back_at_once_is_checked_again(window):
+    """The result came in between and was dropped."""
+    window.check_problems()
+    window.analysis_clock.stop()
+    window.document.create("flags", "nowa", None)
+    window._analysed(Analysis(states=1))
+    window.document.undo()
+    window.check_problems()
+    assert window.analysis is None and window.analysis_clock.isActive()

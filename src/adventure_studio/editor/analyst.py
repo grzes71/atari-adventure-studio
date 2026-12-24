@@ -51,9 +51,11 @@ class Analyst(QObject):
     def _look(self) -> None:
         result: Analysis | None = None
         try:
-            if not self._pipe.poll():
+            alive = self._process.is_alive()  # asked first: the answer may come just before the end
+            if self._pipe.poll():
+                result = self._pipe.recv()
+            elif alive:
                 return
-            result = self._pipe.recv()
         except (EOFError, OSError):
             pass  # it ended without an answer, for example when there was not enough memory
         self.stop()

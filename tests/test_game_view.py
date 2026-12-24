@@ -7,8 +7,8 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from adventure_studio.editor.game_view import NOWHERE
-from adventure_studio.editor.widgets import TextField
-from adventure_studio.model import Item
+from adventure_studio.editor.widgets import NameField, TextField
+from adventure_studio.model import Item, load_project
 from test_editor import app, make_window, undo, window  # noqa: F401
 
 
@@ -163,3 +163,34 @@ def test_text_field_knows_shared_texts(field):
     one.shared_menu.aboutToShow.emit()
     one.shared_menu.actions()[0].trigger()
     assert found == ["@cisza"]
+
+
+def test_a_name_without_enter_is_saved(window):
+    flags = page(window, "Flagi i zmienne")
+    field = next(field for field in flags.findChildren(NameField) if field.isVisible())
+    old = field.text()
+    type_in(field, "nowa_nazwa")
+    assert window.save()
+    assert "nowa_nazwa" in load_project(window.document.root).config.flags and old != "nowa_nazwa"
+
+
+def test_a_name_without_enter_counts_when_closing(window):
+    settings = page(window, "Ustawienia")
+    type_in(settings.verbs[1], "Weź")
+    asked = []
+    window.ask_save = lambda: asked.append(1) or "cancel"
+    window.close()
+    assert asked and window.isVisible() and window.document.project.config.verbs[1] == "Weź"
+    window.ask_save = lambda: "discard"
+
+
+def test_a_refused_name_stops_saving_and_closing(window):
+    settings = page(window, "Ustawienia")
+    type_in(settings.title, "Inny")
+    type_in(settings.verbs[1], "Użyj")
+    assert not window.save() and len(window.told) == 1
+    assert window.document.changed_files() == {"project.json"}
+    type_in(settings.verbs[1], "Użyj")
+    window.close()
+    assert window.isVisible() and len(window.told) == 2
+    window.ask_save = lambda: "discard"

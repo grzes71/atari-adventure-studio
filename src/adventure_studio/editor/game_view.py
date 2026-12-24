@@ -71,7 +71,8 @@ class Settings(Page):
             verb.renamed.connect(lambda new, number=number: self._rename_verb(number, new))
             self.verbs.append(verb)
             form.addRow(f"Czasownik {number + 1}" + (" (patrz)" if number == 7 else ""), verb)
-        form.addRow(QLabel("Ostatni czasownik działa bez podchodzenia i nie pasuje do reguł dla każdego czasownika.",
+        form.addRow(QLabel("Tylko czasowniki 1 i 7 (użyj, daj) łączą się z przedmiotem z ekwipunku. "
+                           "Ostatni czasownik działa bez podchodzenia i nie pasuje do reguł dla każdego czasownika.",
                            wordWrap=True))
 
     def show_document(self) -> None:

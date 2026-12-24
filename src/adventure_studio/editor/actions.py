@@ -13,7 +13,7 @@ from ..model import SCREEN_COLUMNS, SCREEN_ROWS, Action, Condition, Project, con
 from ..picture import TILE_HEIGHT, TILE_WIDTH, room_picture
 from ..preview.wheel import ignore_wheel
 from .images import to_image
-from .widgets import Ask, Choice, ConditionList, NameChoice, NewName, TextField, ask_new, describe
+from .widgets import Ask, Choice, ConditionList, NameChoice, NewName, TextField, ask_new, describe, follow
 
 ACTIONS = {
     "say": "Powiedz", "set_flag": "Ustaw flagę", "clear_flag": "Wyczyść flagę", "set_var": "Ustaw zmienną",
@@ -326,8 +326,7 @@ class ActionList(QWidget):
         data = dump(actions)
         path = self.path if same else ()
         if data != self._data or not same:
-            if _shape(data) != _shape(self._data):
-                path = ()  # something was added or removed elsewhere, so the numbers mean other actions
+            path = _follow(self._data, data, path)
             self._data = data
             self._fill(path)
         self._show_form()
@@ -461,8 +460,18 @@ def _copy(data):
     return [_copy(value) for value in data] if isinstance(data, list) else data
 
 
-def _shape(data: list[dict]) -> list:
-    return [(next(iter(action)), *(_shape(action.get(branch, [])) for branch in BRANCHES)) for action in data]
+def _follow(old: list[dict], new: list[dict], path: Path) -> Path:
+    """Where the action is after a change made elsewhere; an empty path when it is gone."""
+    if not path:
+        return ()
+    row = follow(old, new, path[0])
+    if row is None or next(iter(old[path[0]])) != next(iter(new[row])):
+        return ()
+    if len(path) == 1:
+        return (row,)
+    branch = path[1]
+    inside = _follow(old[path[0]].get(branch, []), new[row].get(branch, []), path[2:])
+    return (row, branch, *inside) if inside or len(path) == 2 else ()
 
 
 def _find(data, path: Path):

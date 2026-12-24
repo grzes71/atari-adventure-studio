@@ -6,11 +6,14 @@ every hotspot is taken as reachable.
 
 from __future__ import annotations
 
+import time
 from collections import deque
 from typing import Callable, Hashable, Iterator, NamedTuple
 
 from .model import Action, Condition, Hotspot, Project, Rect, walk_actions
 
+ITEM_VERBS = 0, 6  # "use" and "give": only these wait for a target after a click on an item
+CLOCK_PERIOD = 256  # steps of work between looks at the clock
 INVENTORY = "*"  # an item's place; the others are a room's name and None, nowhere
 
 Options = tuple[int, ...]  # answers chosen in dialogs, counted among the visible ones
@@ -54,6 +57,10 @@ STUCK = _End("")  # told apart by identity
 Results = dict[tuple[State, "_Goto | _End | None"], Options]
 
 
+class OutOfTime(Exception):
+    pass
+
+
 def _explore(start: dict[Hashable, Options], follow: Callable[[Hashable, Options], tuple[dict, Results]],
              where: Callable[[Hashable], State]) -> Results:
     """All results that can be reached; places from which none can be are stuck."""
@@ -92,6 +99,9 @@ class Game:
         self.project = project
         config = project.config
         self.look = config.verbs[-1]
+        self.item_verbs = {config.verbs[number] for number in ITEM_VERBS}
+        self.deadline: float | None = None  # by time.monotonic(); then a script raises OutOfTime
+        self._work = 0
         self._vars = {name: number for number, name in enumerate(config.vars)}
         self._items = {name: number for number, name in enumerate(project.items)}
         read = self._names_read()
@@ -170,7 +180,14 @@ class Game:
             results = after
         return results
 
+    def _tick(self) -> None:
+        """One conversation may have more ways through it than there is time for."""
+        self._work += 1
+        if self._work % CLOCK_PERIOD == 0 and self.deadline is not None and time.monotonic() > self.deadline:
+            raise OutOfTime
+
     def _perform(self, action: Action, state: State, path: Options) -> Results:
+        self._tick()
         kind, value = action.kind, action.value
         if kind == "if_":
             return self._run(action.then if self.holds(value, state) else action.else_, state, path)
@@ -199,6 +216,7 @@ class Game:
         dialog = self.project.dialogs[name]
 
         def follow(place, path):
+            self._tick()
             node, state = place
             following, results = {}, {}
             visible = [option for option in dialog.nodes[node].options if self.holds(option.conditions, state)]
@@ -267,7 +285,8 @@ class Game:
         for verb in self.project.config.verbs:
             if not (any_verb and verb != self.look or any(rule.verb == verb for _, rule in rules)):
                 continue
-            for item in (None, *(name for name in carried if any_verb or name in named)):
+            items = [name for name in carried if any_verb or name in named] if verb in self.item_verbs else []
+            for item in (None, *items):
                 for number, rule in rules:
                     if (verb != self.look and rule.item in (None, item)) if rule.verb is None else (
                             rule.verb == verb and rule.item == item):

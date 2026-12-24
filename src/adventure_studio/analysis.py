@@ -9,13 +9,12 @@ from dataclasses import dataclass, field
 from .assets import render_map
 from .errors import ProjectError
 from .logic import connected
-from .model import SCREEN_COLUMNS, ZONE_ROWS, Project, contains
-from .rules import Game, Move, State, Step
+from .model import SCREEN_COLUMNS, ZONE_ROWS, Project, Rule, contains
+from .rules import ITEM_VERBS, Game, Move, OutOfTime, State, Step
 
 SECONDS, MAX_STATES = 10.0, 300_000
 FIRST_SEARCH = 0.2  # the part of the limits for finding any ending at all
 MAX_DEAD_ENDS = 5
-CLOCK_PERIOD = 256  # states between looks at the clock
 
 Parents = dict[State, "tuple[State, Move] | None"]
 
@@ -35,8 +34,12 @@ def analyse(project: Project, seconds: float = SECONDS, max_states: int = MAX_ST
     """The project must have no wrong references."""
     game, result = Game(project), Analysis()
     started = time.monotonic()
-    _find_any_ending(game, result, started + seconds * FIRST_SEARCH, int(max_states * FIRST_SEARCH))
-    _look_through(game, result, started + seconds, max_states)
+    for search, part in (_find_any_ending, FIRST_SEARCH), (_look_through, 1):
+        game.deadline = started + seconds * part
+        try:
+            search(game, result, int(max_states * part))
+        except OutOfTime:  # already at the start of the game
+            pass
     return result
 
 
@@ -60,14 +63,11 @@ def _way(parents: Parents, state: State, last: Move) -> list[Move]:
     return moves[::-1]
 
 
-def _find_any_ending(game: Game, result: Analysis, deadline: float, max_states: int) -> None:
+def _find_any_ending(game: Game, result: Analysis, max_states: int) -> None:
     """Always go on from the newest state: this finds an ending even when there are too many states."""
     parents = _begin(game, result)
-    waiting, count = list(parents), 0
-    while waiting and not result.endings and len(parents) < max_states:
-        count += 1
-        if count % CLOCK_PERIOD == 0 and time.monotonic() > deadline:
-            return
+    waiting = list(parents)
+    while waiting and not result.endings and len(parents) < max_states and time.monotonic() < game.deadline:
         state = waiting.pop()
         for step in game.moves(state):
             if step.ending is not None:
@@ -77,30 +77,30 @@ def _find_any_ending(game: Game, result: Analysis, deadline: float, max_states: 
                 waiting.append(step.state)
 
 
-def _look_through(game: Game, result: Analysis, deadline: float, max_states: int) -> None:
+def _look_through(game: Game, result: Analysis, max_states: int) -> None:
     """Go through all states, the closest first."""
     parents = _begin(game, result)
-    waiting, count = deque(parents), 0
+    waiting = deque(parents)
     before: dict[State, list[State]] = {}
     can_end: list[State] = []
     found: set[str] = set()
     loops: dict[str, tuple[State, Move]] = {}  # by the room
-    while waiting and len(parents) <= max_states:
-        count += 1
-        if count % CLOCK_PERIOD == 0 and time.monotonic() > deadline:
-            break
+    while waiting and len(parents) <= max_states and time.monotonic() < game.deadline:
         state = waiting.popleft()
         ends = False
-        for step in game.moves(state):
-            move = step.move
-            result.rules_run.add((move.room, move.hotspot, step.rule))
-            if step.state is None:
-                ends |= _note_end(step, state, parents, result, found, loops)
-            elif step.state != state:
-                before.setdefault(step.state, []).append(state)
-                if step.state not in parents:
-                    parents[step.state] = state, move
-                    waiting.append(step.state)
+        try:
+            for step in game.moves(state):
+                move = step.move
+                result.rules_run.add((move.room, move.hotspot, step.rule))
+                if step.state is None:
+                    ends |= _note_end(step, state, parents, result, found, loops)
+                elif step.state != state:
+                    before.setdefault(step.state, []).append(state)
+                    if step.state not in parents:
+                        parents[step.state] = state, move
+                        waiting.append(step.state)
+        except OutOfTime:
+            waiting.append(state)  # not looked through to the end
         if ends:
             can_end.append(state)
     result.complete = not waiting
@@ -185,14 +185,20 @@ def warnings(project: Project, analysis: Analysis | None) -> list[ProjectError]:
                 found.append(ProjectError(file, "", "do tej lokacji nie da się dojść"))
                 continue
             for spot in room.hotspots:
-                for number in range(len(spot.rules)):
-                    if (name, spot.id, number) not in analysis.rules_run:
+                for number, rule in enumerate(spot.rules):
+                    if (name, spot.id, number) not in analysis.rules_run and not _wrong_verb(project, rule):
                         found.append(ProjectError(file, spot.id, f"reguła {number + 1} nigdy nie działa",
                                                   rule=number + 1))
     return found + _static_warnings(project)
 
 
+def _wrong_verb(project: Project, rule: Rule) -> bool:
+    """Whether the rule wants an item with a verb that takes none."""
+    return bool(rule.item and rule.verb) and project.config.verbs.index(rule.verb) not in ITEM_VERBS
+
+
 def _static_warnings(project: Project) -> list[ProjectError]:
+    use, give = (project.config.verbs[number] for number in ITEM_VERBS)
     used = Game(project).used_items
     found = [ProjectError("items.json", name, "przedmiot nie ma zastosowania w żadnej regule ani warunku")
              for name in project.items if name not in used]
@@ -203,6 +209,10 @@ def _static_warnings(project: Project) -> list[ProjectError]:
         if not connected(room.walk):
             found.append(ProjectError(file, "walk", "strefy ruchu nie łączą się ze sobą; bohater może nie dojść do celu"))
         for spot in room.hotspots:
+            for number, rule in enumerate(spot.rules, start=1):
+                if _wrong_verb(project, rule):
+                    found.append(ProjectError(file, spot.id, f"reguła {number} nigdy nie działa: przedmiotu można użyć "
+                                              f"tylko z czasownikami „{use}” i „{give}”", rule=number))
             if not spot.rules and not contains(room.walk, spot.stand):
                 found.append(ProjectError(file, spot.id, "punkt dojścia leży poza strefami ruchu"))
     return found
