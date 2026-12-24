@@ -1,0 +1,389 @@
+import json
+
+import pytest
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+
+from adventure_studio.cli import main
+from adventure_studio.editor.document import Document
+from adventure_studio.editor.forms import HIDDEN
+from adventure_studio.editor.geometry import HANDLES
+from adventure_studio.editor.widgets import CONDITIONS, ColorGrid
+from adventure_studio.editor.window import EditorWindow
+from adventure_studio.model import Condition, load_project
+from adventure_studio.picture import PALETTE
+from conftest import ROOM, edit_json
+
+
+@pytest.fixture(scope="session")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def make_window(app, monkeypatch):
+    """Windows whose questions are answered from lists; `told` collects messages."""
+    windows = []
+
+    def make(root):
+        window = EditorWindow(Document(root))
+        window.told, window.names, window.answers = [], [], []
+        window.tell = window.told.append
+        window.canvas.refused.disconnect()
+        window.canvas.refused.connect(window.told.append)
+        window.ask_name = lambda title, name="": window.names.pop(0)
+        window.ask_conflict = lambda files: window.answers.pop(0)
+        window.watch_clock.stop()
+        window.show()
+        windows.append(window)
+        return window
+
+    yield make
+    for window in windows:
+        window.document.save = lambda: None
+        window.deleteLater()
+        window.hide()
+
+
+@pytest.fixture
+def window(make_window, mini):
+    return make_window(mini)
+
+
+def room(window, name="pokoj"):
+    return window.document.project.rooms[name]
+
+
+def mouse(canvas, kind, point, modifiers=Qt.NoModifier, button=Qt.LeftButton):
+    where = QPointF(point)
+    QApplication.sendEvent(canvas, QMouseEvent(kind, where, canvas.mapToGlobal(where), button,
+                                               button if kind != QEvent.MouseButtonRelease else Qt.NoButton, modifiers))
+
+
+def center(canvas, cell):
+    return canvas.cell_rect((*cell, *cell)).center()
+
+
+def drag(canvas, start, *cells, modifiers=Qt.NoModifier):
+    """Press at a cell (or an exact point), move over cells and release."""
+    points = [start if isinstance(start, QPoint) else center(canvas, start), *(center(canvas, c) for c in cells)]
+    mouse(canvas, QEvent.MouseButtonPress, points[0], modifiers)
+    for point in points[1:]:
+        mouse(canvas, QEvent.MouseMove, point, modifiers)
+    mouse(canvas, QEvent.MouseButtonRelease, points[-1], modifiers)
+
+
+def click(canvas, cell):
+    drag(canvas, cell)
+
+
+def undo(window):
+    window.undo_action.trigger()
+
+
+# --- the window --------------------------------------------------------------
+
+
+def test_the_tree_lists_the_project(window):
+    tree = window.tree
+    found = {tree.topLevelItem(n).text(0): [tree.topLevelItem(n).child(m).text(0)
+                                            for m in range(tree.topLevelItem(n).childCount())]
+             for n in range(tree.topLevelItemCount())}
+    assert found["Lokacje"] == ["pokoj", "sien"] and found["Zestawy znaków"] == ["a"]
+    assert found["Sprite'y"] == ["bohater"] and "klucz" in found["Prefaby"]
+    tree.setCurrentItem(tree.topLevelItem(0).child(1))
+    assert window.current == ("rooms", "sien") and window.canvas.room == "sien"
+
+
+def test_opening_a_room_shows_its_picture(window):
+    window.set_layer("walk")  # nothing drawn over the top
+    window._show_grid(False)
+    image = window.canvas.grab().toImage()
+    shown = {image.pixelColor(center(window.canvas, (x, 1))).rgb() & 0xFFFFFF for x in range(40)}
+    assert shown <= {PALETTE[color & 254] for color in room(window).colors}
+
+
+def test_problems_are_listed_and_open_their_place(window, mini):
+    edit_json(mini / "rooms/sien.json", lambda r: r["hotspots"][0].update(stand=[3, 2]))
+    window._load_disk_changes()
+    window.check_problems()
+    assert window.problem_list.count() == 1 and "powrot" in window.problem_list.item(0).text()
+    window.problem_list.itemActivated.emit(window.problem_list.item(0))
+    assert (window.canvas.room, window.canvas.layer, window.canvas.selection) == ("sien", "hotspots", 0)
+    undo(window)
+    window.check_problems()
+    assert window.problem_list.item(0).text() == "Brak błędów"
+
+
+def test_undo_and_save_follow_the_document(window, mini):
+    assert not window.undo_action.isEnabled() and not window.save_action.isEnabled()
+    window.room_form.colors[0].chosen.emit(6)
+    assert window.windowTitle().startswith("*") and window.undo_action.isEnabled()
+    window.save_action.trigger()
+    assert not window.windowTitle().startswith("*") and load_project(mini).rooms["pokoj"].colors[0] == 6
+    undo(window)
+    window.redo_action.trigger()
+    assert room(window).colors[0] == 6
+
+
+def test_new_duplicate_rename_delete_room(window, mini):
+    window.names = ["piwnica", "kopia", "strych", "zła nazwa"]
+    window.new_room_action.trigger()
+    assert window.canvas.room == "piwnica" and room(window, "piwnica").walk == [(2, 14, 37, 17)]
+    window.check_problems()
+    assert window.problem_list.item(0).text() == "Brak błędów"
+    window.open_element("rooms", "pokoj")
+    window.duplicate_action.trigger()
+    assert room(window, "kopia") == room(window)
+    window.rename_action.trigger()
+    assert window.current == ("rooms", "strych") and "kopia" not in window.document.project.rooms
+    window.delete_action.trigger()
+    assert "strych" not in window.document.project.rooms and window.current is None
+    window.new_room_action.trigger()
+    assert "małe litery" in window.told[-1]
+    window.open_element("rooms", "pokoj")
+    window.delete_action.trigger()
+    assert "nie można usunąć" in window.told[-1] and "pokoj" in window.document.project.rooms
+    window.save_action.trigger()
+    assert sorted(p.name for p in (mini / "rooms").iterdir()) == ["piwnica.json", "pokoj.json", "sien.json"]
+
+
+def test_opening_a_broken_project_names_the_file(app, mini, capsys):
+    (mini / ROOM).write_text("{", encoding="utf-8")
+    assert main(["edit", str(mini)]) == 1
+    assert ROOM in capsys.readouterr().err
+
+
+# --- background and objects --------------------------------------------------
+
+
+def test_place_move_and_delete_a_prefab(window):
+    form = window.forms["map"]
+    form.prefabs.setCurrentRow([form.prefabs.item(n).text() for n in range(form.prefabs.count())].index("klucz"))
+    form.insert.click()
+    click(window.canvas, (12, 5))
+    assert room(window).map[-1].at == (12, 5) and window.canvas.selection == 2
+    drag(window.canvas, (12, 5), (14, 6), (20, 7), (80, -30))
+    assert room(window).map[-1].at == (39, 0)
+    undo(window)
+    assert room(window).map[-1].at == (12, 5)
+    window.redo_action.trigger()
+    QTest.keyClick(window.canvas, Qt.Key_Left)
+    QTest.keyClick(window.canvas, Qt.Key_Down)
+    assert room(window).map[-1].at == (38, 1)
+    QTest.keyClick(window.canvas, Qt.Key_Delete)
+    assert len(room(window).map) == 2 and window.canvas.selection is None
+
+
+def test_escape_gives_up_adding(window):
+    window.forms["map"].insert.click()
+    QTest.keyClick(window.canvas, Qt.Key_Escape)
+    click(window.canvas, (12, 5))
+    assert len(room(window).map) == 2
+
+
+def test_change_the_order_and_the_prefab(window):
+    window.canvas.select(0)
+    window.forms["map"].reorder(1)
+    assert [placed.prefab for placed in room(window).map] == ["podloga", "sciana"]
+    assert window.canvas.selection == 1
+    window.forms["map"].prefab.chosen.emit("klucz")
+    assert room(window).map[1].prefab == "klucz"
+
+
+def test_object_with_two_states_and_a_condition(window):
+    """Builds the door of the example again, from nothing."""
+    window.set_layer("objects")
+    original = room(window).objects[0]
+    window.canvas.select(0)
+    window.canvas.delete_selected()
+    form = window.forms["objects"]
+    names = [form.prefabs.item(n).text() for n in range(form.prefabs.count())]
+    form.prefabs.setCurrentRow(names.index("drzwi_zamkniete"))
+    form.insert.click()
+    click(window.canvas, original.at)
+    form.id.setText("")
+    QTest.keyClicks(form.id, "drzwi")
+    form.add_state.click()
+    form.prefab.chosen.emit("drzwi_otwarte")
+    form.conditions.add.click()
+    row = form.conditions.rows[0]
+    assert row.value == Condition(flag="otwarte")
+    assert room(window).objects[-1] == original
+    before = window.document.label_undo
+    form.states.setCurrentRow(0)
+    assert window.canvas.states["drzwi"] == 0
+    form.states.setCurrentRow(1)
+    assert window.canvas.states["drzwi"] == 1 and window.document.label_undo == before
+    assert form.prefab.currentText() == "drzwi_zamkniete"
+    form.prefab.chosen.emit(HIDDEN)
+    assert room(window).objects[-1].states[1].prefab is None
+    form.remove_state.click()
+    assert len(room(window).objects[-1].states) == 1 and not form.remove_state.isEnabled()
+
+
+def test_an_identifier_must_be_unique(window):
+    window.set_layer("objects")
+    window.canvas.select(1)
+    form = window.forms["objects"]
+    form.id.setFocus()
+    form.id.selectAll()
+    QTest.keyClicks(form.id, "drzwi")
+    assert room(window).objects[1].id == "drzw" and form.id.styleSheet() and form.id.text() == "drzwi"
+    QTest.keyClicks(form.id, "2")
+    assert room(window).objects[1].id == "drzwi2" and not form.id.styleSheet()
+    undo(window)  # the typing is one step
+    assert room(window).objects[1].id == "klucz" and form.id.text() == "klucz"
+
+
+@pytest.mark.parametrize("condition", [
+    {"flag": "ok"}, {"not_flag": "ok"}, {"var_eq": ["licznik", 7]}, {"var_gt": ["licznik", 200]},
+    {"has_item": "klucz"}, {"item_here": "klucz"},
+])
+def test_conditions_form(window, condition):
+    window.set_layer("hotspots")
+    window.canvas.select(0)
+    form = window.forms["hotspots"].conditions
+    form.add.click()
+    row, (kind, value) = form.rows[0], next(iter(condition.items()))
+    row.kind.setCurrentText(CONDITIONS[kind])
+    row.kind.chosen.emit(CONDITIONS[kind])
+    name, number = value if isinstance(value, list) else (value, None)
+    row.name.setCurrentText(name)
+    row.name.chosen.emit(name)
+    if number is not None:
+        row.number.setValue(number)
+    assert room(window).hotspots[0].conditions == [Condition(**condition)]
+    window.canvas.select(1)
+    assert form.value == room(window).hotspots[1].conditions
+    window.canvas.select(0)
+    assert form.value == [Condition(**condition)]
+
+
+def test_disk_conflict_asks(window, mini):
+    edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 6))
+    window._load_disk_changes()  # nothing to lose, no question
+    assert room(window).colors[0] == 6
+    window.room_form.colors[0].chosen.emit(2)
+    edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 8))
+    window.answers = ["mine"]
+    assert window.save() and load_project(mini).rooms["pokoj"].colors[0] == 2
+    window.room_form.colors[0].chosen.emit(4)
+    edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 8))
+    window.answers = ["disk"]
+    assert window.save() and room(window).colors[0] == load_project(mini).rooms["pokoj"].colors[0] == 8
+
+
+def test_failed_save_is_shown(window, monkeypatch):
+    def broken(*_):
+        raise OSError(28, "Brak miejsca")
+
+    window.room_form.colors[0].chosen.emit(2)
+    monkeypatch.setattr("os.replace", broken)
+    assert not window.save()
+    assert "Brak miejsca" in window.told[0] and window.windowTitle().startswith("*")
+
+
+def test_new_prefab_from_the_background(window):
+    window.names = ["fragment"]
+    window.forms["map"].cut.click()
+    drag(window.canvas, (8, 15), (5, 13))
+    prefab = window.document.project.prefabs["fragment"]
+    assert (prefab.width, prefab.height) == (4, 3)
+
+
+# --- hotspots, walk areas, actors and colours --------------------------------
+
+
+def test_draw_and_resize_a_hotspot(window):
+    window.set_layer("hotspots")
+    canvas = window.canvas
+    drag(canvas, (20, 6), (15, 2))
+    spot = room(window).hotspots[-1]
+    assert spot.rect == (15, 2, 20, 6) and spot.stand == (17, 14) and canvas.selection == 3
+    corner = canvas.handle_point(canvas.items()[3], HANDLES[-1])
+    drag(canvas, corner, (25, 8))
+    assert room(window).hotspots[-1].rect == (15, 2, 25, 8)
+    QTest.keyClick(canvas, Qt.Key_Right, Qt.ShiftModifier)
+    assert room(window).hotspots[-1].rect == (15, 2, 26, 8)
+    drag(canvas, center(canvas, spot.stand), (19, 15))
+    assert room(window).hotspots[-1].stand == (19, 15) and room(window).hotspots[-1].rect == (15, 2, 26, 8)
+    drag(canvas, (18, 4), (19, 5), modifiers=Qt.ShiftModifier)
+    assert room(window).hotspots[-1].rect == (18, 4, 19, 5)
+    window.check_problems()
+    assert window.problem_list.item(0).text() == "Brak błędów"
+
+
+def test_a_click_on_nothing_only_deselects(window):
+    window.set_layer("hotspots")
+    window.canvas.select(0)
+    click(window.canvas, (20, 3))
+    assert window.canvas.selection is None and len(room(window).hotspots) == 3
+
+
+def test_editing_a_hotspot_keeps_its_rules(window, mini):
+    before = json.loads((mini / ROOM).read_text(encoding="utf-8"))["hotspots"][0]
+    window.set_layer("hotspots")
+    click(window.canvas, (5, 11))
+    form = window.forms["hotspots"]
+    form.name.selectAll()
+    QTest.keyClicks(form.name, "Brama")
+    form.facing.chosen.emit("w prawo")
+    window.save()
+    after = json.loads((mini / ROOM).read_text(encoding="utf-8"))["hotspots"][0]
+    assert after == before | {"name": "Brama", "facing": "right"}
+
+
+def test_walk_areas_up_to_the_limit(window):
+    window.set_layer("walk")
+    canvas = window.canvas
+    canvas.select(0)
+    window.forms["walk"].delete_requested.emit()
+    assert "co najmniej jedną" in window.told[-1]
+    for column in range(7):
+        drag(canvas, (column * 3, 5), (column * 3 + 1, 6))
+    assert len(room(window).walk) == 8 and len(window.told) == 1
+    drag(canvas, (30, 5), (31, 6))
+    assert len(room(window).walk) == 8 and "limit to 8" in window.told[-1]
+
+
+def test_npcs_and_the_hero(window):
+    window.set_layer("actors")
+    canvas, form = window.canvas, window.forms["actors"]
+    form.insert.click()
+    click(canvas, (20, 15))
+    npc = room(window).npcs[0]
+    assert (npc.actor, npc.sprite, npc.at) == (1, "bohater", (20, 15))
+    form.anim.chosen.emit("walk-right")
+    drag(canvas, (20, 15), (25, 16))
+    assert room(window).npcs[0].at == (25, 16) and room(window).npcs[0].anim == "walk-right"
+    form.insert.click()
+    click(canvas, (30, 15))
+    form.actor.chosen.emit("1")
+    assert [npc.actor for npc in room(window).npcs] == [2, 1]
+    window.check_problems()
+    assert "jedynym NPC" in window.problem_list.item(0).text()
+    form.insert.click()
+    click(canvas, (33, 15))
+    assert "limit to 2" in window.told[-1] and len(room(window).npcs) == 2
+    drag(canvas, (10, 16), (12, 15))
+    assert window.document.project.config.start.at == (12, 15)
+    canvas.delete_selected()
+    assert "bohater" in window.told[-1]
+    window.open_element("rooms", "sien")
+    form.start.click()
+    assert window.document.project.config.start.room == "sien" and not form.start.isEnabled()
+
+
+def test_room_charsets_and_the_colour_grid(window, app):
+    window.document.create("charsets", "b", bytes(1024))
+    window.refresh()
+    window.room_form.charset_b.chosen.emit("b")
+    window.check_problems()
+    assert room(window).charset_b == "b" and "sciana" in window.problem_list.item(0).text()
+    grid, chosen = ColorGrid(0), []
+    grid.chosen.connect(chosen.append)
+    QTest.mouseClick(grid, Qt.LeftButton, pos=QPoint(3 * grid.SIDE + 5, 9 * grid.SIDE + 5))
+    assert chosen == [0x96]

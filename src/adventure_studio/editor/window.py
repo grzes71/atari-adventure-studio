@@ -1,0 +1,453 @@
+"""The editor's window: the project tree, the open element, its panels and the list of problems."""
+
+from __future__ import annotations
+
+import sys
+import traceback
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence
+from PySide6.QtWidgets import (
+    QApplication, QComboBox, QDockWidget, QFileDialog, QInputDialog, QLabel, QListWidget, QListWidgetItem,
+    QMainWindow, QMessageBox, QScrollArea, QStackedWidget, QTreeWidget, QTreeWidgetItem,
+)
+
+from ..errors import ProjectError
+from ..model import Room
+from ..preview.watcher import Watcher
+from ..preview.wheel import ignore_wheel
+from .canvas import RoomCanvas
+from .document import Document
+from .forms import FORMS, MapForm, ObjectForm, RoomForm
+from .layers import LAYERS, cut_prefab, unique
+
+KINDS = {"rooms": "Lokacje", "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
+LAYER_NAMES = {"map": "Tło", "objects": "Obiekty", "hotspots": "Hotspoty", "walk": "Strefy ruchu",
+               "actors": "Postacie"}
+NEW_COLORS = [0, 6, 10, 134, 28]
+NEW_WALK = (2, 14, 37, 17)
+CHECK_DELAY = 300  # ms after the last change
+WATCH_PERIOD = 500
+
+
+class EditorWindow(QMainWindow):
+    def __init__(self, document: Document):
+        super().__init__()
+        self.document = document
+        self.current: tuple[str, str] | None = None  # kind and name of the open element
+        self._names = None
+
+        self.canvas = RoomCanvas()
+        self.canvas.changed.connect(self.apply)
+        self.canvas.refused.connect(self.tell)
+        self.canvas.selected.connect(self._show_item)
+        self.canvas.hovered.connect(self._show_place)
+        self.room_view = QScrollArea(alignment=Qt.AlignCenter)
+        self.room_view.setStyleSheet("QScrollArea { background: #222; }")
+        self.room_view.setWidget(self.canvas)
+        self.empty = QLabel("Wybierz lokację z listy po lewej.", alignment=Qt.AlignCenter)
+        self.views = QStackedWidget()
+        self.views.addWidget(self.empty)
+        self.views.addWidget(self.room_view)
+        self.setCentralWidget(self.views)
+
+        self._add_docks()
+        self._add_actions()
+        self.place_label = QLabel()
+        self.statusBar().addPermanentWidget(self.place_label)
+
+        self.checker = QTimer(self, singleShot=True, interval=CHECK_DELAY)
+        self.checker.timeout.connect(self.check_problems)
+        self.watcher = Watcher(document.root)
+        self.watch_clock = QTimer(self, interval=WATCH_PERIOD)
+        self.watch_clock.timeout.connect(self.check_files)
+        self.watch_clock.start()
+        self.resize(1480, 820)
+        self.refresh()
+        self.check_problems()
+        self.open_element("rooms", document.project.config.start.room)
+
+    # --- building the window -------------------------------------------------
+
+    def _dock(self, title: str, widget, area) -> QDockWidget:
+        dock = QDockWidget(title, features=QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetFloatable)
+        dock.setWidget(widget)
+        self.addDockWidget(area, dock)
+        return dock
+
+    def _add_docks(self) -> None:
+        self.tree = QTreeWidget(headerHidden=True, contextMenuPolicy=Qt.ActionsContextMenu)
+        self.tree.currentItemChanged.connect(self._tree_chosen)
+        self._dock("Projekt", self.tree, Qt.LeftDockWidgetArea)
+
+        self.forms = {form.layer: form for form in (cls() for cls in FORMS)}
+        self.form_stack = QStackedWidget()
+        for form in self.forms.values():
+            area = QScrollArea(widgetResizable=True)
+            area.setWidget(form)
+            self.form_stack.addWidget(area)
+            form.edited.connect(self.apply)
+            form.refused.connect(self.tell)
+            form.place.connect(self.canvas.place_next)
+            form.delete_requested.connect(self.canvas.delete_selected)
+            form.moved.connect(self.canvas.select)
+        map_form: MapForm = self.forms["map"]
+        map_form.cut_requested.connect(self._cut_prefab)
+        object_form: ObjectForm = self.forms["objects"]
+        object_form.state_shown.connect(self.canvas.show_state)
+        self.item_dock = self._dock("Element", self.form_stack, Qt.RightDockWidgetArea)
+        self.room_form = RoomForm()
+        self.room_form.edited.connect(self.apply)
+        self.room_dock = self._dock("Kolory i znaki", self.room_form, Qt.RightDockWidgetArea)
+        self.tabifyDockWidget(self.item_dock, self.room_dock)
+        self.item_dock.raise_()
+
+        self.problem_list = QListWidget()
+        self.problem_list.itemActivated.connect(self._open_problem)
+        self._dock("Problemy", self.problem_list, Qt.BottomDockWidgetArea)
+        self.resizeDocks([self.problem_list.parent()], [110], Qt.Vertical)
+        self.resizeDocks([self.tree.parent(), self.item_dock], [170, 300], Qt.Horizontal)
+
+    def _action(self, text: str, slot, shortcut=None) -> QAction:
+        action = QAction(text, self)
+        if shortcut:
+            action.setShortcut(shortcut)
+        action.triggered.connect(lambda: slot())
+        return action
+
+    def _add_actions(self) -> None:
+        self.save_action = self._action("Zapisz", self.save, QKeySequence.Save)
+        self.undo_action = self._action("Cofnij", lambda: self._step(self.document.undo), QKeySequence.Undo)
+        self.redo_action = self._action("Ponów", lambda: self._step(self.document.redo), QKeySequence.Redo)
+        self.new_room_action = self._action("Nowa lokacja…", self.new_room)
+        self.duplicate_action = self._action("Duplikuj…", self.duplicate)
+        self.rename_action = self._action("Zmień nazwę…", self.rename, "F2")
+        self.delete_action = self._action("Usuń…", self.delete)
+        element = [self.duplicate_action, self.rename_action, self.delete_action]
+        self.tree.addActions([self.new_room_action, *element])
+
+        self.game_menu = self.menuBar().addMenu("&Gra")
+        self.game_menu.addAction(self.save_action)
+        edit_menu = self.menuBar().addMenu("&Edycja")
+        edit_menu.addActions([self.undo_action, self.redo_action])
+        self.project_menu = self.menuBar().addMenu("&Projekt")
+        self.project_menu.addAction(self.new_room_action)
+        self.project_menu.addSeparator()
+        self.project_menu.addActions(element)
+        view_menu = self.menuBar().addMenu("&Widok")
+        grid = QAction("Siatka", self, checkable=True, checked=True, shortcut="G")
+        grid.toggled.connect(self._show_grid)
+        view_menu.addAction(grid)
+
+        bar = self.toolbar = self.addToolBar("Narzędzia")
+        bar.setMovable(False)
+        bar.addActions([self.save_action, self.undo_action, self.redo_action])
+        bar.addSeparator()
+        group = QActionGroup(self)
+        self.layer_actions = {}
+        for number, (layer, text) in enumerate(LAYER_NAMES.items(), start=1):
+            action = QAction(text, group, checkable=True, shortcut=f"Ctrl+{number}")
+            action.setToolTip(f"{text} (Ctrl+{number})")
+            action.triggered.connect(lambda _, layer=layer: self.set_layer(layer))
+            self.layer_actions[layer] = action
+            view_menu.addAction(action)
+            bar.addAction(action)
+        self.layer_actions["map"].setChecked(True)
+        bar.addSeparator()
+        self.zoom = QComboBox(focusPolicy=Qt.NoFocus)
+        self.zoom.addItems(["1×", "2×", "3×", "4×", "5×"])
+        self.zoom.setCurrentIndex(self.canvas.scale - 1)
+        self.zoom.activated.connect(lambda index: self.canvas.set_scale(index + 1))
+        ignore_wheel(self.zoom)
+        bar.addWidget(QLabel(" Powiększenie: "))
+        bar.addWidget(self.zoom)
+
+    # --- questions; tests replace these --------------------------------------
+
+    def tell(self, text: str) -> None:
+        QMessageBox.warning(self, "Atari Adventure Studio", text)
+
+    def ask_name(self, title: str, name: str = "") -> str | None:
+        text, ok = QInputDialog.getText(self, title, "Nazwa (małe litery a–z, cyfry i _):", text=name)
+        return text.strip() if ok else None
+
+    def ask_yes(self, question: str) -> bool:
+        return QMessageBox.question(self, "Atari Adventure Studio", question) == QMessageBox.Yes
+
+    def ask_files(self, title: str, pattern: str) -> list[Path]:
+        names, _ = QFileDialog.getOpenFileNames(self, title, "", pattern)
+        return [Path(name) for name in names]
+
+    def _ask(self, text: str, buttons: dict[str, str], default: str) -> str:
+        """One of the keys of `buttons`; closing the box means the default."""
+        box = QMessageBox(QMessageBox.Question, "Atari Adventure Studio", text, parent=self)
+        found = {box.addButton(label, QMessageBox.ActionRole): key for key, label in buttons.items()}
+        for button, key in found.items():
+            if key == default:
+                box.setDefaultButton(button)
+                box.setEscapeButton(button)
+        box.exec()
+        return found.get(box.clickedButton(), default)
+
+    def ask_conflict(self, files: list[str]) -> str:
+        return self._ask(
+            "Te pliki zmienił inny program, a w edytorze mają niezapisane zmiany:\n\n" + "\n".join(files),
+            {"mine": "Zachowaj moje", "disk": "Wczytaj z dysku"}, "mine")
+
+    # --- changes -------------------------------------------------------------
+
+    def apply(self, label: str, files, merge: str = "") -> None:
+        self.document.change(label, files, merge or None)
+        self.refresh()
+
+    def attempt(self, change, *values) -> bool:
+        """Do something that may be refused."""
+        try:
+            change(*values)
+        except ProjectError as error:
+            self.tell(error.message)
+            self.refresh()
+            return False
+        self.refresh()
+        return True
+
+    def _step(self, step) -> None:
+        self.canvas.cancel()
+        step()
+        self.refresh()
+
+    def refresh(self) -> None:
+        """Show the document as it is now."""
+        document = self.document
+        changed = bool(document.changed_files())
+        self.setWindowTitle(f"{'* ' if changed else ''}{document.project.config.title} — edytor")
+        self.save_action.setEnabled(changed)
+        for action, text, label in ((self.undo_action, "Cofnij", document.label_undo),
+                                    (self.redo_action, "Ponów", document.label_redo)):
+            action.setEnabled(label is not None)
+            action.setText(text)
+            action.setToolTip(f"{text}: {label}" if label else text)
+        self._fill_tree()
+        if self.current and self.current[1] not in document.names(self.current[0]):
+            self.current = None
+        self._show_current()
+        self.checker.start()
+
+    def _show_current(self) -> None:
+        kind, name = self.current or (None, "")
+        for action in (self.duplicate_action, self.rename_action, self.delete_action):
+            action.setEnabled(self.current is not None)
+        is_room = kind == "rooms"
+        self.item_dock.setVisible(is_room)
+        self.room_dock.setVisible(is_room)
+        for action in self.layer_actions.values():
+            action.setEnabled(is_room)
+        if is_room:
+            self.views.setCurrentWidget(self.room_view)
+            self.room_dock.setWindowTitle("Kolory i znaki")
+            self.room_form.load(self.document.project, name)
+            self.canvas.show_room(self.document.project, name)
+            self._show_item()
+        else:
+            self.show_other(kind, name)
+
+    def show_other(self, kind: str | None, name: str) -> None:
+        self.views.setCurrentWidget(self.empty)
+
+    def _show_item(self) -> None:
+        self.document.finish_selection(self.canvas.layer, self.canvas.selection)
+        self.forms[self.canvas.layer].load(self.document.project, self.canvas.room, self.canvas.selection)
+
+    def _show_place(self, column: int, row: int) -> None:
+        room = self.document.project.rooms[self.canvas.room]
+        charset = room.charset_a if row < 9 else room.charset_b
+        self.place_label.setText(f"kolumna {column}, wiersz {row}    zestaw {charset}")
+
+    def _show_grid(self, shown: bool) -> None:
+        self.canvas.show_grid = shown
+        self.canvas.update()
+
+    def set_layer(self, layer: str) -> None:
+        self.layer_actions[layer].setChecked(True)
+        self.form_stack.setCurrentIndex(list(self.forms).index(layer))
+        self.canvas.set_layer(layer)
+
+    # --- the project tree ----------------------------------------------------
+
+    def _fill_tree(self) -> None:
+        names = {kind: self.document.names(kind) for kind in KINDS}
+        if names == self._names:
+            return
+        self._names = names
+        self.tree.blockSignals(True)
+        open_kinds = {self.tree.topLevelItem(n).data(0, Qt.UserRole)[0]
+                      for n in range(self.tree.topLevelItemCount()) if self.tree.topLevelItem(n).isExpanded()}
+        self.tree.clear()
+        for kind, title in KINDS.items():
+            top = QTreeWidgetItem(self.tree, [title])
+            top.setData(0, Qt.UserRole, (kind, None))
+            for name in names[kind]:
+                item = QTreeWidgetItem(top, [name])
+                item.setData(0, Qt.UserRole, (kind, name))
+                if (kind, name) == self.current:
+                    self.tree.setCurrentItem(item)
+            top.setExpanded(kind in (open_kinds or {"rooms"}))
+        self.tree.blockSignals(False)
+
+    def _tree_chosen(self, item, _previous) -> None:
+        if item:
+            kind, name = item.data(0, Qt.UserRole)
+            if name:
+                self.open_element(kind, name)
+
+    def open_element(self, kind: str, name: str) -> None:
+        if name not in self.document.names(kind):
+            return
+        self.current = kind, name
+        self.tree.blockSignals(True)
+        top = self.tree.topLevelItem(list(KINDS).index(kind))
+        self.tree.setCurrentItem(top.child(self.document.names(kind).index(name)))
+        self.tree.blockSignals(False)
+        self._show_current()
+
+    # --- creating, naming and removing ---------------------------------------
+
+    def new_room(self) -> None:
+        project = self.document.project
+        if not project.charsets:
+            self.tell("Najpierw dodaj zestaw znaków.")
+            return
+        name = self.ask_name("Nowa lokacja", unique("lokacja", project.rooms))
+        if name is None:
+            return
+        like = project.rooms.get(self.canvas.room)
+        charset = next(iter(project.charsets))
+        room = Room(colors=like.colors if like else NEW_COLORS, charset_a=like.charset_a if like else charset,
+                    charset_b=like.charset_b if like else charset, map=[], walk=[NEW_WALK])
+        self.create("rooms", name, room)
+
+    def create(self, kind: str, name: str, content) -> bool:
+        if not self.attempt(self.document.create, kind, name, content):
+            return False
+        self.open_element(kind, name)
+        return True
+
+    def duplicate(self) -> None:
+        kind, old = self.current
+        name = self.ask_name(f"Kopia: {old}", unique(old, self.document.names(kind)))
+        if name is not None:
+            self.create(kind, name, self.document.content(kind, old))
+
+    def rename(self) -> None:
+        kind, old = self.current
+        name = self.ask_name(f"Nowa nazwa: {old}", old)
+        if name is not None and self.attempt(self.document.rename, kind, old, name):
+            self.open_element(kind, name)
+
+    def delete(self) -> None:
+        self.attempt(self.document.delete, *self.current)
+
+    def _cut_prefab(self) -> None:
+        def cut(rect) -> None:
+            try:
+                prefab = cut_prefab(self.document.project, self.canvas.room, rect)
+            except ProjectError as error:
+                self.tell(error.message)
+                return
+            name = self.ask_name("Nowy prefab", unique("prefab", self.document.project.prefabs))
+            if name is not None:
+                self.attempt(self.document.create, "prefabs", name, prefab)
+
+        self.canvas.draw_next(cut)
+        self.statusBar().showMessage("Zaznacz fragment tła, przeciągając myszą. Esc rezygnuje.", 8000)
+
+    # --- problems ------------------------------------------------------------
+
+    def check_problems(self) -> None:
+        self.checker.stop()
+        self.problem_list.clear()
+        for problem in self.document.problems():
+            item = QListWidgetItem(str(problem))
+            item.setData(Qt.UserRole, (problem.file, problem.item))
+            self.problem_list.addItem(item)
+        if not self.problem_list.count():
+            self.problem_list.addItem("Brak błędów")
+
+    def _open_problem(self, item) -> None:
+        file, element = item.data(Qt.UserRole) or ("", "")
+        kind, _, name = file.partition("/")
+        if kind not in KINDS:
+            return
+        self.open_element(kind, name.partition(".")[0])
+        if kind == "rooms":
+            for layer in ("hotspots", "objects"):
+                ids = [one.id for one in LAYERS[layer].content(self.document.project, self.canvas.room)]
+                if element in ids:
+                    self.set_layer(layer)
+                    self.canvas.select(ids.index(element))
+
+    # --- the disk ------------------------------------------------------------
+
+    def save(self) -> bool:
+        if not self._load_disk_changes():
+            return False
+        try:
+            self.document.save()
+        except ProjectError as error:
+            self.tell(f"{error}\n\nZmiany w tym pliku nie są zapisane.")
+            return False
+        finally:
+            self.watcher.mark()
+            self.refresh()
+        self.statusBar().showMessage("Zapisano", 3000)
+        return True
+
+    def check_files(self) -> None:
+        if self.watcher.changed():
+            self._load_disk_changes()
+
+    def _load_disk_changes(self) -> bool:
+        """False when the files in the editor could not be reconciled with the disk."""
+        change = self.document.check_disk()
+        self.refresh()
+        if change.broken:
+            self.statusBar().showMessage(f"Zostaje poprzednia wersja, bo pliku nie da się wczytać: {change.broken[0]}", 15000)
+        if not change.conflicts:
+            return True
+        self.watch_clock.stop()  # the box runs its own event loop
+        try:
+            if self.ask_conflict(sorted(change.conflicts)) == "disk":
+                return self.attempt(self.document.take_disk_version, change.conflicts)
+            self.document.keep_mine(change.conflicts)
+        finally:
+            self.watch_clock.start()
+        return True
+
+
+def report(text: str) -> None:
+    """An error before there is a window; pythonw.exe has no console to print it on."""
+    if sys.stderr:
+        print(f"Błąd: {text}", file=sys.stderr)
+    else:
+        QMessageBox.critical(None, "Atari Adventure Studio", text)
+
+
+def run(root: Path) -> int:
+    app = QApplication.instance() or QApplication(["aas"])
+    try:
+        window = EditorWindow(Document(root))
+    except ProjectError as error:
+        report(str(error))
+        return 1
+    window.show()
+
+    def show_bug(kind, error, trace) -> None:
+        traceback.print_exception(kind, error, trace)
+        window.tell(f"Błąd programu: {kind.__name__}: {error}")
+
+    previous, sys.excepthook = sys.excepthook, show_bug
+    try:
+        return app.exec()
+    finally:
+        sys.excepthook = previous

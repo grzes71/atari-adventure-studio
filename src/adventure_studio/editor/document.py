@@ -50,6 +50,7 @@ class Document:
         self._disk: dict[str, Content] = dict(self._files)
         self._undo: list[_Step] = []
         self._redo: list[_Step] = []
+        self._selection: tuple = ()
         self.project: Project = assemble(self.root, self._files)
 
     # --- changes --------------------------------------------------------------
@@ -103,6 +104,12 @@ class Document:
         if self._undo:
             self._undo[-1].merge = None
 
+    def finish_selection(self, *selection) -> None:
+        """Typing in the same field of another element is a separate undo step."""
+        if selection != self._selection:
+            self._selection = selection
+            self.finish_step()
+
     def problems(self) -> list[ProjectError]:
         return find_problems(self.project)
 
@@ -148,7 +155,7 @@ class Document:
                 result.conflicts[file] = content
         self._disk |= load
         self.finish_step()
-        self.change("zmianę plików na dysku", load)
+        self.change("zmiana plików na dysku", load)
         return result
 
     def keep_mine(self, conflicts: dict[str, Content | ProjectError]) -> None:
@@ -167,6 +174,9 @@ class Document:
 
     def names(self, kind: str) -> list[str]:
         return list(getattr(self.project, kind))
+
+    def content(self, kind: str, name: str) -> BaseModel | bytes:
+        return self._files[file_name(kind, name)]
 
     def check_name(self, kind: str, name: str) -> None:
         file = file_name(kind, name)
@@ -207,7 +217,7 @@ class Document:
                     files[file] = type(content).model_validate(data)
         files[new_file] = files.pop(old_file, self._files[old_file])
         files[old_file] = None
-        self.change(f"zmianę nazwy {old} na {new}", files)
+        self.change(f"zmiana nazwy {old} na {new}", files)
 
 
 def _to_bytes(content: BaseModel | bytes) -> bytes:
