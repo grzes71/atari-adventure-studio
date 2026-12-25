@@ -31,6 +31,12 @@ def _write(data: dict) -> bytes:
     return content
 
 
+def _read(content: bytes) -> dict:
+    data = json.loads(content.decode("utf-8-sig"))
+    data.setdefault("sprites", [])
+    return data
+
+
 def _name(raw: dict) -> str:
     return str(raw.get("description", raw.get("id")))
 
@@ -41,7 +47,7 @@ def _find(data: dict, name: str) -> dict:
 
 def _change(content: bytes, name: str, change: Callable[[dict], None]) -> bytes:
     """The same bytes when nothing has changed."""
-    data = json.loads(content.decode("utf-8-sig"))
+    data = _read(content)
     before = copy.deepcopy(data)
     change(_find(data, name))
     return content if data == before else _write(data)
@@ -63,16 +69,16 @@ def _check_name(data: dict, name: str) -> None:
 
 def add_animation(content: bytes, name: str, like: str | None = None) -> bytes:
     """A copy of the animation `like`, or an empty one."""
-    data = json.loads(content.decode("utf-8-sig"))
+    data = _read(content)
     _check_name(data, name)
     number = 1 + max((raw["id"] for raw in data["sprites"] if isinstance(raw.get("id"), int)), default=0)
-    new = copy.deepcopy(_find(data, like)) | {"id": number, "description": name} if like else _blank(name, number)
+    new = copy.deepcopy(_find(data, like)) | {"id": number, "description": name} if like is not None else _blank(name, number)
     data["sprites"].append(new)
     return _write(data)
 
 
 def delete_animation(content: bytes, name: str) -> bytes:
-    data = json.loads(content.decode("utf-8-sig"))
+    data = _read(content)
     left = [raw for raw in data["sprites"] if _name(raw) != name]
     if not left:
         raise ProjectError("", name, "to jedyna animacja w pliku")
@@ -80,7 +86,7 @@ def delete_animation(content: bytes, name: str) -> bytes:
 
 
 def rename_animation(content: bytes, old: str, new: str) -> bytes:
-    data = json.loads(content.decode("utf-8-sig"))
+    data = _read(content)
     _check_name(data, new)
     _find(data, old)["description"] = new
     return _write(data)
@@ -101,7 +107,7 @@ def set_colors(content: bytes, name: str, color: int | None = None, color2: int 
 def resize(content: bytes, name: str, height: int) -> bytes:
     """Rows come and go at the top, because the feet are at the bottom."""
     def change(raw: dict) -> None:
-        missing = height - raw["height"]
+        missing = height - int(raw["height"])
         for frame in raw["frames"]:
             frame["pixels"] = [EMPTY] * missing + frame["pixels"][max(0, -missing):]
         raw["height"] = height
@@ -119,7 +125,7 @@ def add_frame(content: bytes, name: str, at: int, duplicate: bool) -> bytes:
             raise ProjectError("", name, f"animacja może mieć najwyżej {MAX_FRAMES} klatek")
         frame = copy.deepcopy(raw["frames"][at])
         if not duplicate:
-            frame["pixels"] = [EMPTY] * raw["height"]
+            frame["pixels"] = [EMPTY] * int(raw["height"])
         raw["frames"].insert(at + 1, frame)
 
     return _change(content, name, change)
@@ -142,12 +148,12 @@ def set_pixels(content: bytes, name: str, frame: int, pixels: dict[tuple[int, in
     """Pixels are 0 (background), 1 (first colour), 2 (second) or 3 (both); places outside are left out."""
     def change(raw: dict) -> None:
         rows = [list(row) for row in raw["frames"][frame]["pixels"]]
-        for (x, y), value in pixels.items():
-            if 0 <= x < WIDTH and 0 <= y < len(rows):
-                rows[y][x] = str(value)
+        inside = {(x, y): value for (x, y), value in pixels.items() if 0 <= x < WIDTH and 0 <= y < len(rows)}
+        for (x, y), value in inside.items():
+            rows[y][x] = str(value)
         raw["frames"][frame]["pixels"] = ["".join(row) for row in rows]
-        if raw.get("color2") is None and any(value & 2 for value in pixels.values()):
-            raw["color2"] = raw["color"] ^ 8  # until now the same as the first one
+        if raw.get("color2") is None and any(value & 2 for value in inside.values()):
+            raw["color2"] = int(raw["color"]) ^ 8  # until now the same as the first one
 
     return _change(content, name, change)
 

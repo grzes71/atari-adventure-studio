@@ -305,7 +305,7 @@ class Document:
         """Files with this animation of this sprite file, their data and the fields in it that hold the name."""
         hero = self.project.config.hero.sprite
         for file, content in self._files.items():
-            if not isinstance(content, BaseModel):
+            if file != "project.json" and not file.startswith(("rooms/", "dialogs/")):
                 continue
             data = _dump(content)
             if file == "project.json":
@@ -313,9 +313,10 @@ class Document:
             else:
                 room = self._files.get(file if file.startswith("rooms/") else file_name("rooms", str(data.get("room"))))
                 npcs = room.npcs if room else []
+                scripts = list(data["nodes"].values()) if "nodes" in data else data  # nodes have any names
                 actors = {npc.actor for npc in npcs if npc.sprite == sprite} | ({0} if hero == sprite else set())
                 places = [(npc, "anim") for npc in data.get("npcs", []) if npc["sprite"] == sprite]
-                places += [(play, "anim") for play in _plays(data) if play["actor"] in actors]
+                places += [(play, "anim") for play in _plays(scripts) if play["actor"] in actors]
             places = [(holder, key) for holder, key in places if holder.get(key) == name]
             if places:
                 yield file, data, places

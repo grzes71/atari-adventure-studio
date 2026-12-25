@@ -148,7 +148,29 @@ def test_a_file_without_animations(window, mini):
     window._load_disk_changes()
     window.open_element("sprites", "pusty")
     view = window.sprite_view
+    window.document.set_hero(sprite="pusty")
+    window.refresh()
+    assert view.hero_up.text().startswith("Ustaw")
     assert view.current is None and not view.hero.isEnabled() and not view.copy_frame.isEnabled()
     window.names = ["stoi"]
     view.add.click()
     assert view.current == "stoi"
+
+
+def test_a_refused_frame_leaves_the_selection(window, view):
+    data = json.loads(edit.new_file())
+    data["sprites"][0]["frames"] *= 127
+    window.document.change("klatki", {FILE: json.dumps(data).encode()})
+    window.refresh()
+    view.frames.setCurrentRow(5)
+    view.add_frame.click()
+    assert "127" in window.told[0] and view.frame == 5
+
+
+def test_only_the_changed_thumbnail_is_drawn_again(window, view):
+    stroke(view, (0, 0))
+    view.copy_frame.click()
+    icons = [view.frames.item(n).icon().cacheKey() for n in (0, 1)]
+    stroke(view, (1, 0))
+    now = [view.frames.item(n).icon().cacheKey() for n in (0, 1)]
+    assert now[0] == icons[0] and now[1] != icons[1]

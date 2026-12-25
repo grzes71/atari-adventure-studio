@@ -447,3 +447,11 @@ def test_another_sprite_file_for_the_hero(animated):
     assert animated.project.config.hero.walks == ["walk-right", "jump-right"]
     animated.set_hero(down=None)
     assert "down" not in animated.project.config.hero.model_fields_set
+
+
+@pytest.mark.parametrize("name", ["anim", "npcs"])
+def test_things_named_like_fields_are_no_animations(animated, name):
+    animated.create("items", name, Item(name="But", start=None))
+    animated.rename_node("rozmowa", animated.project.dialogs["rozmowa"].start, name)
+    animated.rename_animation("bohater", "walk-right", "idzie")
+    assert played(animated) == ["idzie", "walk-right"] * 2

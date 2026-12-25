@@ -250,6 +250,7 @@ negative
 ; animation for good, or plays a one-shot animation and returns to the old one.
 .proc do_anim
         jsr refresh_objects
+        jsr turn                ; the hero comes back to this one
         jsr fetch
         sta actor
         jsr fetch

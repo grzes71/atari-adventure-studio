@@ -120,3 +120,20 @@ def test_timing_and_colours(small):
 def test_moving_the_picture(small, move, expected):
     data = edit.set_pixels(small, "stoi", 0, {(0, 0): 1, (1, 0): 2})
     assert pixels(edit.transform(data, "stoi", 0, move)) == expected
+
+
+def test_numbers_written_as_texts():
+    data = json.loads(edit.new_file())
+    data["sprites"][0].update(height="24", color=26.0)
+    del data["sprites"][0]["color2"]
+    data = json.dumps(data).encode()
+    assert len(pixels(edit.resize(data, "stoi", 25))) == 25
+    assert len(pixels(edit.add_frame(data, "stoi", 0, False), frame=1)) == 24
+    assert parse_sprites(edit.set_pixels(data, "stoi", 0, {(0, 0): 2}), "x")["stoi"].two_players
+    assert edit.set_pixels(data, "stoi", 0, {(-1, 0): 2}) == data
+
+
+def test_files_with_less_than_usual():
+    assert list(parse_sprites(edit.add_animation(b'{"version": 1}', "stoi"), "x")) == ["stoi"]
+    data = edit.set_pixels(edit.new_file(), "stoi", 0, {(0, 0): 1}).replace(b'"stoi"', b'""')
+    assert pixels(edit.add_animation(data, "kopia", like=""), "kopia")[0] == "10000000"

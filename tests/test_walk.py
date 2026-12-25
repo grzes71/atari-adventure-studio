@@ -282,3 +282,19 @@ def test_the_next_room_starts_from_the_side(four_ways):
     player.run_until(lambda: player.state("ROOM") == 1 and player.state("MODE") == abi.MODE["IDLE"])
     player.emu.frame(3)
     assert is_side(player, mirror=False)
+
+
+@pytest.mark.parametrize("pal", [True, False])
+@pytest.mark.parametrize("way", [(10, 6), (10, 17), (20, 6), (4, 17)])
+def test_the_hero_is_seen_in_every_frame(four_ways, mini, way, pal):
+    """Also when the new picture has another height and other colours."""
+    player = four_ways()
+    with Player(build(mini), player.project, pal=pal) as player:
+        player.wait_idle()
+        colors = {246, 250, 254, 2 * UP, 2 * DOWN}
+        player.cell(*way)
+        for column, row in (way, (10, 11)):
+            player.cell(column, row)
+            for _ in range(130):
+                pixels = player.emu.step(0, 0, False).pixels
+                assert sum(map(pixels.count, colors)) > 10

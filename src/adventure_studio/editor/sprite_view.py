@@ -150,6 +150,7 @@ class SpriteView(QWidget):
         self._animations: dict[str, Animation] = {}
         self._wanted: str | None = None  # the animation to show after a change
         self._strokes = 0
+        self._drawn: Animation | None = None  # in the thumbnails
         layout = QHBoxLayout(self)
         layout.addLayout(self._build_list())
         layout.addLayout(self._build_frame(), 1)
@@ -298,9 +299,7 @@ class SpriteView(QWidget):
                        self.height_box, self.duration, self.loop, self.color, self.color2, *self.moves.values()):
             widget.setEnabled(animation is not None)
         with QSignalBlocker(self.frames):
-            self.frames.clear()
-            for number in range(len(animation.frames) if animation else 0):
-                self.frames.addItem(QListWidgetItem(self._icon(animation, number), str(number + 1)))
+            self._show_thumbnails(animation)
             self.frames.setCurrentRow(min(frame, self.frames.count() - 1))
         if animation:
             for box, value in ((self.height_box, animation.height), (self.duration, animation.frame_duration)):
@@ -321,6 +320,19 @@ class SpriteView(QWidget):
             self.text.setText("Ten plik nie ma animacji.")
         self._show_frame()
         self._show_hero()
+
+    def _show_thumbnails(self, animation: Animation | None) -> None:
+        """Only the changed ones are drawn again: there may be many."""
+        old, self._drawn = self._drawn, animation
+        frames = animation.frames if animation else []
+        same = bool(old and animation) and (old.color, old.color2) == (animation.color, animation.color2)
+        while self.frames.count() > len(frames):
+            self.frames.takeItem(self.frames.count() - 1)
+        for number, frame in enumerate(frames):
+            if number == self.frames.count():
+                self.frames.addItem(QListWidgetItem(self._icon(animation, number), str(number + 1)))
+            elif not same or old.frames[number] != frame:
+                self.frames.item(number).setIcon(self._icon(animation, number))
 
     @staticmethod
     def _icon(animation: Animation, frame: int) -> QIcon:
@@ -344,7 +356,7 @@ class SpriteView(QWidget):
         own = hero.sprite == self.name
         for button, way, text in ((self.hero, "walk", "chód bohatera w bok"), (self.hero_up, "up", "chód bohatera w górę"),
                                   (self.hero_down, "down", "chód bohatera w dół")):
-            used = own and getattr(hero, way) == self.current
+            used = own and self.current is not None and getattr(hero, way) == self.current
             button.setEnabled(self.current is not None and not used and (own or way == "walk"))
             button.setText(f"To jest {text}" if used else f"Ustaw jako {text}")
 
@@ -382,8 +394,10 @@ class SpriteView(QWidget):
 
     def _change_frames(self, label: str, change, frame: int) -> None:
         """`frame` is the one to show afterwards."""
+        before = self._animations
         self._edit(label, change)
-        self.frames.setCurrentRow(min(frame, self.frames.count() - 1))
+        if self._animations != before:  # else it was refused
+            self.frames.setCurrentRow(min(frame, self.frames.count() - 1))
 
     def _add_frame(self, duplicate: bool) -> None:
         at = self.frame
