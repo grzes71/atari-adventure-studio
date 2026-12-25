@@ -1,14 +1,13 @@
-; Dialogs: two rows of text, up to four options below it.
+; Dialogs: two rows of text, up to VISIBLE_OPTIONS options below it.
 
 OPTION_ROW  = 2                 ; first panel row of the options
 OPTION_SIZE = 6
-MAX_OPTIONS = 4
 
 .zpvar dialog_ptr node_ptr .word
 
 node_options dta 0              ; options in the node
 visible      dta 0              ; how many of them are shown
-shown_option :MAX_OPTIONS dta 0 ; offset of each shown option in the node
+shown_option :VISIBLE_OPTIONS dta 0 ; offset of each shown option in the node
 selected     dta 0
 stick_old    dta 0
 
@@ -108,6 +107,9 @@ options lda #2
         sta option
 next    dec node_options
         bmi done
+        lda visible
+        cmp #VISIBLE_OPTIONS
+        beq done
         ldy option
         iny
         lda (node_ptr),y

@@ -29,7 +29,7 @@ def first_rule(room, **rule):
 
 
 def add_items(data):
-    for n in range(12):
+    for n in range(64):
         data[f"p{n}"] = {"name": f"P{n}", "start": None}
 
 
@@ -54,9 +54,9 @@ BROKEN = {
     "siedem czasowników": (CONFIG, lambda c: c["verbs"].pop(), "verbs"),
     "start poza strefą": (CONFIG, lambda c: c["start"].update(at=[0, 0]), "start"),
     "literówka w polu": (CONFIG, lambda c: c.update(tytul="x"), "tytul"),
-    "13 przedmiotów": (ITEMS, add_items, "items"),
+    "za dużo przedmiotów": (ITEMS, add_items, "items"),
     "brak odpowiedzi domyślnej": (TEXTS, lambda t: t["defaults"].pop("Daj"), "Daj"),
-    "5 odpowiedzi": (DIALOG, lambda d: d["nodes"]["a"].update(options=[{"text": "x"}] * 5), "a"),
+    "za dużo odpowiedzi": (DIALOG, lambda d: d["nodes"]["a"].update(options=[{"text": "x"}] * 13), "a"),
     "nieznany węzeł": (DIALOG, lambda d: d["nodes"]["b"]["options"][0].update(next="duch"), "duch"),
 }
 
@@ -317,3 +317,15 @@ def test_a_problem_with_a_shared_text_names_who_uses_it(mini, text):
     edit_json(mini / DIALOG, lambda d: next(iter(d["nodes"].values())).update(options=[]))
     edit_json(mini / ROOM, lambda r: r["hotspots"][0].update(name="@dlugi"))
     assert [(p.file, p.item) for p in find_problems(read_project(mini))] == [(ROOM, "drzwi")]
+
+
+def test_the_most_answers_and_items(mini):
+    node = {"text": "Nic.", "options": [{"text": "Tak."}] * 12}
+    edit_json(mini / DIALOG, lambda d: d.update(start="a", nodes={"a": node}))
+    edit_json(mini / ITEMS, lambda d: d.update({f"r{n}": {"name": f"R{n}", "start": None} for n in range(63)}))
+    assert find_problems(load_project(mini)) == []
+    node["options"].append({"text": "Nie."})
+    edit_json(mini / DIALOG, lambda d: d.update(nodes={"a": node}))
+    edit_json(mini / ITEMS, lambda d: d.update(r63={"name": "R63", "start": None}))
+    messages = [problem.message for problem in find_problems(read_project(mini))]
+    assert messages == ["65 przedmiotów; limit to 64", "13 odpowiedzi; limit to 12"]

@@ -35,6 +35,8 @@ new_game
         sta ITEMS,x
         dex
         bpl @-
+        lda #0
+        sta first_item
         lda #1
         sta FACING
         lda #CURSOR_START_X
@@ -96,6 +98,8 @@ again   jsr draw_panel
         rts
 
 item    lda slots-FIRST_SLOT,x
+        cmp #NEXT_PAGE
+        beq page
         tax
         lda VERB                ; "use" and "give" wait for a target
         cmp #USE_VERB
@@ -116,6 +120,14 @@ answer  jsr default_answer
 use     lda #USE_VERB
         sta VERB
 hold    stx HELD
+        rts
+
+page    lda first_item
+        clc
+        adc #PAGE_ITEMS
+        cmp carried
+        scc:lda #0
+        sta first_item
         rts
 
 scene   ldx HOVER

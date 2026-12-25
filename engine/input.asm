@@ -187,7 +187,11 @@ fields  dec index
         sta target_x
         lda VERB_ROW,x
         jmp @+
-slot    txa                     ; centre = column * 40 + 20
+slot    lda slots-FIRST_SLOT,x
+        cmp #NONE
+        beq fields
+        txa                     ; centre = column * 40 + 20
+        sec
         sbc #FIRST_SLOT
         pha
         and #3
@@ -434,6 +438,12 @@ items   sbc #2
         ora tmp
         cmp slot_count
         bcs @+
+        tax
+        lda slots,x
+        cmp #NONE
+        beq @+
+        txa
+        clc
         adc #FIRST_SLOT
         sta panel_hover
 @       rts

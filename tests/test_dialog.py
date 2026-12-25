@@ -172,3 +172,30 @@ def test_the_last_node_that_fits_is_shown(talk):
     player.click()
     player.emu.frame(5)
     assert panel(player)[0] == "Ostatni."
+
+
+def six(*hidden, **extra):
+    """Six answers; those in `hidden` have a condition that does not hold."""
+    return {"a": {"text": "Pytaj.", "options": [
+        option(f"Nr {number}.", next=None, **({"if": [{"flag": "ok"}]} if number in hidden else {}), **extra)
+        for number in range(1, 7)]}}
+
+
+def test_more_than_four_answers_with_conditions(talk):
+    nodes = six(1, 3, 4)
+    nodes["a"]["options"][5]["do"] = [{"set_flag": "otwarte"}]
+    player = talk(nodes)
+    assert panel(player)[2:] == ["Nr 2.", "Nr 5.", "Nr 6.", ""]
+    player.tap(0, 1)
+    player.tap(0, 1)
+    player.click()
+    player.wait_idle()
+    assert player.flag("otwarte")
+
+
+def test_only_the_first_four_answers_are_shown(talk):
+    player = talk(six())
+    assert panel(player)[2:] == ["Nr 1.", "Nr 2.", "Nr 3.", "Nr 4."]
+    for _ in range(6):
+        player.tap(0, 1)
+    assert inverse_rows(player) == [5]

@@ -341,3 +341,9 @@ def test_a_long_conversation_stops_at_the_time_limit(game, mini):
     with pytest.raises(OutOfTime):
         list(rules.moves(state()))
     assert time.monotonic() - rules.deadline < 0.3
+
+
+def test_only_the_first_four_answers_can_be_chosen(game):
+    options = [{"text": "Tak.", "do": [{"set_var": ["licznik", number]}]} for number in range(6)]
+    found = results(game(do=[{"dialog": "rozmowa"}], nodes={"a": {"text": "No?", "options": options}}))
+    assert {after.vars for after in found} == {(0,), (1,), (2,), (3,)}

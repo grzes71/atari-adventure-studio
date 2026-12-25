@@ -258,3 +258,15 @@ def test_cursor_in_the_colour_of_the_background(good):
     edit_json(good / HALL, lambda r: r["colors"].__setitem__(4, r["colors"][0] | 1))  # the lowest bit does not count
     problem, = warnings(load_project(good), None)
     assert (problem.file, problem.item) == (HALL, "colors") and "nie widać" in problem.message
+
+
+def test_a_node_with_too_many_answers_at_once(good):
+    options = [{"text": "Tak."}] * 4 + [{"text": "Nie.", "if": [{"flag": "otwarte"}]}]
+    edit_json(good / "dialogs/rozmowa.json", lambda d: d.update(room="sien", start="a", nodes={"a": {"text": "No?", "options": options}}))
+    edit_json(good / HALL, lambda r: r.update(on_enter=[{"dialog": "rozmowa"}]))
+    crowded = lambda: [(p.file, p.item) for p in warnings(load_project(good), analyse(load_project(good)))
+                       if "4 odpowiedzi" in p.message]
+    assert crowded() == []
+    options[4].pop("if")
+    edit_json(good / "dialogs/rozmowa.json", lambda d: d["nodes"]["a"].update(options=options))
+    assert crowded() == [("dialogs/rozmowa.json", "a")]

@@ -8,7 +8,12 @@ LINE_END     = 39               ; column 39 stays empty
 .zpvar text_src .word
 
 slot_count  dta 0
-slots       :12 dta 0           ; item shown in each inventory slot
+slots       :PANEL_SLOTS dta 0  ; what each inventory slot shows: an item, NONE or NEXT_PAGE
+carried     dta 0               ; items in the inventory
+first_item  dta 0               ; how many of them are on the pages before this one
+page_label  dta d'Dalej >',$ff
+NEXT_PAGE   = $fe
+PAGE_ITEMS  = PANEL_SLOTS-1     ; when there is more than one page
 shown       :4 dta $80          ; what the status line was drawn for
 
 ; A = text number -> text_src.
@@ -122,17 +127,54 @@ verbs   stx tmp
         dey
         bpl verbs
 
-        ldx #0                  ; carried items, in item order
+        ldx #PANEL_SLOTS-1
+        lda #NONE
+@       sta slots,x
+        dex
+        bpl @-
+        inx
         stx slot_count
         stx index
+        stx carried
+count   cpx #ITEM_COUNT
+        beq counted
+        lda ITEMS,x
+        cmp #INVENTORY
+        sne:inc carried
+        inx
+        bne count
+counted ldx #PANEL_SLOTS        ; all on one page
+        lda carried
+        cmp #PANEL_SLOTS+1
+        bcs pages
+        lda #0
+        sta first_item
+        beq @+
+pages   ldx #PAGE_ITEMS
+back    lda first_item          ; the page may be gone
+        cmp carried
+        bcc @+
+        sbc #PAGE_ITEMS
+        sta first_item
+        bcs back
+@       stx page_end
+        lda first_item
+        sta before
 items   ldx index
         cpx #ITEM_COUNT
         beq status
         lda ITEMS,x
         cmp #INVENTORY
         bne skip
+        lda before
+        beq @+
+        dec before
+        bcs skip                ; always: INVENTORY was equal
+@       lda slot_count
+        cmp page_end
+        beq skip
+        tay
         txa
-        ldy slot_count
         sta slots,y
         txa
         clc
@@ -153,11 +195,24 @@ items   ldx index
 skip    inc index
         bne items
 
-status  lda #$80                ; no state looks like this: force a redraw
+status  lda carried
+        cmp #PANEL_SLOTS+1
+        bcc @+
+        mwa #page_label text_src
+        lda #NEXT_PAGE
+        sta slots+PANEL_SLOTS-1
+        ldx #5
+        ldy #31
+        jsr print_line
+        lda #PANEL_SLOTS
+        sta slot_count
+@       lda #$80                ; no state looks like this: force a redraw
         sta shown+2
         rts
 
 field_column dta 1,11,21,31
+page_end dta 0                  ; slots for items
+before   dta 0                  ; items still to pass over
 .endp
 
 ; "verb held-item thing-under-the-cursor", redrawn only when it changes.
@@ -232,6 +287,8 @@ panel   ldx panel_hover
         bcc done
         lda slots-FIRST_SLOT,x
         cmp HELD
+        beq done
+        cmp #NEXT_PAGE
         beq done
 item_name                       ; A = item, Y = column -> Y after a space
         sty column

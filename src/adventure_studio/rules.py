@@ -10,7 +10,7 @@ import time
 from collections import deque
 from typing import Callable, Hashable, Iterator, NamedTuple
 
-from .abi import GIVE_VERB, USE_VERB
+from .abi import GIVE_VERB, USE_VERB, VISIBLE_OPTIONS
 from .model import Action, Condition, Hotspot, Project, Rect, walk_actions
 
 ITEM_VERBS = USE_VERB, GIVE_VERB  # "use" and "give": only these wait for a target after a click on an item
@@ -105,6 +105,7 @@ class Game:
         self.item_verbs = {config.verbs[number] for number in ITEM_VERBS}
         self.deadline: float | None = None  # by time.monotonic(); then a script raises OutOfTime
         self._work = 0
+        self.crowded: set[tuple[str, str]] = set()  # dialogs and nodes seen with more answers than can be shown
         self._vars = {name: number for number, name in enumerate(config.vars)}
         self._items = {name: number for number, name in enumerate(project.items)}
         read = self._names_read()
@@ -223,6 +224,9 @@ class Game:
             node, state = place
             following, results = {}, {}
             visible = [option for option in dialog.nodes[node].options if self.holds(option.conditions, state)]
+            if len(visible) > VISIBLE_OPTIONS:
+                self.crowded.add((name, node))
+                visible = visible[:VISIBLE_OPTIONS]
             if not visible:
                 return {}, {(state, None): path}
             for number, option in enumerate(visible):

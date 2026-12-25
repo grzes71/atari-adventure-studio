@@ -6,6 +6,7 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 
+from .abi import VISIBLE_OPTIONS
 from .assets import object_tiles, render_map
 from .errors import ProjectError
 from .logic import connected
@@ -28,6 +29,7 @@ class Analysis:
     states: int = 0
     rooms: set[str] = field(default_factory=set)
     rules_run: set[tuple[str, str, int]] = field(default_factory=set)
+    crowded: set[tuple[str, str]] = field(default_factory=set)  # dialogs and nodes with too many answers at once
 
 
 def analyse(project: Project, seconds: float = SECONDS, max_states: int = MAX_STATES) -> Analysis:
@@ -40,6 +42,7 @@ def analyse(project: Project, seconds: float = SECONDS, max_states: int = MAX_ST
             search(game, result, int(max_states * part))
         except OutOfTime:  # already at the start of the game
             pass
+    result.crowded = game.crowded
     return result
 
 
@@ -178,6 +181,8 @@ def warnings(project: Project, analysis: Analysis | None) -> list[ProjectError]:
                                           f"po ruchu „{describe_move(last, project)}” (krok {len(moves)}) {text}", rule=0))
             else:
                 found.append(ProjectError("project.json", "start", f"zaraz po starcie {text}"))
+    found += [ProjectError(f"dialogs/{name}.json", node, f"naraz pasuje więcej niż {VISIBLE_OPTIONS} odpowiedzi; "
+                           f"gra pokaże tylko pierwsze {VISIBLE_OPTIONS}") for name, node in sorted(analysis.crowded)]
     if analysis.complete:
         for name, room in project.rooms.items():
             file = f"rooms/{name}.json"

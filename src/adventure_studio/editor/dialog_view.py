@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..logic import DIALOG_TEXT_LINES
+from ..abi import VISIBLE_OPTIONS
 from ..model import MAX_OPTIONS, Dialog, Project
 from .actions import ActionList, dump
 from .document import Document
@@ -219,7 +220,7 @@ class DialogView(QWidget):
         self.id.renamed.connect(self._rename)
         self.text.edited.connect(lambda: self._change_node("zmiana wypowiedzi", {"text": self.text.value}, "text"))
         self.options = QListWidget()
-        self.options.setFixedHeight(self.fontMetrics().lineSpacing() * MAX_OPTIONS + 14)
+        self.options.setFixedHeight(self.fontMetrics().lineSpacing() * VISIBLE_OPTIONS + 14)
         self.options.currentRowChanged.connect(lambda _: self._option_chosen())
         self.add = QPushButton("Dodaj")
         self.up, self.down, self.delete = QPushButton("Wyżej"), QPushButton("Niżej"), QPushButton("Usuń")

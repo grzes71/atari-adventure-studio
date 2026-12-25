@@ -46,6 +46,8 @@ ANY_VERB = 0xFE
 VERB_COUNT = 10
 GO_VERB, TALK_VERB, USE_VERB, GIVE_VERB, LOOK_VERB = 0, 1, 2, 8, 9  # "go" is chosen by itself
 PANEL_VERBS = (0, 1, 9, 6, 4), (8, 2, 3, 7, 5)  # the two rows of the panel, by the verbs' numbers
+VISIBLE_OPTIONS = 4  # answers shown at once in a dialog
+PANEL_SLOTS = 12  # items shown at once; with more, the last field leads to the next page
 SHARED_TEXT = 0x80
 
 COND = {"END": 0, "FLAG": 1, "NOT_FLAG": 2, "VAR_EQ": 3, "VAR_GT": 4, "HAS_ITEM": 5, "ITEM_HERE": 6}
