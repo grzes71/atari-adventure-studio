@@ -364,7 +364,7 @@ def test_the_order_of_flags_is_kept(document):
 
 
 @pytest.mark.parametrize("kind, limit, content", [
-    ("flags", 256, None), ("vars", 64, 0), ("items", 12, Item(name="But", start=None))])
+    ("flags", 256, None), ("vars", 64, 0), ("items", 64, Item(name="But", start=None))])
 def test_limits_are_checked(document, kind, limit, content):
     for number in range(limit - len(document.names(kind))):
         document.create(kind, f"n{number}", content)

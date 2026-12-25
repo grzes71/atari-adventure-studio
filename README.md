@@ -12,7 +12,7 @@ Program do tworzenia przygodówek point-and-click dla 8-bitowych komputerów Ata
 **Z Pythonem.** Potrzebny jest 64-bitowy Python 3.11 lub nowszy. Na stronie [najnowszego wydania](https://github.com/grzes71/atari-adventure-studio/releases/latest) jest gotowe polecenie dla każdego systemu, na przykład dla Windows:
 
 ```
-pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.1.1/atari_adventure_studio-1.1.1-py3-none-win_amd64.whl
+pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.2.0/atari_adventure_studio-1.2.0-py3-none-win_amd64.whl
 ```
 
 Pakiet dla Linuksa kończy się na `linux_x86_64.whl`. Aktualizuje się tak samo, adresem nowszego wydania. Program uruchamia polecenie:
@@ -43,7 +43,7 @@ Idź  Mów   Patrz    Popchnij   Otwórz
 Daj  Użyj  Podnieś  Pociągnij  Zamknij
 ```
 
-„Idź” jest wybrane samo na początku i po każdym poleceniu: prowadzi bohatera i przenosi do innych lokacji. „Mów” zaczyna rozmowy. Kliknięcie przedmiotu z ekwipunku przy „Idź” wybiera „Użyj”. W ekwipunku mieści się 12 przedmiotów.
+„Idź” jest wybrane samo na początku i po każdym poleceniu: prowadzi bohatera i przenosi do innych lokacji. „Mów” zaczyna rozmowy. Kliknięcie przedmiotu z ekwipunku przy „Idź” wybiera „Użyj”. Gra może mieć 64 przedmioty (z własnymi opisami trochę mniej, bo nazwy, opisy i teksty wspólne mają razem limit 127). Gdy bohater niesie ich więcej niż 12, ostatnie pole ekwipunku („Dalej >”) pokazuje następne.
 
 ## Edytor
 
@@ -71,13 +71,14 @@ Daj  Użyj  Podnieś  Pociągnij  Zamknij
 
 Edytor sam przegląda wszystko, co może zrobić gracz, i pokazuje wynik na liście problemów oraz na stronie „Gra” → „Sprawdzenie gry”: przejście gry krok po kroku i ruchy, po których jest już za późno. To samo robi polecenie `aas check`.
 
-Sprawdzanie zna tylko reguły gry i zakłada, że bohater dojdzie do każdego hotspotu. Gdy wiele zagadek można rozwiązywać w dowolnej kolejności, wynik bywa niepełny i program to pisze.
+Sprawdzanie zna reguły gry i wie, że bohater nie przejdzie między strefami ruchu, które się nie łączą. Gdy wiele zagadek można rozwiązywać w dowolnej kolejności, wynik bywa niepełny i program to pisze.
 
 ## Podgląd
 
 ![Okno podglądu](docs/images/podglad.png)
 
 - Strzałki lub WSAD to joystick, a spacja lub Enter to przycisk.
+- Można też grać myszą: wskazuje się i klika wprost na obrazie, także odpowiedzi w rozmowie. To ułatwienie samego podglądu; na Atari gra się joystickiem.
 - Przycisk „Dźwięk” (M) wycisza grę.
 - Po zapisaniu pliku projektu gra wczytuje się od nowa w tej samej lokacji, z tymi samymi flagami, zmiennymi i przedmiotami. Błąd w pliku nie przerywa gry.
 - Panel „Stan gry” pokazuje stan i pozwala go zmienić. Obiekty w lokacji i ekwipunek na ekranie gry uwzględnią zmianę po „Wczytaj ze stanem” (F6).

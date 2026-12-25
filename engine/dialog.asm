@@ -1,15 +1,15 @@
-; Dialogs: two rows of text, up to four options below it.
+; Dialogs: two rows of text, up to VISIBLE_OPTIONS options below it.
 
 OPTION_ROW  = 2                 ; first panel row of the options
 OPTION_SIZE = 6
-MAX_OPTIONS = 4
 
 .zpvar dialog_ptr node_ptr .word
 
 node_options dta 0              ; options in the node
 visible      dta 0              ; how many of them are shown
-shown_option :MAX_OPTIONS dta 0 ; offset of each shown option in the node
+shown_option :VISIBLE_OPTIONS dta 0 ; offset of each shown option in the node
 selected     dta 0
+choosing     dta 0              ; set while the game waits for an answer; the preview reads it
 stick_old    dta 0
 
 ; Script command DIALOG. An option's script may start another dialog, so what
@@ -108,6 +108,9 @@ options lda #2
         sta option
 next    dec node_options
         bmi done
+        lda visible
+        cmp #VISIBLE_OPTIONS
+        beq done
         ldy option
         iny
         lda (node_ptr),y
@@ -150,6 +153,7 @@ option  dta 0
         lda visible
         beq loop
         jsr invert
+        inc choosing
 loop    jsr tick
         lda clicked
         bne done
@@ -178,6 +182,7 @@ move    txa
         jmp loop
 done    lda #0
         sta clicked
+        sta choosing
         rts
 
 invert  lda selected

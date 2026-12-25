@@ -383,6 +383,14 @@ class _TextEdit(QPlainTextEdit):
         self.setFixedHeight(self.fontMetrics().lineSpacing() * rows + 14)
 
 
+def line_length(text: str) -> int:
+    """The length of a text that must fit in one line."""
+    encoded = encode_text(text)
+    if NEWLINE in encoded or PAGE in encoded:
+        raise ProjectError("", text, f"tekst musi zmieścić się w jednym wierszu ({TEXT_WIDTH} znaków)")
+    return len(encoded) - 1
+
+
 class TextField(QWidget):
     """A text of the game: how much room it takes and what cannot be shown."""
 
@@ -452,10 +460,10 @@ class TextField(QWidget):
                 raise ProjectError("", text, f"brak tekstu wspólnego {text[1:]}")
             shared = self.project.texts.shared[text[1:]]
             if self.single:
-                self._check_line(shared)
+                line_length(shared)
             return f"wspólny tekst: {shared}"
         if self.single:
-            return f"{self._check_line(text)} z {TEXT_WIDTH} znaków"
+            return f"{line_length(text)} z {TEXT_WIDTH} znaków"
         encoded = encode_text(text, lines=self.lines)
         lines = 1 + encoded.count(NEWLINE) + encoded.count(PAGE)
         if lines <= self.lines:
@@ -463,14 +471,6 @@ class TextField(QWidget):
         pages = 1 + encoded.count(PAGE)
         return (f"{lines_text(lines, 'wiersz', 'wiersze', 'wierszy')}, "
                 f"{lines_text(pages, 'strona', 'strony', 'stron')} po {self.lines}")
-
-    @staticmethod
-    def _check_line(text: str) -> int:
-        """The length of a text that must fit in one line."""
-        encoded = encode_text(text)
-        if NEWLINE in encoded or PAGE in encoded:
-            raise ProjectError("", text, "tekst musi zmieścić się w jednym wierszu")
-        return len(encoded) - 1
 
     def _fill_menu(self) -> None:
         self.shared_menu.clear()

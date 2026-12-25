@@ -243,7 +243,8 @@ def engine_state(player) -> State:
     items = tuple(rooms[place] if place < len(rooms) else places[place]
                   for place in map(player.item_place, project.items))
     return State(seen.room, frozenset(flag for flag, on in seen.flags.items() if on),
-                 tuple(seen.vars[name] for name in project.config.vars), items)
+                 tuple(seen.vars[name] for name in project.config.vars), items,
+                 Game(project).part(seen.room, (seen.hero[0] // 4, seen.hero[1] // 8)))
 
 
 def wander(root, seed, count):
@@ -341,3 +342,43 @@ def test_a_long_conversation_stops_at_the_time_limit(game, mini):
     with pytest.raises(OutOfTime):
         list(rules.moves(state()))
     assert time.monotonic() - rules.deadline < 0.3
+
+
+def test_only_the_first_four_answers_can_be_chosen(game):
+    options = [{"text": "Tak.", "do": [{"set_var": ["licznik", number]}]} for number in range(6)]
+    found = results(game(do=[{"dialog": "rozmowa"}], nodes={"a": {"text": "No?", "options": options}}))
+    assert {after.vars for after in found} == {(0,), (1,), (2,), (3,)}
+
+
+RIVER = [[2, 14, 10, 17], [20, 14, 37, 17]]
+
+
+def test_only_this_bank_of_a_river_is_in_reach(game):
+    rules = game([{"verb": verb, "do": [{"set_flag": "ok"}]} for verb in ("Otwórz", "Patrz")],
+                 room=lambda r: r.update(walk=RIVER))
+    here, there = rules.part("pokoj", (5, 15)), rules.part("pokoj", (25, 15))
+    assert here != there and rules.part("sien", (5, 16)) == 0
+    assert {step.move.verb for step in steps(rules, state()._replace(part=here))} == {"Otwórz", "Patrz"}
+    assert {step.move.verb for step in steps(rules, state()._replace(part=there))} == {"Patrz"}
+
+
+def test_the_entrance_decides_about_the_bank(game):
+    rules = game([{"verb": "Otwórz", "do": [{"goto_room": {"room": "sien", "at": [25, 16]}}]}],
+                 hall=lambda r: r.update(walk=RIVER))
+    assert {after.part for after in results(rules)} == {rules.part("sien", (25, 15))}
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_random_moves_match_the_engine_at_a_river(mini, seed):
+    def bank(column):
+        return {"goto_room": {"room": "sien", "at": [column, 16]}}
+
+    edit_json(mini / HALL, lambda r: r.update(walk=RIVER))
+    edit_json(mini / HALL, lambda r: r["hotspots"].extend([
+        {"id": "lewy", "name": "Lewy", "rect": [6, 2, 8, 5], "stand": [7, 15], "facing": "left", "rules": [
+            {"verb": "Otwórz", "do": [{"add_var": ["licznik", 1]}]}, {"verb": "Patrz", "do": [{"set_flag": "ok"}]}]},
+        {"id": "prawy", "name": "Prawy", "rect": [26, 2, 28, 5], "stand": [27, 15], "facing": "left", "rules": [
+            {"verb": "Otwórz", "do": [{"add_var": ["licznik", 5]}]}, {"verb": "Patrz", "do": [{"clear_flag": "ok"}]},
+            {"verb": "Mów", "do": [{"goto_room": {"room": "pokoj", "at": [30, 15]}}]}]}]))
+    edit_json(mini / ROOM, lambda r: r["hotspots"][0].update(rules=[{"verb": None, "do": [bank(25)]}]))
+    wander(mini, seed, 40)

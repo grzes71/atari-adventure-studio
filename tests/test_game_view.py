@@ -212,3 +212,15 @@ def test_a_long_shared_text_does_not_fit_in_one_line(field, window):
     assert "jednym wierszu" in field("@dlugi", single=True).info.text()
     assert field("@dlugi", single=True).edit.styleSheet()
     assert field("@dlugi").info.text() == "wspólny tekst: Raz.\nDwa."
+
+
+def test_colours_of_the_panel(window):
+    settings, before = page(window, "Ustawienia"), window.document.project.config
+    assert (settings.back.color, settings.letters.currentText()) == (0x92, "12")
+    settings.back.chosen.emit(0x34)
+    choose(settings.letters, "8")
+    panel = window.document.project.config.panel
+    assert (panel.back, panel.text) == (0x34, 8)
+    undo(window)
+    undo(window)
+    assert window.document.project.config == before and settings.back.color == 0x92

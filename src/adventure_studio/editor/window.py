@@ -38,7 +38,7 @@ from .rules_view import RulesView, places_of
 from .sound_view import SoundView
 from .sprite_view import SpriteView
 from .start import StartDialog, ask_new_game, ask_open_game
-from .widgets import NameField, new_content
+from .widgets import NameField, NewName, new_content
 
 KINDS = {"game": "Gra", "rooms": "Lokacje", "dialogs": "Dialogi", "sounds": "Dźwięki",
          "prefabs": "Prefaby", "charsets": "Zestawy znaków", "sprites": "Sprite'y"}
@@ -136,7 +136,7 @@ class EditorWindow(QMainWindow):
         self.tree.currentItemChanged.connect(self._tree_chosen)
         self._dock("Projekt", self.tree, Qt.LeftDockWidgetArea)
 
-        self.forms = {form.layer: form for form in (cls() for cls in FORMS)}
+        self.forms = {form.layer: form for form in (cls(lambda title, name: self.ask_name(title, name)) for cls in FORMS)}
         self.form_stack = QStackedWidget()
         for form in self.forms.values():
             area = QScrollArea(widgetResizable=True)
@@ -291,9 +291,10 @@ class EditorWindow(QMainWindow):
 
     # --- changes -------------------------------------------------------------
 
-    def apply(self, label: str, files, merge: str = "") -> None:
-        self.document.change(label, files, merge or None)
-        self.refresh()
+    def apply(self, label: str, files, merge: str = "", new: NewName | None = None) -> None:
+        """`new` is added to the project in the same step."""
+        self.attempt(lambda: self.document.change(
+            label, files | (self.document.with_new(*new) if new else {}), merge or None))
 
     def attempt(self, change, *values) -> bool:
         """Do something that may be refused."""
@@ -608,6 +609,13 @@ class EditorWindow(QMainWindow):
 
     def _open_problem(self, item) -> None:
         file, element, rule = item.data(Qt.UserRole) or ("", "", None)
+        start = self.document.project.config.start.room
+        if (file, element) == ("project.json", "start") and start in self.document.project.rooms:
+            self.open_element("rooms", start)  # the hero is moved there
+            self.room_tabs.setCurrentWidget(self.room_view)
+            self.set_layer("actors")
+            self.canvas.select(len(self.document.project.rooms[start].npcs))
+            return
         page = {"items.json": "Przedmioty", "texts.json": "Teksty", "project.json": "Ustawienia"}.get(file)
         if page:
             self.open_element("game", page)

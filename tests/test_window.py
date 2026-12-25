@@ -4,14 +4,14 @@ import sys
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QFocusEvent, QKeyEvent, QWheelEvent
+from PySide6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from adventure_studio import abi
 from adventure_studio.cli import main
 from adventure_studio.preview.session import Session
-from adventure_studio.preview.window import PreviewWindow
+from adventure_studio.preview.window import HEIGHT, WIDTH, PreviewWindow
 from conftest import ROOM, edit_json
 
 
@@ -423,3 +423,137 @@ def test_unexpected_build_error_does_not_close_the_window(app, mini, monkeypatch
     window = PreviewWindow(Session(mini))
     assert "niespodzianka" in window.error.text()
     window.close()
+
+
+# --- the mouse -----------------------------------------------------------------
+
+
+def on_screen(window, x, y):
+    """The middle of the widget's pixels that show this place of the game's cursor."""
+    rect = window.screen.picture_rect()
+    scale = rect.width() // WIDTH
+    return rect.topLeft() + QPoint((8 + 2 * x) * scale + scale, (24 + y) * scale + scale // 2)
+
+
+def move(window, where):
+    QApplication.sendEvent(window.screen, QMouseEvent(QEvent.MouseMove, QPointF(where), QPointF(where), Qt.NoButton,
+                                                      Qt.NoButton, Qt.NoModifier))
+
+
+def point(window, x, y, click=True):
+    where = on_screen(window, x, y)
+    move(window, where)
+    if click:
+        QTest.mouseClick(window.screen, Qt.LeftButton, Qt.NoModifier, where)
+    advance(window, 3)
+
+
+def cursor_place(window):
+    return tuple(window.session.emulator.peek(abi.STATE["CUR_X"], 2))
+
+
+@pytest.mark.parametrize("scale", [1, 3])
+def test_the_mouse_moves_the_cursor(window, scale):
+    window.screen.resize(WIDTH * scale + 10, HEIGHT * scale + 6)
+    for place in ((0, 0), (20, 90), (159, 191)):
+        point(window, *place, click=False)
+        assert cursor_place(window) == place
+    move(window, on_screen(window, -3, 50))  # the border of the picture
+    advance(window, 2)
+    assert cursor_place(window) == (159, 191)
+    QTest.keyClick(window.screen, Qt.Key_A)
+    advance(window, 6)
+    assert cursor_place(window)[0] < 159
+
+
+def test_a_click_gives_an_order(window):
+    point(window, *hotspot_center(window, "drzwi"))
+    advance_until(window, lambda state: state.mode == "WALKING")
+    advance_until(window, lambda state: state.mode == "IDLE")
+    assert window.session.state.hero[0] == 5 * 4 + 2
+
+
+def hotspot_center(window, name):
+    spot = next(s for s in window.session.project.rooms["pokoj"].hotspots if s.id == name)
+    x1, y1, x2, y2 = spot.rect
+    return (x1 + x2 + 1) * 2, (y1 + y2 + 1) * 4
+
+
+def test_the_mouse_does_nothing_in_a_paused_game(window):
+    before = cursor_place(window)
+    window.pause_action.trigger()
+    point(window, 20, 90)
+    window.pause_action.trigger()
+    advance(window, 5)
+    assert cursor_place(window) == before and window.session.state.mode == "IDLE"
+
+
+def test_the_mouse_chooses_an_answer(window, mini):
+    answers = [{"text": f"Nr {number}.", "do": [{"set_var": ["licznik", number]}]} for number in (1, 2, 3)]
+    edit_json(mini / "dialogs/rozmowa.json", lambda d: d.update(
+        start="a", nodes={"a": {"text": "Raz.\nDwa.\nTrzy.", "options": answers}}))
+    edit_json(mini / ROOM, lambda r: r.update(on_enter=[{"say": "Witaj."}, {"dialog": "rozmowa"}]))
+    window.restart(None)
+    window.clock.stop()
+    advance_until(window, lambda state: state.mode == "TEXT")
+    advance(window, 5)
+    point(window, 80, 60)
+    advance_until(window, lambda state: state.mode == "DIALOG")
+    advance(window, 5)
+    point(window, 80, 60)  # the second page of the question
+    advance(window, 10)
+    point(window, 80, 144 + 5 * 8 + 4)  # an empty row
+    point(window, 80, 60)
+    advance(window, 30)
+    assert window.session.state.mode == "DIALOG" and window.session.state.vars["licznik"] == 0
+    point(window, 80, 144 + 4 * 8 + 4)
+    advance_until(window, lambda state: state.mode == "IDLE", limit=60)
+    assert window.session.state.vars["licznik"] == 3
+
+
+@pytest.fixture
+def two_questions(window, mini):
+    """The game waits for an answer to the first of two questions, each with three answers."""
+    first = [{"text": f"Nr {number}.", "do": [{"set_var": ["licznik", number]}, {"wait": 100}], "next": "b"}
+             for number in (1, 2, 3)]
+    second = [{"text": f"B {number}.", "do": [{"set_var": ["licznik", 10 + number]}]} for number in (1, 2, 3)]
+    edit_json(mini / "dialogs/rozmowa.json", lambda d: d.update(
+        start="a", nodes={"a": {"text": "Raz.", "options": first}, "b": {"text": "Dwa.", "options": second}}))
+    edit_json(mini / ROOM, lambda r: r.update(on_enter=[{"dialog": "rozmowa"}]))
+    window.restart(None)
+    window.clock.stop()
+    advance_until(window, lambda state: state.mode == "DIALOG")
+    advance(window, 10)
+    return window
+
+
+@pytest.mark.parametrize("later", [10, 11, 12, 13])  # the pushes of the joystick meet the new answers differently
+def test_a_click_while_an_answer_is_carried_out(two_questions, later):
+    point(two_questions, 80, 144 + 2 * 8 + 4)
+    advance(two_questions, later)
+    assert two_questions.session.state.vars["licznik"] == 1
+    point(two_questions, 80, 144 + 4 * 8 + 4)
+    advance(two_questions, 250)
+    assert two_questions.session.state.mode == "DIALOG" and two_questions.session.state.vars["licznik"] == 1
+    point(two_questions, 80, 144 + 4 * 8 + 4)
+    advance_until(two_questions, lambda state: state.mode == "IDLE", limit=60)
+    assert two_questions.session.state.vars["licznik"] == 13
+
+
+def test_the_second_click_of_a_double_one_is_no_answer(two_questions):
+    where = on_screen(two_questions, 80, 144 + 2 * 8 + 4)
+    QApplication.sendEvent(two_questions.screen, QMouseEvent(
+        QEvent.MouseButtonDblClick, QPointF(where), QPointF(where), Qt.LeftButton, Qt.LeftButton, Qt.NoModifier))
+    advance(two_questions, 20)
+    assert two_questions.session.state.vars["licznik"] == 0
+    point(two_questions, 80, 144 + 2 * 8 + 4)
+    advance(two_questions, 10)
+    assert two_questions.session.state.vars["licznik"] == 1
+
+
+def test_a_click_with_the_button_held_on_the_keyboard(window):
+    QTest.keyPress(window.screen, Qt.Key_Space)
+    advance(window, 10)
+    point(window, *hotspot_center(window, "drzwi"))
+    advance(window, 5)
+    assert window.session.state.mode == "WALKING"

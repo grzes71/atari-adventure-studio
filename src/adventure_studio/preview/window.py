@@ -6,7 +6,7 @@ import sys
 import time
 import traceback
 
-from PySide6.QtCore import QRect, Qt, QTimer
+from PySide6.QtCore import QPoint, QRect, Qt, QTimer
 from PySide6.QtGui import QAction, QImage, QPainter
 from PySide6.QtWidgets import QComboBox, QDockWidget, QLabel, QMainWindow, QSizePolicy, QVBoxLayout, QWidget
 
@@ -22,6 +22,8 @@ from .wheel import ignore_wheel
 
 MARGIN = 24  # the emulator adds this many empty columns on each side
 WIDTH, HEIGHT = SCREEN_WIDTH - 2 * MARGIN, SCREEN_HEIGHT
+BORDER_LEFT, BORDER_TOP = 8, 24  # around the game in what is left
+CURSOR_WIDTH, CURSOR_HEIGHT = 160, 192  # its pixels are twice as wide as the picture's
 MAX_CATCH_UP = 3  # frames run at once after a delay; the rest are dropped
 PANEL_PERIOD = 0.2
 WATCH_PERIOD = 500  # ms
@@ -38,13 +40,14 @@ KEYS = {
 
 
 class Screen(QWidget):
-    """Shows the picture and turns the keyboard into the joystick."""
+    """Shows the picture and turns the keyboard and the mouse into the joystick."""
 
     def __init__(self, session: Session):
         super().__init__()
         self.session = session
         self._image: QImage | None = None
         self.setFocusPolicy(Qt.StrongFocus)
+        self.setMouseTracking(True)
         self.setMinimumSize(WIDTH, HEIGHT)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
@@ -66,6 +69,33 @@ class Screen(QWidget):
         painter.fillRect(self.rect(), Qt.black)
         if self._image:
             painter.drawImage(self.picture_rect(), self._image)
+
+    def game_point(self, place: QPoint) -> tuple[int, int] | None:
+        """The place of the game's cursor under this point; None outside of the game's picture."""
+        rect = self.picture_rect()
+        scale = rect.width() // WIDTH
+        x = (place.x() - rect.x()) // scale - BORDER_LEFT
+        y = (place.y() - rect.y()) // scale - BORDER_TOP
+        return (x // 2, y) if 0 <= x < 2 * CURSOR_WIDTH and 0 <= y < CURSOR_HEIGHT else None
+
+    def mouseMoveEvent(self, event) -> None:
+        self._point(event)
+
+    def mousePressEvent(self, event) -> None:
+        self._point(event, event.button() == Qt.LeftButton)
+
+    def mouseDoubleClickEvent(self, event) -> None:  # Qt sends it in place of the second press
+        self._point(event, event.button() == Qt.LeftButton, again=True)
+
+    def _point(self, event, click: bool = False, again: bool = False) -> None:
+        place = self.game_point(event.position().toPoint())
+        if place:
+            try:
+                self.session.point(*place)
+                if click:
+                    self.session.click(place[1], again)
+            except EmulatorError:
+                pass  # the next frame reports it
 
     def keyPressEvent(self, event) -> None:
         name = KEYS.get(event.key())

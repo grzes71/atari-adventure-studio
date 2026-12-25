@@ -31,6 +31,7 @@ def _decode(codes: bytes) -> str:
 class Player:
     def __init__(self, result: BuildResult, project: Project, pal: bool = True):
         self.project = project
+        self._first_item = result.labels["first_item"]
         self.emu = Emulator(result.xex, pal=pal)
 
     def __enter__(self) -> "Player":
@@ -137,6 +138,14 @@ class Player:
     def item(self, name: str) -> None:
         carried = [item for item in self.project.items if self.has(item)]
         number = carried.index(name)
+        if len(carried) > abi.PANEL_SLOTS:
+            page, number = divmod(number, abi.PANEL_SLOTS - 1)
+            while self.emu.peek(self._first_item)[0] != page * (abi.PANEL_SLOTS - 1):
+                self._slot(abi.PANEL_SLOTS - 1)
+                self.emu.frame(3)
+        self._slot(number)
+
+    def _slot(self, number: int) -> None:
         self.move_to(number % 4 * 40 + 20, (21 + number // 4) * 8 + 4)
         self.click()
 

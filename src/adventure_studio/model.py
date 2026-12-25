@@ -18,10 +18,10 @@ from .sprites import Animation, parse_sprites
 __all__ = ["Project", "ProjectError", "load_project"]
 
 SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS = 40, 18, 9
-MAX_ITEMS = 12  # the inventory panel has 3 rows of 4 and does not scroll yet
+MAX_ITEMS = 64
 MAX_WALK_AREAS = 8
 MAX_FLAGS, MAX_VARS = 256, 64
-MAX_OPTIONS = 4
+MAX_OPTIONS = 12  # the first four that can be chosen are shown
 MAX_NODES = 127  # the engine finds a node's address with an 8-bit index
 MAX_ROOM_DIALOGS = 128  # and a dialog's
 MAX_OBJECTS = 32
@@ -255,6 +255,13 @@ class Hero(Strict):
     walk: str
 
 
+class Panel(Strict):
+    """Colours of the panel; the Atari takes only the brightness of its letters, the hue is the background's."""
+
+    back: Byte = 0x92
+    text: Annotated[int, Field(ge=0, le=14, multiple_of=2)] = 12
+
+
 class Config(Strict):
     version: Literal[1]
     target: Literal["xl64"]
@@ -264,6 +271,7 @@ class Config(Strict):
     flags: Annotated[list[str], Field(max_length=MAX_FLAGS)] = []
     vars: Annotated[dict[str, Byte], Field(max_length=MAX_VARS)] = {}
     verbs: Annotated[list[str], Field(min_length=VERB_COUNT, max_length=VERB_COUNT)]
+    panel: Panel = Panel()
 
     @model_validator(mode="before")
     @classmethod

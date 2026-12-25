@@ -179,9 +179,10 @@ def test_hotspot_without_rules_outside_the_walk_areas(good):
 
 def test_separate_walk_areas(good):
     edit_json(good / HALL, lambda r: r.update(walk=[[2, 14, 10, 17], [20, 14, 30, 17]]))
-    assert found(good) == {(HALL, "walk")}
+    assert found(good) == set()  # everything was looked at, and nothing is on the other side
+    assert [(p.file, p.item) for p in warnings(load_project(good), None)] == [(HALL, "walk")]
     edit_json(good / HALL, lambda r: r.update(walk=[[2, 14, 10, 17], [11, 14, 30, 17]]))
-    assert found(good) == set()
+    assert warnings(load_project(good), None) == []
 
 
 def test_warnings_without_an_analysis(good):
@@ -258,3 +259,45 @@ def test_cursor_in_the_colour_of_the_background(good):
     edit_json(good / HALL, lambda r: r["colors"].__setitem__(4, r["colors"][0] | 1))  # the lowest bit does not count
     problem, = warnings(load_project(good), None)
     assert (problem.file, problem.item) == (HALL, "colors") and "nie widać" in problem.message
+
+
+def test_a_node_with_too_many_answers_at_once(good):
+    options = [{"text": "Tak."}] * 4 + [{"text": "Nie.", "if": [{"flag": "otwarte"}]}]
+    edit_json(good / "dialogs/rozmowa.json", lambda d: d.update(room="sien", start="a", nodes={"a": {"text": "No?", "options": options}}))
+    edit_json(good / HALL, lambda r: r.update(on_enter=[{"dialog": "rozmowa"}]))
+    crowded = lambda: [(p.file, p.item) for p in warnings(load_project(good), analyse(load_project(good)))
+                       if "4 odpowiedzi" in p.message]
+    assert crowded() == []
+    options[4].pop("if")
+    edit_json(good / "dialogs/rozmowa.json", lambda d: d["nodes"]["a"].update(options=options))
+    assert crowded() == [("dialogs/rozmowa.json", "a")]
+
+
+def test_colours_of_the_panel(good):
+    edit_json(good / "project.json", lambda c: c.update(panel={"back": 0x3A, "text": 12}))
+    problem, = warnings(load_project(good), None)
+    assert (problem.file, problem.item) == ("project.json", "panel") and "liter" in problem.message
+    edit_json(good / "project.json", lambda c: c.update(panel={"back": 0x0F, "text": 2}))  # as the cursor, 14
+    assert [(p.file, p.item) for p in warnings(load_project(good), None)] == [(ROOM, "colors"), (HALL, "colors")]
+
+
+def test_a_place_behind_a_river(good):
+    """The way to the end leads through the other bank, which has its own entrance."""
+    edit_json(good / HALL, lambda r: r.update(walk=[[2, 14, 10, 17], [20, 14, 30, 17]]))
+    edit_json(good / HALL, lambda r: r["hotspots"].append(
+        {"id": "wieza", "name": "Wieża", "rect": [25, 5, 26, 13], "stand": [25, 15], "facing": "left",
+         "rules": [{"verb": "Otwórz", "do": [{"end_game": "Koniec."}]}]}))
+    project = load_project(good)
+    assert found(good) == {(HALL, "wieza")}
+    assert (HALL, "walk") in {(p.file, p.item) for p in warnings(project, None)}
+    edit_json(good / ROOM, lambda r: r["hotspots"][2]["rules"].append(
+        {"verb": "Mów", "do": [{"goto_room": {"room": "sien", "at": [22, 16]}}]}))
+    edit_json(good / ROOM, lambda r: r["hotspots"][2]["rules"].reverse())
+    assert (HALL, "wieza") not in found(good)
+
+
+def test_a_script_that_walks_across_a_river(good):
+    edit_json(good / HALL, lambda r: r.update(walk=[[2, 14, 10, 17], [20, 14, 30, 17]]))
+    assert (HALL, "walk") not in found(good)
+    edit_json(good / HALL, lambda r: r.update(on_enter=[{"walk": [25, 15]}]))
+    assert (HALL, "walk") in found(good)

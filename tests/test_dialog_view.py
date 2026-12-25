@@ -138,7 +138,7 @@ def test_options(view):
     view.select("b")
     for _ in range(3):
         view.add.click()
-    assert view.option == 3 and not view.add.isEnabled()
+    assert view.option == 3
     type_in(view.option_text.edit, "Kończę.")
     view.up.click()
     texts = [option["text"] for option in content(view)["nodes"]["b"]["options"]]
@@ -236,3 +236,10 @@ def test_a_problem_opens_the_node_with_this_very_name(window, mini):
     window._load_disk_changes()
     window.open_element("dialogs", "rozmowa")
     assert nodes_with(window.document.project.dialogs["rozmowa"], "oj") == ["b"]
+
+
+def test_the_most_answers(view):
+    view.select("b")
+    while view.add.isEnabled():
+        view.add.click()
+    assert len(content(view)["nodes"]["b"]["options"]) == 12 and view.option == 11
