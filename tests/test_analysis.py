@@ -241,3 +241,20 @@ def test_an_ending_called_like_a_room(good):
     edit_json(good / "dialogs/rozmowa.json", lambda d: d.update(nodes={"a": {"text": "Co teraz?", "options": [
         {"text": "Wyjdź.", "do": [{"goto_room": {"room": "sien", "at": [10, 15]}}]}, {"text": "Koniec.", "do": [ending]}]}}))
     assert list(analyse(load_project(good)).endings) == ["sien"]
+
+
+def test_cursor_colour_in_an_object(good):
+    glyphs = bytearray((good / "charsets/a.fnt").read_bytes())
+    glyphs[8:16] = b"\x03" * 8
+    (good / "charsets/a.fnt").write_bytes(glyphs)
+    (good / "prefabs/lampa.json").write_text(
+        '{"charset": "a", "width": 1, "height": 1, "tiles": [[129]]}', encoding="utf-8")
+    edit_json(good / HALL, lambda r: r.update(objects=[
+        {"id": "lampa", "at": [20, 2], "states": [{"prefab": "lampa", "if": [{"flag": "otwarte"}]}]}]))
+    assert found(good) == {(HALL, "colors")}
+
+
+def test_cursor_in_the_colour_of_the_background(good):
+    edit_json(good / HALL, lambda r: r["colors"].__setitem__(4, r["colors"][0] | 1))  # the lowest bit does not count
+    problem, = warnings(load_project(good), None)
+    assert (problem.file, problem.item) == (HALL, "colors") and "nie widać" in problem.message

@@ -34,7 +34,8 @@ class EmulatorError(RuntimeError):
 
 
 def _find(env: str, name: str, on_path: bool) -> Path:
-    candidates = [os.environ.get(env), TOOLS / name, shutil.which(name) if on_path else None]
+    built = TOOLS / "windows" / name if sys.platform == "win32" else TOOLS / name  # in the sources
+    candidates = [os.environ.get(env), TOOLS / name, built, shutil.which(name) if on_path else None]
     for candidate in candidates:
         if candidate and Path(candidate).is_file():
             return Path(candidate).resolve()  # the tools run in other directories

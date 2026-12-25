@@ -18,7 +18,7 @@ from adventure_studio.editor.start import StartDialog
 from adventure_studio.editor.widgets import CONDITIONS, ColorGrid
 from adventure_studio.editor.window import EditorWindow
 from adventure_studio.errors import ProjectError
-from adventure_studio.model import Condition, load_project, read_project
+from adventure_studio.model import Condition, load_project, read_project, walk_actions
 from adventure_studio.picture import PALETTE
 from adventure_studio.problems import find_problems
 from conftest import ROOM, edit_json
@@ -610,3 +610,25 @@ def test_the_program_opens_a_game_or_the_list(monkeypatch, arguments, folder):
     assert program.main(arguments) == 0 and opened == [folder]
     if not arguments:
         assert cli.main([]) == 0 and opened == [None, None]
+
+
+def test_changing_the_number_of_an_npc_changes_its_animations(window, mini):
+    def anims(content):
+        return [action.anim.actor for action in walk_actions(content) if action.anim]
+
+    npc = {"sprite": "bohater", "anim": "walk-right", "at": [20, 15]}
+    anim = lambda actor: {"anim": {"actor": actor, "anim": "walk-right"}}
+    edit_json(mini / ROOM, lambda r: r.update(
+        npcs=[{"actor": 1, **npc}], on_enter=[anim(0), {"if": [{"flag": "otwarte"}], "then": [anim(1)]}]))
+    edit_json(mini / "dialogs/rozmowa.json", lambda d: next(iter(d["nodes"].values())).update(
+        options=[{"text": "Tak.", "do": [anim(1)], "next": None}]))
+    window._load_disk_changes()
+    window.set_layer("actors")
+    window.canvas.select(0)
+    form, project = window.forms["actors"], lambda: window.document.project
+    answer = lambda: next(iter(project().dialogs["rozmowa"].nodes.values())).options[0].actions
+    form.actor.chosen.emit("2")
+    assert room(window).npcs[0].actor == 2
+    assert anims(room(window).on_enter) == [0, 2] and anims(answer()) == [2]
+    undo(window)
+    assert room(window).npcs[0].actor == 1 and anims(room(window).on_enter) == [0, 1] and anims(answer()) == [1]

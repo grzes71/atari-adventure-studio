@@ -400,11 +400,8 @@ class ActorForm(LayerForm):
 
     def _change_number(self, text: str) -> None:
         """Swap the numbers when the other NPC has this one."""
-        number, layer = int(text), LAYERS["actors"]
-        old = self.current_item().actor
-        content = [npc.model_copy(update={"actor": number if n == self.index else old if npc.actor == number else npc.actor})
-                   for n, npc in enumerate(layer.content(self.project, self.room))]
-        self.change("zmiana numeru postaci", lambda: layer.update(self.project, self.room, content))
+        self.change("zmiana numeru postaci",
+                    lambda: LAYERS["actors"].renumber(self.project, self.room, self.index, int(text)))
 
     def show_item(self, item) -> None:
         config, hero = self.project.config, item is None

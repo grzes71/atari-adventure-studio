@@ -22,6 +22,8 @@ MAX_ITEMS = 12  # the inventory panel has 3 rows of 4 and does not scroll yet
 MAX_WALK_AREAS = 8
 MAX_FLAGS, MAX_VARS = 256, 64
 MAX_OPTIONS = 4
+MAX_NODES = 127  # the engine finds a node's address with an 8-bit index
+MAX_ROOM_DIALOGS = 128  # and a dialog's
 MAX_OBJECTS = 32
 MAX_STATES = 62  # an object's record must fit in 255 bytes
 MAX_HOTSPOTS = 20
@@ -445,6 +447,10 @@ class _Checker:
         for verb in p.texts.defaults:
             with self.element():
                 self.known(verb, p.config.verbs, "czasownik")
+        for key, text in [*p.texts.defaults.items(), *p.texts.shared.items()]:
+            with self.element():
+                if text.startswith("@"):
+                    self.fail(key, f"tu nie można wstawić tekstu wspólnego {text}; wpisz całą treść")
 
         for name, prefab in p.prefabs.items():
             self.file = f"prefabs/{name}.json"
@@ -535,6 +541,10 @@ class _Checker:
             with self.element():
                 if self.animation(npc.sprite, npc.anim).two_players and len(room.npcs) > 1:
                     self.fail(npc.sprite, "postać w 3 kolorach musi być jedynym NPC w lokacji")
+        with self.element():
+            count = sum(dialog.room == name for dialog in self.p.dialogs.values())
+            if count > MAX_ROOM_DIALOGS:
+                self.fail("", f"{count} dialogów; limit to {MAX_ROOM_DIALOGS}")
         for spot in room.hotspots:
             with self.element():
                 self.hotspot(spot, name, room)
@@ -553,6 +563,8 @@ class _Checker:
             self.fail(spot.id, "odwrócony prostokąt rect")
         if spot.rules and not contains(room.walk, spot.stand):
             self.fail(spot.id, "punkt dojścia leży poza strefami ruchu")
+        if spot.name.startswith("@") and spot.name[1:] not in self.p.texts.shared:
+            self.fail(spot.id, f"brak tekstu {spot.name} w texts.json")
         self.conditions(spot.conditions)
         for rule in spot.rules:
             if rule.verb is not None:
@@ -570,6 +582,9 @@ class _Checker:
             return
         with self.element():
             self.known(dialog.start, dialog.nodes, "węzeł")
+        with self.element():
+            if len(dialog.nodes) > MAX_NODES:
+                self.fail("", f"{len(dialog.nodes)} węzłów; limit to {MAX_NODES}")
         for name, node in dialog.nodes.items():
             with self.element():
                 if len(node.options) > MAX_OPTIONS:

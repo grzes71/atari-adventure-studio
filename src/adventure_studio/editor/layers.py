@@ -223,6 +223,21 @@ class ActorLayer(Layer):
             return self.start_here(project, room, rect[:2])
         return self.replace(project, room, index, at=clamp_cell(rect[:2]))
 
+    def renumber(self, project: Project, room: str, index: int, number: int) -> Changes:
+        """Give an NPC this number, here and in the room's scripts; the NPC that had it gets the old one."""
+        npcs = self.content(project, room)
+        swap = {npcs[index].actor: number} | {npc.actor: npcs[index].actor for npc in npcs if npc.actor == number}
+        files = {f"rooms/{room}.json": project.rooms[room]}
+        files |= {f"dialogs/{name}.json": dialog for name, dialog in project.dialogs.items() if dialog.room == room}
+        changes = {}
+        for file, content in files.items():
+            data = content.model_dump(mode="json", by_alias=True, exclude_unset=True)
+            for npc in data.get("npcs", []):
+                npc["actor"] = swap.get(npc["actor"], npc["actor"])
+            _renumber_animations(data, swap)
+            changes[file] = type(content).model_validate(data)
+        return changes
+
     def start_here(self, project: Project, room: str, cell: Cell | None = None) -> Changes:
         config: Config = project.config
         x1, y1, x2, y2 = project.rooms[room].walk[0]
@@ -244,6 +259,15 @@ class ActorLayer(Layer):
         if self.is_hero(project, room, index):
             raise ProjectError("project.json", "start", "bohater musi gdzieś zaczynać; ustaw start w innej lokacji")
         return super().delete(project, room, index)
+
+
+def _renumber_animations(data, swap: dict[int, int]) -> None:
+    for value in data.values() if isinstance(data, dict) else data if isinstance(data, list) else ():
+        _renumber_animations(value, swap)
+    if isinstance(data, dict) and isinstance(data.get("anim"), dict):
+        actor = data["anim"].get("actor", 0)
+        if actor in swap:
+            data["anim"]["actor"] = swap[actor]
 
 
 LAYERS: dict[str, Layer] = {

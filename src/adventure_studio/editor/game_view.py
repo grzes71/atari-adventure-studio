@@ -259,7 +259,7 @@ class SharedTextPage(EntryPage):
     kind, title, new_name = "texts", "Teksty wspólne (w regułach: @identyfikator)", "tekst"
 
     def build_fields(self) -> None:
-        self.text = TextField()
+        self.text = TextField(can_share=False)
         self.text.edited.connect(lambda: self.set_content(self.text.value, "text"))
         self.fields.addRow("Tekst", self.text)
 
@@ -313,7 +313,7 @@ class DefaultTexts(Page):
                 self._form.removeRow(0)
             self.fields = {}
             for verb in project.config.verbs:
-                field = self.fields[verb] = TextField()
+                field = self.fields[verb] = TextField(can_share=False)
                 field.edited.connect(lambda verb=verb, field=field: self._set(verb, field.value))
                 self._form.addRow(verb, field)
         for verb, field in self.fields.items():
