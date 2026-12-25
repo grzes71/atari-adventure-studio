@@ -13,6 +13,7 @@ from ..errors import ProjectError
 from ..logic import MAX_SHARED_TEXTS
 from ..model import MAX_FLAGS, MAX_ITEMS, MAX_VARS, Project, assemble, file_name, project_files, read_file, read_files
 from ..problems import find_problems
+from ..sprite_edit import delete_animation, rename_animation
 from ..writer import save_file, to_json
 
 Content = BaseModel | bytes | None  # None: there is no such file
@@ -300,6 +301,44 @@ class Document:
                     files[file] = type(content).model_validate(data)
         return files
 
+    def _animation_places(self, sprite: str, name: str) -> Iterator[tuple[str, dict, list[tuple[dict, str]]]]:
+        """Files with this animation of this sprite file, their data and the fields in it that hold the name."""
+        hero = self.project.config.hero.sprite
+        for file, content in self._files.items():
+            if not isinstance(content, BaseModel):
+                continue
+            data = _dump(content)
+            if file == "project.json":
+                places = [(data["hero"], key) for key in ("walk", "up", "down")] if hero == sprite else []
+            else:
+                room = self._files.get(file if file.startswith("rooms/") else file_name("rooms", str(data.get("room"))))
+                npcs = room.npcs if room else []
+                actors = {npc.actor for npc in npcs if npc.sprite == sprite} | ({0} if hero == sprite else set())
+                places = [(npc, "anim") for npc in data.get("npcs", []) if npc["sprite"] == sprite]
+                places += [(play, "anim") for play in _plays(data) if play["actor"] in actors]
+            places = [(holder, key) for holder, key in places if holder.get(key) == name]
+            if places:
+                yield file, data, places
+
+    def rename_animation(self, sprite: str, old: str, new: str) -> None:
+        """Give an animation another name, here and wherever a character with this sprite file plays it."""
+        if old == new:
+            return
+        own = file_name("sprites", sprite)
+        files: dict[str, Content] = {own: rename_animation(self._files[own], old, new)}
+        for file, data, places in self._animation_places(sprite, old):
+            for holder, key in places:
+                holder[key] = new
+            files[file] = type(self._files[file]).model_validate(data)
+        self.change(f"zmiana nazwy animacji {old} na {new}", files)
+
+    def delete_animation(self, sprite: str, name: str) -> None:
+        own = file_name("sprites", sprite)
+        uses = [file for file, _, _ in self._animation_places(sprite, name)]
+        if uses:
+            raise ProjectError(own, name, "nie można usunąć, bo używają tego: " + "; ".join(uses))
+        self.change(f"usunięcie animacji {name}", {own: delete_animation(self._files[own], name)})
+
     def rename_verb(self, old: str, new: str) -> None:
         verbs, texts = self.project.config.verbs, self.project.texts
         if old == new:
@@ -363,6 +402,17 @@ def _fields(kind: str, file: str) -> set[str]:
     if kind == "texts" and file.startswith("rooms/"):
         return NAME_FIELDS[kind] | {"name"}  # of a hotspot
     return NAME_FIELDS[kind]
+
+
+def _plays(data) -> Iterator[dict]:
+    """The contents of all "anim" actions."""
+    if isinstance(data, dict):
+        if isinstance(data.get("anim"), dict):
+            yield data["anim"]
+        data = list(data.values())
+    if isinstance(data, list):
+        for value in data:
+            yield from _plays(value)
 
 
 def _uses(data, fields: set[str], name: str, element: str, named: bool = False) -> Iterator[str]:

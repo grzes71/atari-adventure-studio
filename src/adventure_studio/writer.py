@@ -14,20 +14,20 @@ LINE = 110
 
 def to_json(model: BaseModel) -> str:
     """Only what was set, so a file that was read and written again keeps its content."""
-    return _format(model.model_dump(mode="json", by_alias=True, exclude_unset=True), 0) + "\n"
+    return format_json(model.model_dump(mode="json", by_alias=True, exclude_unset=True)) + "\n"
 
 
-def _format(value, indent: int) -> str:
+def format_json(value, indent: int = 0) -> str:
     line = json.dumps(value, ensure_ascii=False)
     numbers = isinstance(value, list) and all(isinstance(part, int) for part in value)  # a row of tiles
     if not isinstance(value, (dict, list)) or numbers or indent + len(line) <= LINE:
         return line
     inner = indent + 2
     if isinstance(value, dict):
-        parts = [f"{json.dumps(key, ensure_ascii=False)}: {_format(part, inner)}" for key, part in value.items()]
+        parts = [f"{json.dumps(key, ensure_ascii=False)}: {format_json(part, inner)}" for key, part in value.items()]
         opening, closing = "{}"
     else:
-        parts = [_format(part, inner) for part in value]
+        parts = [format_json(part, inner) for part in value]
         opening, closing = "[]"
     pad = "\n" + " " * inner
     return f"{opening}{pad}{f',{pad}'.join(parts)}\n{' ' * indent}{closing}"
