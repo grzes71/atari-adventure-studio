@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from ..errors import ProjectError
 from ..logic import MAX_SHARED_TEXTS
-from ..model import MAX_FLAGS, MAX_ITEMS, MAX_VARS, Project, assemble, file_name, project_files, read_file, read_files
+from ..model import MAX_FLAGS, MAX_ITEMS, MAX_VARS, Hero, Project, assemble, file_name, project_files, read_file, read_files
 from ..problems import find_problems
 from ..sprite_edit import delete_animation, rename_animation
 from ..writer import save_file, to_json
@@ -319,6 +319,18 @@ class Document:
             places = [(holder, key) for holder, key in places if holder.get(key) == name]
             if places:
                 yield file, data, places
+
+    def set_hero(self, **fields) -> None:
+        """Change the hero; another sprite file keeps only the walks that it has too."""
+        config = self.project.config
+        hero = {**config.hero.model_dump(), **fields}
+        animations = self.project.sprites.get(hero["sprite"], {})
+        if hero["walk"] not in animations and animations:
+            hero["walk"] = next(iter(animations))
+        for way in ("up", "down"):
+            if hero[way] is None or hero["sprite"] != config.hero.sprite and hero[way] not in animations:
+                del hero[way]
+        self.change("zmiana bohatera", {"project.json": config.model_copy(update={"hero": Hero(**hero)})})
 
     def rename_animation(self, sprite: str, old: str, new: str) -> None:
         """Give an animation another name, here and wherever a character with this sprite file plays it."""

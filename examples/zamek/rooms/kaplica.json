@@ -10,7 +10,7 @@
       "name": "Sala",
       "rect": [2, 8, 7, 13],
       "stand": [5, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Wyjście do wielkiej sali."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "sala", "at": [10, 14]}}]}
@@ -21,7 +21,7 @@
       "name": "Sznur",
       "rect": [10, 0, 12, 10],
       "stand": [11, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Sznur od dzwonu, wytarty od ciągnięcia."}]},
         {
@@ -43,7 +43,7 @@
       "name": "Ołtarz",
       "rect": [14, 9, 25, 13],
       "stand": [19, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Na ołtarzu płoną dwie świece."}]},
         {
@@ -64,7 +64,7 @@
       "name": "Posąg",
       "rect": [29, 4, 36, 13],
       "stand": [31, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "if": [{"flag": "ma_zelazny"}], "do": [{"say": "Kamienny rycerz. Dłoń ma pustą."}]},
         {

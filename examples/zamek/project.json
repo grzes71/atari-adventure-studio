@@ -3,7 +3,7 @@
   "target": "xl64",
   "title": "Zamek",
   "start": {"room": "droga", "at": [6, 16]},
-  "hero": {"sprite": "bohater", "walk": "walk-right"},
+  "hero": {"sprite": "bohater", "walk": "walk-right", "up": "walk-up", "down": "walk-down"},
   "flags": [
     "po_wstepie",
     "brama_otwarta",

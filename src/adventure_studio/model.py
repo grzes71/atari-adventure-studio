@@ -137,7 +137,7 @@ class Hotspot(Strict):
     name: str
     rect: Rect
     stand: Cell
-    facing: Literal["left", "right"]
+    facing: Literal["left", "right", "up", "down"]  # up and down matter when the hero has these walks
     conditions: list[Condition] = Field([], alias="if")
     rules: list[Rule] = []
 
@@ -252,7 +252,13 @@ class Prefab(Strict):
 
 class Hero(Strict):
     sprite: str
-    walk: str
+    walk: str  # to the right; to the left it is mirrored
+    up: str | None = None  # without them the hero walks up and down as he does to the side
+    down: str | None = None
+
+    @property
+    def walks(self) -> list[str]:
+        return [name for name in (self.walk, self.up, self.down) if name is not None]
 
 
 class Panel(Strict):
@@ -473,7 +479,8 @@ class _Checker:
             if len(p.sounds) > MAX_SOUNDS:
                 self.fail("sounds", f"{len(p.sounds)} dźwięków; limit to {MAX_SOUNDS}")
         with self.element():
-            self.animation(p.config.hero.sprite, p.config.hero.walk)
+            for name in p.config.hero.walks:
+                self.animation(p.config.hero.sprite, name)
         with self.element():
             self.known(p.config.start.room, p.rooms, "lokacja")
             if not contains(p.rooms[p.config.start.room].walk, p.config.start.at):

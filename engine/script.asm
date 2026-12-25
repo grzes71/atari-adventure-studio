@@ -369,9 +369,7 @@ done    rts
         jsr hotspot_ptr
         ldy #6
         lda (ptr),y
-        sta FACING
-        lda #1
-        sta actor_dirty
+        jsr face
 
 arrived lda spot
         jsr hotspot_ptr

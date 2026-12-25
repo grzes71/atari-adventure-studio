@@ -22,7 +22,7 @@
       "name": "Sala",
       "rect": [2, 8, 7, 13],
       "stand": [5, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Schody do wielkiej sali."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "sala", "at": [30, 14]}}]}
@@ -33,7 +33,7 @@
       "name": "Łoże",
       "rect": [19, 3, 29, 13],
       "stand": [24, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Łoże królowej. Puste, a pościel zimna."}]}]
     },
     {
@@ -41,7 +41,7 @@
       "name": "Okno",
       "rect": [10, 2, 17, 7],
       "stand": [13, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Widać stąd wieżę. Ktoś stoi na szczycie."}]}]
     },
     {
@@ -49,7 +49,7 @@
       "name": "Szafa",
       "rect": [31, 6, 37, 13],
       "stand": [34, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {
           "verb": "Patrz",

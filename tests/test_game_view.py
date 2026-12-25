@@ -54,11 +54,14 @@ def test_settings(window):
     assert config.title == "Żółw" and config.verbs[2] == "Zrób"
     assert "Zrób" in window.document.project.texts.defaults
     other = next(name for name in window.document.project.sprites["bohater"] if name != config.hero.walk)
-    choose(settings.walk, other)
-    assert window.document.project.config.hero.walk == other
+    choose(settings.walks["walk"], other)
+    choose(settings.walks["up"], other)
+    assert window.document.project.config.hero.walks == [other, other]
+    choose(settings.walks["up"], "(jak w bok)")
+    assert window.document.project.config.hero.walks == [other]
     rename(settings.verbs[3], "Zrób")
     assert "już jest" in window.told[-1] and settings.verbs[3].text() == "Podnieś"
-    for _ in range(3):
+    for _ in range(5):
         undo(window)
     assert settings.title.text() == "Mini" and settings.verbs[2].text() == "Użyj"
 

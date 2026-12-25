@@ -437,3 +437,13 @@ def test_deleting_an_animation(animated):
         animated.delete_animation("bohater", "walk-right")
     animated.delete_animation("kot", "fall")
     assert "fall" not in animated.project.sprites["kot"] and "fall" in animated.project.sprites["bohater"]
+
+
+def test_another_sprite_file_for_the_hero(animated):
+    animated.set_hero(up="fall", down="jump-right")
+    assert animated.project.config.hero.walks == ["walk-right", "fall", "jump-right"]
+    animated.delete_animation("kot", "fall")
+    animated.set_hero(sprite="kot")
+    assert animated.project.config.hero.walks == ["walk-right", "jump-right"]
+    animated.set_hero(down=None)
+    assert "down" not in animated.project.config.hero.model_fields_set

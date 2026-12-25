@@ -29,6 +29,9 @@ ROLES = {GO_VERB: " (idź)", TALK_VERB: " (mów)", USE_VERB: " (użyj)", GIVE_VE
 Act = Callable[[Document], None]
 
 
+SIDEWAYS = "(jak w bok)"
+
+
 def label_problem(text: str) -> str:
     """Why the text cannot stand in a field of the game's panel; empty when it can."""
     try:
@@ -43,14 +46,17 @@ class Settings(Page):
         super().__init__()
         self.title = QLineEdit()
         self.title.textEdited.connect(lambda text: self._set("zmiana tytułu", "title", title=text))
-        self.sprite, self.walk = Choice(), Choice()
-        self.sprite.chosen.connect(self._change_sprite)
-        self.walk.chosen.connect(lambda name: self._set_hero(walk=name))
+        self.sprite = Choice()
+        self.sprite.chosen.connect(lambda name: self._set_hero(sprite=name))
+        self.walks = {"walk": Choice(), "up": Choice(), "down": Choice()}
+        for way, choice in self.walks.items():
+            choice.chosen.connect(lambda name, way=way: self._set_hero(**{way: None if name == SIDEWAYS else name}))
         self.start = QLabel(wordWrap=True)
         form = QFormLayout(self)
         form.addRow("Tytuł", self.title)
         form.addRow("Bohater", self.sprite)
-        form.addRow("Animacja chodu", self.walk)
+        for way, text in (("walk", "Chód w bok"), ("up", "Chód w górę"), ("down", "Chód w dół")):
+            form.addRow(text, self.walks[way])
         form.addRow("Start", self.start)
         self.back, self.letters = ColorButton(), Choice()
         self.back.chosen.connect(lambda color: self._set_panel(back=color))
@@ -74,7 +80,10 @@ class Settings(Page):
         if self.title.text() != config.title:
             self.title.setText(config.title)
         self.sprite.show_names(list(project.sprites), config.hero.sprite)
-        self.walk.show_names(list(project.sprites.get(config.hero.sprite, {})), config.hero.walk)
+        animations = list(project.sprites.get(config.hero.sprite, {}))
+        self.walks["walk"].show_names(animations, config.hero.walk)
+        for way in ("up", "down"):
+            self.walks[way].show_names([SIDEWAYS, *animations], getattr(config.hero, way) or SIDEWAYS)
         self.back.show_color(config.panel.back)
         self.letters.show_names([str(number) for number in range(0, 16, 2)], str(config.panel.text))
         column, row = config.start.at
@@ -87,15 +96,10 @@ class Settings(Page):
             label, {"project.json": document.project.config.model_copy(update=fields)}, merge))
 
     def _set_hero(self, **fields) -> None:
-        self._set("zmiana bohatera", "", hero=self.document.project.config.hero.model_copy(update=fields))
+        self.act.emit(lambda document: document.set_hero(**fields))
 
     def _set_panel(self, **fields) -> None:
         self._set("zmiana kolorów panelu", "", panel=self.document.project.config.panel.model_copy(update=fields))
-
-    def _change_sprite(self, name: str) -> None:
-        animations = list(self.document.project.sprites.get(name, {}))
-        walk = self.document.project.config.hero.walk
-        self._set_hero(sprite=name, walk=walk if walk in animations or not animations else animations[0])
 
     def _rename_verb(self, number: int, new: str) -> None:
         def rename(document: Document) -> None:

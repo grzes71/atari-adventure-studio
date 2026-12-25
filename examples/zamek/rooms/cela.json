@@ -11,7 +11,7 @@
       "name": "Lochy",
       "rect": [2, 8, 7, 13],
       "stand": [5, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Wyjście do lochów."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "lochy", "at": [34, 14]}}]}
@@ -53,7 +53,7 @@
       "name": "Prycza",
       "rect": [27, 9, 38, 13],
       "stand": [30, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Twarda prycza. Dziewięć kresek na ścianie."}]}]
     },
     {
@@ -61,7 +61,7 @@
       "name": "Wiadro",
       "rect": [11, 12, 15, 13],
       "stand": [13, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Wiadro. Nie zaglądam."}]}]
     }
   ]

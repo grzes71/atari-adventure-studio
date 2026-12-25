@@ -1,6 +1,6 @@
 import pytest
 
-from adventure_studio import abi
+from adventure_studio import abi, sprite_edit
 from adventure_studio.builder import build
 from adventure_studio.model import contains, load_project
 from adventure_studio.player import Player
@@ -17,7 +17,7 @@ def start(mini):
     players = []
 
     def run(**changes) -> Player:
-        edit_json(mini / ROOM, lambda room: room.update(hotspots=[], objects=[], **changes))
+        edit_json(mini / ROOM, lambda room: room.update({"hotspots": [], "objects": []} | changes))
         edit_json(mini / "project.json", lambda c: c["start"].update(at=[4, 9]))
         player = Player(build(mini), load_project(mini))
         players.append(player)
@@ -137,3 +137,148 @@ def test_animation_in_fewer_colors_leaves_no_old_pixels(play, mini):
     player.emu.frame(3)
     assert player.state("MODE") != abi.MODE["IDLE"]
     assert not any(player.emu.peek(0xA500, 256))
+
+
+# --- walking up and down ---------------------------------------------------------
+
+
+UP, DOWN = 30, 8  # heights; the walk to the side has 24 rows
+
+
+@pytest.fixture
+def four_ways(mini):
+    """Start the game with a hero whose walks up and down have other heights and one colour."""
+    file = mini / "sprites/bohater.sprite.json"
+    data = file.read_bytes()
+    for name, height in (("gora", UP), ("dol", DOWN)):
+        data = sprite_edit.resize(sprite_edit.add_animation(data, name), name, height)
+        data = sprite_edit.add_frame(data, name, 0, False)
+        for frame in (0, 1):
+            data = sprite_edit.set_pixels(data, name, frame, {(0, row): 1 for row in range(height)} | {(3 + frame, 0): 1})
+        data = sprite_edit.set_colors(data, name, color=height * 2)
+    file.write_bytes(data)
+    edit_json(mini / "project.json", lambda c: (c["hero"].update(up="gora", down="dol"), c["start"].update(at=[10, 14])))
+    players = []
+
+    def run(**changes) -> Player:
+        edit_json(mini / ROOM, lambda room: room.update({"hotspots": [], "objects": [], "walk": [[2, 5, 37, 17]]} | changes))
+        players.append(Player(build(mini), load_project(mini)))
+        players[-1].wait_idle()
+        return players[-1]
+
+    yield run
+    for player in players:
+        player.emu.close()
+
+
+def picture(player) -> tuple[bytes, bytes]:
+    """All that is drawn in the hero's two players, so also what is left of another picture."""
+    return tuple(player.emu.peek(HERO_PAGE + 256 * plane, 256).strip(b"\0") for plane in (0, 1))
+
+
+def is_walk(player, height) -> bool:
+    first, second = picture(player)
+    return len(first) == height and first[0] in (0x90, 0x88) and set(first[1:]) == {0x80} and not second
+
+
+def is_side(player, mirror: bool) -> bool:
+    frames = player.project.sprites["bohater"]["walk-right"].frames
+    drawn = [tuple((mirrored(plane) if mirror else plane).strip(b"\0") for plane in frame) for frame in frames]
+    return picture(player) in drawn
+
+
+def go(player, column, row):
+    player.cell(column, row)
+    player.wait_mode("WALKING")
+    player.emu.frame(6)
+
+
+def test_four_ways(four_ways):
+    player = four_ways()
+    assert is_side(player, mirror=False)
+    go(player, 10, 8)
+    assert is_walk(player, UP)
+    player.wait_idle()
+    player.emu.frame(3)
+    assert is_walk(player, UP) and picture(player)[0][0] == 0x90  # he stands with his back to us
+    go(player, 10, 15)
+    assert is_walk(player, DOWN)
+    player.wait_idle()
+    go(player, 5, 15)
+    assert is_side(player, mirror=True)
+    player.wait_idle()
+    go(player, 9, 15)
+    assert is_side(player, mirror=False)
+
+
+def test_a_slanting_way_starts_to_the_side(four_ways):
+    player = four_ways()
+    go(player, 5, 6)
+    assert is_side(player, mirror=True)
+    player.run_until(lambda: player.state("HERO_X") == 5 * 4 + 2)
+    player.emu.frame(3)
+    assert player.state("MODE") == abi.MODE["WALKING"] and is_walk(player, UP)
+    seen = {picture(player)[0][0] for _ in range(60) if not player.emu.frame()}
+    assert seen == {0x90, 0x88}  # and it moves
+
+
+def test_a_new_click_turns_the_hero(four_ways):
+    player = four_ways()
+    go(player, 10, 6)
+    player.cell(30, 14)
+    player.emu.frame(8)
+    assert is_side(player, mirror=False)
+
+
+@pytest.mark.parametrize("facing, check", [
+    ("left", lambda player: is_side(player, True)), ("right", lambda player: is_side(player, False)),
+    ("up", lambda player: is_walk(player, UP)), ("down", lambda player: is_walk(player, DOWN))])
+def test_the_direction_at_a_hotspot(four_ways, facing, check):
+    player = four_ways(hotspots=[{"id": "okno", "name": "Okno", "rect": [10, 1, 12, 3], "stand": [10, 8], "facing": facing,
+                                  "rules": [{"verb": "Otwórz", "do": [{"say": "Nie."}]}]}])
+    player.verb("Otwórz")
+    player.hotspot("okno")
+    player.wait_mode("TEXT")
+    player.emu.frame(3)
+    assert check(player)
+
+
+def test_up_and_down_without_their_animations(start):
+    player = start(walk=[[2, 8, 37, 17]], hotspots=[{
+        "id": "okno", "name": "Okno", "rect": [10, 1, 12, 3], "stand": [4, 14], "facing": "up",
+        "rules": [{"verb": "Otwórz", "do": [{"say": "Nie."}]}]}])
+    go(player, 10, 9)
+    player.wait_idle()
+    go(player, 4, 9)
+    player.wait_idle()
+    player.verb("Otwórz")
+    player.hotspot("okno")
+    player.run_until(lambda: player.state("HERO_Y") > 9 * 8 + 20)
+    assert is_side(player, mirror=True)
+    player.wait_mode("TEXT")
+    player.emu.frame(3)
+    walk = player.project.sprites["bohater"]["walk-right"]
+    assert hero_rows(player, 0) == mirrored(walk.frames[0][0])
+
+
+def test_a_script_plays_an_animation_of_a_hero_who_stands_with_his_back(four_ways):
+    player = four_ways(hotspots=[{"id": "okno", "name": "Okno", "rect": [10, 1, 12, 3], "stand": [10, 8], "facing": "up",
+                                  "rules": [{"verb": "Otwórz", "do": [{"anim": {"actor": 0, "anim": "jump-right"}}]}]}])
+    player.verb("Otwórz")
+    player.hotspot("okno")
+    player.wait_mode("WALKING")
+    player.wait_idle()
+    player.emu.frame(3)
+    assert is_walk(player, UP)
+    go(player, 20, 8)
+    assert is_side(player, mirror=False)
+
+
+def test_the_next_room_starts_from_the_side(four_ways):
+    player = four_ways(hotspots=[{"id": "drzwi", "name": "Drzwi", "rect": [10, 1, 12, 3], "stand": [10, 8], "facing": "up",
+                                  "rules": [{"verb": "Idź", "do": [{"goto_room": {"room": "sien", "at": [5, 15]}}]}]}])
+    player.hotspot("drzwi")
+    player.wait_mode("WALKING")
+    player.run_until(lambda: player.state("ROOM") == 1 and player.state("MODE") == abi.MODE["IDLE"])
+    player.emu.frame(3)
+    assert is_side(player, mirror=False)

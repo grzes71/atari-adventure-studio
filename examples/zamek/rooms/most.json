@@ -65,7 +65,7 @@
       "name": "Fosa",
       "rect": [4, 12, 13, 13],
       "stand": [8, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Woda w fosie jest ciemna i pachnie żabami."}]}]
     },
     {
@@ -73,7 +73,7 @@
       "name": "Brama",
       "rect": [22, 5, 33, 13],
       "stand": [28, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "if": [{"flag": "brama_otwarta"}], "do": [{"say": "Krata w górze. Droga wolna."}]},
         {"verb": "Patrz", "do": [{"say": "Ciężka żelazna krata."}]},

@@ -22,7 +22,7 @@
       "name": "Kuchnia",
       "rect": [2, 8, 7, 13],
       "stand": [5, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Wyjście do kuchni."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "kuchnia", "at": [35, 14]}}]}
@@ -62,7 +62,7 @@
       "name": "Kiełbasy",
       "rect": [29, 0, 35, 2],
       "stand": [31, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Kiełbasy. Policzone, co do jednej."}]},
         {"verb": "Podnieś", "do": [{"say": "Kucharka by mnie znalazła."}]}
@@ -73,7 +73,7 @@
       "name": "Beczki",
       "rect": [12, 11, 20, 13],
       "stand": [16, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Kapusta. Wszędzie kapusta."}]}]
     }
   ]

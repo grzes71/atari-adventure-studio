@@ -16,7 +16,7 @@ from .layers import LAYERS, Changes, usable_prefabs
 from .widgets import BAD_FIELD, Ask, Choice, ColorButton, ConditionList, NewName, describe, line_length
 
 HIDDEN = "(ukryty)"
-FACING = {"left": "w lewo", "right": "w prawo"}
+FACING = {"left": "w lewo", "right": "w prawo", "up": "w górę (tyłem do gracza)", "down": "w dół (przodem do gracza)"}
 
 
 def _place(rect: tuple[int, ...]) -> str:

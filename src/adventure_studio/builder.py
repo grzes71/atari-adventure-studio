@@ -177,6 +177,9 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
     data.table("ANIM_PLANES", bytes(1 + a.two_players for a in animations))
     data.table("ANIM_COLOR1", bytes(a.color for a in animations))
     data.table("ANIM_COLOR2", bytes(a.color2 for a in animations))
+    hero = config.hero
+    for symbol, name in ("HERO_UP", hero.up), ("HERO_DOWN", hero.down):
+        data.symbols[symbol] = abi.NONE if name is None else used_animations(project).index((hero.sprite, name))
     data.pointers("ANIM", [data.add(b"".join(p + q for p, q in a.frames)) for a in animations])
 
     sounds = {name: encode_sound(project.sounds[name]) for name in used_sounds(project)}

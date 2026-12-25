@@ -10,7 +10,7 @@
       "name": "Stajnia",
       "rect": [1, 7, 7, 13],
       "stand": [5, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Stajnia. Słychać beczenie."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "stajnia", "at": [5, 14]}}]}
@@ -21,7 +21,7 @@
       "name": "Brama",
       "rect": [9, 8, 13, 13],
       "stand": [11, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Brama na most."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "most", "at": [28, 14]}}]}
@@ -32,7 +32,7 @@
       "name": "Drzwi wieży",
       "rect": [17, 7, 22, 13],
       "stand": [19, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Drzwi do wielkiej sali."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "sala", "at": [4, 14]}}]}
@@ -43,7 +43,7 @@
       "name": "Studnia",
       "rect": [26, 9, 31, 13],
       "stand": [28, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {
           "verb": "Patrz",
@@ -73,7 +73,7 @@
       "name": "Kuchnia",
       "rect": [33, 8, 38, 13],
       "stand": [35, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Z kuchni pachnie zupą."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "kuchnia", "at": [5, 14]}}]}

@@ -23,7 +23,7 @@
       "name": "Dziedziniec",
       "rect": [2, 8, 7, 13],
       "stand": [5, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Wyjście na dziedziniec."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "dziedziniec", "at": [35, 14]}}]}
@@ -34,7 +34,7 @@
       "name": "Palenisko",
       "rect": [13, 7, 22, 13],
       "stand": [17, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "W kotle bulgocze zupa z rzepy."}]},
         {
@@ -61,7 +61,7 @@
       "name": "Spiżarnia",
       "rect": [33, 8, 38, 13],
       "stand": [35, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Drzwi do spiżarni."}]},
         {

@@ -17,7 +17,7 @@
       "name": "Lochy",
       "rect": [2, 8, 7, 13],
       "stand": [5, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Wyjście do lochów."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "lochy", "at": [22, 14]}}]}
@@ -44,7 +44,7 @@
       "name": "Cokół",
       "rect": [21, 9, 25, 13],
       "stand": [23, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Cokół z napisem: ODDAJ, CO CUDZE."}]}]
     },
     {
@@ -52,7 +52,7 @@
       "name": "Skrzynie",
       "rect": [11, 10, 17, 13],
       "stand": [14, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Złoto po brzegi."}]},
         {"verb": "Podnieś", "do": [{"say": "Przyszedłem po koronę. Tylko po koronę."}]}

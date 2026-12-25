@@ -17,7 +17,7 @@
       "name": "List",
       "rect": [17, 7, 19, 8],
       "stand": [18, 14],
-      "facing": "right",
+      "facing": "up",
       "if": [{"item_here": "list"}],
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Ktoś zgubił list. Ma królewską pieczęć."}]},
@@ -33,7 +33,7 @@
       "name": "Kamień",
       "rect": [16, 9, 19, 13],
       "stand": [18, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Kamień milowy: DO ZAMKU JEDNA MILA."}]}]
     },
     {
@@ -41,7 +41,7 @@
       "name": "Drzewo",
       "rect": [1, 1, 8, 13],
       "stand": [7, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Stary dąb. Sowa patrzy na mnie z góry."}]}]
     },
     {
@@ -49,7 +49,7 @@
       "name": "Do zamku",
       "rect": [26, 5, 38, 13],
       "stand": [35, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Zamek na wzgórzu. Tam mieszka królowa."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "most", "at": [4, 14]}}]}
