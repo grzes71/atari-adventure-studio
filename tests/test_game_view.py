@@ -196,3 +196,19 @@ def test_a_refused_name_stops_saving_and_closing(window):
     window.close()
     assert window.isVisible() and len(window.told) == 2
     window.ask_save = lambda: "discard"
+
+
+def test_shared_texts_are_not_offered_where_they_do_not_work(window):
+    texts = page(window, "Teksty")
+    for field in (texts.shared.text, *texts.defaults.values()):
+        assert field.shared.isHidden()
+    field = texts.defaults["Daj"]
+    type_in(field.edit, "@cisza")
+    assert field.edit.styleSheet() and "@" in field.info.text()
+
+
+def test_a_long_shared_text_does_not_fit_in_one_line(field, window):
+    window.document.project.texts.shared["dlugi"] = "Raz.\nDwa."
+    assert "jednym wierszu" in field("@dlugi", single=True).info.text()
+    assert field("@dlugi", single=True).edit.styleSheet()
+    assert field("@dlugi").info.text() == "wspólny tekst: Raz.\nDwa."

@@ -10,9 +10,12 @@
         .zpvar tmp index count row column width height force .byte
 
         org ENGINE
-start   lda PORTB               ; BASIC off, OS stays on
+start   cld
+        lda PORTB               ; BASIC off, OS stays on
         ora #%10
         sta PORTB
+        lda #1                  ; Reset starts the computer again: the game has
+        sta COLDST              ; overwritten what the system would come back to
         jsr init_screen
         jsr wait_vbl            ; no interrupt while its address is changed
         jsr init_sound

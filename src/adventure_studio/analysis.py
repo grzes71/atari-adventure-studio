@@ -6,7 +6,7 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 
-from .assets import render_map
+from .assets import object_tiles, render_map
 from .errors import ProjectError
 from .logic import connected
 from .model import SCREEN_COLUMNS, ZONE_ROWS, Project, Rule, contains
@@ -205,7 +205,9 @@ def _static_warnings(project: Project) -> list[ProjectError]:
     for name, room in project.rooms.items():
         file = f"rooms/{name}.json"
         if _uses_cursor_color(project, name):
-            found.append(ProjectError(file, "colors", "tło używa koloru 4, który jest też kolorem kursora"))
+            found.append(ProjectError(file, "colors", "tło lub obiekt używa koloru 4, który jest też kolorem kursora"))
+        if room.colors[4] & 0xFE == room.colors[0] & 0xFE:  # the lowest bit of a colour does not count
+            found.append(ProjectError(file, "colors", "kolor 4 jest taki sam jak tło, więc kursora nie widać"))
         if not connected(room.walk):
             found.append(ProjectError(file, "walk", "strefy ruchu nie łączą się ze sobą; bohater może nie dojść do celu"))
         for spot in room.hotspots:
@@ -219,11 +221,16 @@ def _static_warnings(project: Project) -> list[ProjectError]:
 
 
 def _uses_cursor_color(project: Project, name: str) -> bool:
-    """Whether the background has pixels 3 in a tile with the high bit, which means colour 4."""
+    """Whether the room has pixels 3 in a tile with the high bit, which means colour 4."""
     room = project.rooms[name]
-    for number, tile in enumerate(render_map(name, project)):
+    tiles = set(enumerate(render_map(name, project)))
+    for obj in room.objects:
+        (column, row, width, _), states = object_tiles(obj, name, project)
+        tiles |= {((row + number // width) * SCREEN_COLUMNS + column + number % width, tile)
+                  for state in states for number, tile in enumerate(state)}
+    for place, tile in tiles:
         if tile & 128:
-            charset = room.charset_a if number < ZONE_ROWS * SCREEN_COLUMNS else room.charset_b
+            charset = room.charset_a if place < ZONE_ROWS * SCREEN_COLUMNS else room.charset_b
             start = (tile & 127) * 8
             if any(line & line >> 1 & 0b01010101 for line in project.charsets[charset][start : start + 8]):
                 return True

@@ -388,19 +388,21 @@ class TextField(QWidget):
 
     edited = Signal()
 
-    def __init__(self, lines: int = TEXT_LINES, single: bool = False):
+    def __init__(self, lines: int = TEXT_LINES, single: bool = False, can_share: bool = True):
         super().__init__()
-        self.lines, self.single = lines, single
+        self.lines, self.single, self.can_share = lines, single, can_share
         self.project: Project | None = None
         self.edit = QLineEdit() if single else _TextEdit(min(lines, 4))
         self.info = QLabel(wordWrap=True)
         self.shared_menu = QMenu(self)
         self.shared_menu.aboutToShow.connect(self._fill_menu)
-        shared = QToolButton(text="@", toolTip="Wstaw tekst wspólny", popupMode=QToolButton.InstantPopup)
-        shared.setMenu(self.shared_menu)
+        self.shared = QToolButton(text="@", toolTip="Wstaw tekst wspólny", popupMode=QToolButton.InstantPopup)
+        self.shared.setMenu(self.shared_menu)
+        if not can_share:
+            self.shared.hide()
         below = QHBoxLayout()
         below.addWidget(self.info, 1)
-        below.addWidget(shared)
+        below.addWidget(self.shared)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(2)
@@ -444,20 +446,31 @@ class TextField(QWidget):
     def _size(self) -> str:
         text = self.value
         if text.startswith("@"):
+            if not self.can_share:
+                raise ProjectError("", text, "tu nie można wstawić tekstu wspólnego; @ nie może być na początku")
             if text[1:] not in self.project.texts.shared:
                 raise ProjectError("", text, f"brak tekstu wspólnego {text[1:]}")
-            return f"wspólny tekst: {self.project.texts.shared[text[1:]]}"
+            shared = self.project.texts.shared[text[1:]]
+            if self.single:
+                self._check_line(shared)
+            return f"wspólny tekst: {shared}"
+        if self.single:
+            return f"{self._check_line(text)} z {TEXT_WIDTH} znaków"
         encoded = encode_text(text, lines=self.lines)
         lines = 1 + encoded.count(NEWLINE) + encoded.count(PAGE)
-        if self.single:
-            if lines > 1:
-                raise ProjectError("", text, "tekst musi zmieścić się w jednym wierszu")
-            return f"{len(encoded) - 1} z {TEXT_WIDTH} znaków"
         if lines <= self.lines:
             return f"{lines} z {self.lines} wierszy"
         pages = 1 + encoded.count(PAGE)
         return (f"{lines_text(lines, 'wiersz', 'wiersze', 'wierszy')}, "
                 f"{lines_text(pages, 'strona', 'strony', 'stron')} po {self.lines}")
+
+    @staticmethod
+    def _check_line(text: str) -> int:
+        """The length of a text that must fit in one line."""
+        encoded = encode_text(text)
+        if NEWLINE in encoded or PAGE in encoded:
+            raise ProjectError("", text, "tekst musi zmieścić się w jednym wierszu")
+        return len(encoded) - 1
 
     def _fill_menu(self) -> None:
         self.shared_menu.clear()

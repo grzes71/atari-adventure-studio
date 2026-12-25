@@ -162,3 +162,13 @@ def test_shared_text_in_a_node_leaves_room_for_options(talk, mini):
     player.click()
     player.emu.frame(3)
     assert panel(player)[:3] == ["Trzeci wiersz.", "", "Pa."]
+
+
+def test_the_last_node_that_fits_is_shown(talk):
+    nodes = {f"n{number}": {"text": "Nic.", "options": []} for number in range(127)}
+    nodes["n0"]["options"] = [option("Dalej.", next="n126")]
+    nodes["n126"]["text"] = "Ostatni."
+    player = talk(nodes, start="n0")
+    player.click()
+    player.emu.frame(5)
+    assert panel(player)[0] == "Ostatni."

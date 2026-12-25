@@ -2,7 +2,7 @@ import subprocess
 
 import pytest
 
-from adventure_studio import abi
+from adventure_studio import abi, emulator
 from adventure_studio.builder import build
 from adventure_studio.emulator import Emulator, EmulatorError, tool_names
 from conftest import FIXTURES
@@ -77,3 +77,20 @@ def test_step_holds_the_stick_for_one_frame_and_returns_the_picture(play):
     assert len(frame.pixels) == 384 * 240
     assert (frame.pixels, player.emu.palette) == player.emu._call("screen")
     assert len(player.emu.palette) == 256
+
+
+def test_tools_built_for_windows_are_found_in_the_sources(tmp_path, monkeypatch):
+    (tmp_path / "windows").mkdir()
+    (tmp_path / "windows/mads.exe").write_bytes(b"")
+    monkeypatch.setattr(emulator, "TOOLS", tmp_path)
+    monkeypatch.setattr(emulator.sys, "platform", "win32")
+    monkeypatch.delenv("AAS_MADS", raising=False)
+    monkeypatch.setenv("PATH", "")
+    assert emulator.find_mads() == (tmp_path / "windows/mads.exe").resolve()
+
+
+def test_reset_starts_the_computer_again(mini):
+    COLDST = 0x244
+    with Emulator(build(mini).xex) as emu:
+        emu.frame(150)
+        assert emu.peek(COLDST)[0] == 1

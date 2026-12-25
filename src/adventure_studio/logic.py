@@ -170,7 +170,10 @@ class RoomCompiler:
             self.data += data
         return self.placed[data]
 
-    def text(self, text: str, lines: int = TEXT_LINES, single: bool = False, file: str = "") -> int:
+    def text(self, text: str, lines: int = TEXT_LINES, single: bool = False, file: str = "", owner: str = "") -> int:
+        """The number of a text; a problem is about its owner, or else about the text."""
+        if text.startswith("@"):
+            owner = owner or text  # not what it stands for, which is in another file
         if text.startswith("@"):
             shared = self.project.texts.shared
             if text[1:] not in shared:
@@ -178,9 +181,12 @@ class RoomCompiler:
             if not single and lines == TEXT_LINES:
                 return shared_text_id(text, self.project)
             text = shared[text[1:]]  # needs another layout, so the room gets its own copy
-        encoded = encode_text(text, lines=lines, file=file or self.file)
+        try:
+            encoded = encode_text(text, lines=lines, file=file or self.file)
+        except ProjectError as error:
+            raise ProjectError(error.file, owner or error.item, error.message) from error
         if single and (NEWLINE in encoded or PAGE in encoded):
-            raise ProjectError(file or self.file, text, "tekst musi zmieścić się w jednym wierszu (38 znaków)")
+            raise ProjectError(file or self.file, owner or text, "tekst musi zmieścić się w jednym wierszu (38 znaków)")
         if encoded not in self.texts:
             self.texts.append(encoded)
         if len(self.texts) > MAX_LOCAL_TEXTS:
@@ -310,7 +316,7 @@ class RoomCompiler:
                 item = abi.NONE if rule.item is None else self.items[rule.item]
                 rules += bytes([verb, item]) + _word(self.conditions(rule.conditions))
                 rules += _word(self.script(rule.actions))
-            name = self.text(spot.name, single=True)
+            name = self.text(spot.name, single=True, owner=spot.id)
             out += bytes([*spot.rect, *spot.stand, int(spot.facing == "right"), name])
             out += _word(self.conditions(spot.conditions))
             out += _word(self.place(rules + b"\xff") if rules else 0)

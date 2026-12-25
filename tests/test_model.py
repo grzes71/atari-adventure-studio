@@ -221,7 +221,7 @@ def test_a_correct_project_has_no_problems(mini):
 @pytest.mark.parametrize("change, item", [
     (lambda r: r["map"][1].update(at=[1, 14]), "podloga"),
     (lambda r: r["objects"][1].update(at=[5, 11]), "klucz"),
-    (lambda r: r["hotspots"][0].update(name="☃"), "☃"),
+    (lambda r: r["hotspots"][0].update(name="☃"), "drzwi"),
 ])
 def test_problems_that_only_the_builder_reported_are_found(mini, change, item):
     edit_json(mini / ROOM, change)
@@ -272,3 +272,48 @@ def test_an_old_game_that_has_such_a_verb_already(mini):
     project = load_project(mini)
     assert project.config.verbs[:2] == ["Chodź", "Gadaj"] and "Idź" in project.config.verbs[2:]
     assert set(project.texts.defaults) == set(project.config.verbs)
+
+
+def test_dialog_with_too_many_nodes(mini):
+    nodes = {f"n{number}": {"text": "Nic.", "options": []} for number in range(127)}
+    edit_json(mini / DIALOG, lambda d: d.update(start="n0", nodes=nodes))
+    assert load_project(mini)
+    edit_json(mini / DIALOG, lambda d: d["nodes"].update(n127={"text": "Nic.", "options": []}))
+    problem, = find_problems(read_project(mini))
+    assert problem.file == DIALOG and "128 węzłów; limit to 127" in problem.message
+
+
+def test_room_with_too_many_dialogs(mini):
+    dialog = {"room": "pokoj", "start": "a", "nodes": {"a": {"text": "Nic.", "options": []}}}
+    for number in range(127):  # the project has one already
+        (mini / f"dialogs/d{number}.json").write_text(json.dumps(dialog), encoding="utf-8")
+    assert load_project(mini)
+    (mini / "dialogs/d127.json").write_text(json.dumps(dialog), encoding="utf-8")
+    problem, = find_problems(read_project(mini))
+    assert problem.file == ROOM and "129 dialogów; limit to 128" in problem.message
+
+
+@pytest.mark.parametrize("part, key", [("defaults", "Daj"), ("shared", "echo")])
+def test_a_text_of_the_game_cannot_stand_for_another(mini, part, key):
+    edit_json(mini / TEXTS, lambda t: t.setdefault("shared", {}).update(cisza="Cicho."))
+    edit_json(mini / TEXTS, lambda t: t[part].update({key: "@cisza"}))
+    problem, = find_problems(read_project(mini))
+    assert (problem.file, problem.item) == (TEXTS, key) and "@cisza" in problem.message
+
+
+def test_unknown_shared_text_in_a_hotspot_name(mini):
+    edit_json(mini / ROOM, lambda r: r["hotspots"][0].update(name="@nie_ma"))
+    with pytest.raises(ProjectError) as error:
+        load_project(mini)
+    assert (error.value.file, error.value.item) == (ROOM, "drzwi") and "@nie_ma" in error.value.message
+
+
+@pytest.mark.parametrize("text", ["Raz.\nDwa.", "x" * 50])
+def test_a_problem_with_a_shared_text_names_who_uses_it(mini, text):
+    edit_json(mini / TEXTS, lambda t: t.setdefault("shared", {}).update(dlugi=text))
+    edit_json(mini / DIALOG, lambda d: next(iter(d["nodes"].values())).update(
+        options=[{"text": "@dlugi", "do": [], "next": None}]))
+    assert [(p.file, p.item) for p in find_problems(read_project(mini))] == [(DIALOG, "@dlugi")]
+    edit_json(mini / DIALOG, lambda d: next(iter(d["nodes"].values())).update(options=[]))
+    edit_json(mini / ROOM, lambda r: r["hotspots"][0].update(name="@dlugi"))
+    assert [(p.file, p.item) for p in find_problems(read_project(mini))] == [(ROOM, "drzwi")]
