@@ -22,7 +22,7 @@ from .document import Document
 from .layers import unique
 from .memory import MemoryPage
 from .page import Page
-from .widgets import BAD_FIELD, Choice, NameField, TextField
+from .widgets import BAD_FIELD, Choice, ColorButton, NameField, TextField
 
 NOWHERE = "(nigdzie)"
 ROLES = {GO_VERB: " (idź)", TALK_VERB: " (mów)", USE_VERB: " (użyj)", GIVE_VERB: " (daj)", LOOK_VERB: " (patrz)"}
@@ -52,6 +52,11 @@ class Settings(Page):
         form.addRow("Bohater", self.sprite)
         form.addRow("Animacja chodu", self.walk)
         form.addRow("Start", self.start)
+        self.back, self.letters = ColorButton(), Choice()
+        self.back.chosen.connect(lambda color: self._set_panel(back=color))
+        self.letters.chosen.connect(lambda text: self._set_panel(text=int(text)))
+        form.addRow("Tło panelu", self.back)
+        form.addRow("Jasność liter panelu", self.letters)
         self.verbs = []
         for number in range(VERB_COUNT):
             verb = NameField()
@@ -70,6 +75,8 @@ class Settings(Page):
             self.title.setText(config.title)
         self.sprite.show_names(list(project.sprites), config.hero.sprite)
         self.walk.show_names(list(project.sprites.get(config.hero.sprite, {})), config.hero.walk)
+        self.back.show_color(config.panel.back)
+        self.letters.show_names([str(number) for number in range(0, 16, 2)], str(config.panel.text))
         column, row = config.start.at
         self.start.setText(f"{config.start.room}, {column}, {row}. Zmienia się go w lokacji, w warstwie „Postacie”.")
         for field, verb in zip(self.verbs, config.verbs):
@@ -81,6 +88,9 @@ class Settings(Page):
 
     def _set_hero(self, **fields) -> None:
         self._set("zmiana bohatera", "", hero=self.document.project.config.hero.model_copy(update=fields))
+
+    def _set_panel(self, **fields) -> None:
+        self._set("zmiana kolorów panelu", "", panel=self.document.project.config.panel.model_copy(update=fields))
 
     def _change_sprite(self, name: str) -> None:
         animations = list(self.document.project.sprites.get(name, {}))

@@ -336,3 +336,23 @@ def test_empty_fields_before_the_page_button(carry):
     player.move_to(140, 20 * 8 + 4)
     player.tap(0, 1)
     assert (player.state("CUR_X"), player.state("CUR_Y")) == (140, 23 * 8 + 4)
+
+
+# --- its colours -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("pal", [True, False])
+def test_colours_of_the_panel(mini, pal):
+    edit_json(mini / "project.json", lambda c: c.update(panel={"back": 0x34, "text": 14}))
+    with Player(build(mini), load_project(mini), pal=pal) as player:
+        player.wait_idle()
+        pixels = player.emu.step(0, 0, False).pixels
+        panel = [set(pixels[y * 384 + 32 : y * 384 + 352]) for y in range(24 + 144 + 1, 24 + 192)]
+        assert set.union(*panel) - {0x3E} <= {0x34, *player.project.rooms["pokoj"].colors}
+        assert 0x34 in panel[0] and 0x3E in set.union(*panel)
+
+
+def test_without_colours_the_game_is_the_same(mini):
+    before = build(mini).xex.read_bytes()
+    edit_json(mini / "project.json", lambda c: c.update(panel={"back": 0x92, "text": 12}))
+    assert build(mini).xex.read_bytes() == before

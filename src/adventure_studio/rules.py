@@ -11,7 +11,8 @@ from collections import deque
 from typing import Callable, Hashable, Iterator, NamedTuple
 
 from .abi import GIVE_VERB, USE_VERB, VISIBLE_OPTIONS
-from .model import Action, Condition, Hotspot, Project, Rect, walk_actions
+from .logic import areas_apart
+from .model import Action, Cell, Condition, Hotspot, Project, Rect, contains, walk_actions
 
 ITEM_VERBS = USE_VERB, GIVE_VERB  # "use" and "give": only these wait for a target after a click on an item
 CLOCK_PERIOD = 256  # steps of work between looks at the clock
@@ -25,6 +26,7 @@ class State(NamedTuple):
     flags: frozenset[str]
     vars: tuple[int, ...]  # in the order of the project
     items: tuple[str | None, ...]
+    part: int = 0  # of the walk areas, when they are not all connected
 
 
 class Move(NamedTuple):
@@ -46,6 +48,7 @@ class Step(NamedTuple):
 
 class _Goto(NamedTuple):
     room: str
+    part: int
     asks: str = "goto"  # a named tuple equals any other one with the same content
 
 
@@ -113,7 +116,13 @@ class Game:
         if any(self._any_item_matters(spot) for room in project.rooms.values() for spot in room.hotspots):
             read |= project.items.keys()
         self._read = read if only_read else {*config.flags, *config.vars, *project.items}
+        self._parts = {name: areas_apart(room.walk) for name, room in project.rooms.items()}
         self._cells = {id(spot): _cells(spot.rect) for room in project.rooms.values() for spot in room.hotspots}
+
+    def part(self, room: str, cell: Cell) -> int:
+        """The part of the room's walk areas that holds the cell."""
+        areas = self.project.rooms[room].walk
+        return next((part for area, part in zip(areas, self._parts[room]) if contains([area], cell)), 0)
 
     def _names_read(self) -> set[str]:
         project, read = self.project, set()
@@ -199,7 +208,7 @@ class Game:
             return self._talk(value, state, path)
         request = None
         if kind == "goto_room":
-            request = _Goto(value.room)
+            request = _Goto(value.room, self.part(value.room, value.at))
         elif kind == "end_game":
             request = _End(value)
         elif kind in ("set_flag", "clear_flag"):
@@ -253,7 +262,7 @@ class Game:
                     found.setdefault((left, stop), longer)
                     continue
                 for result, longest in self._run(
-                        rooms[request.room].on_enter, left._replace(room=request.room), longer).items():
+                        rooms[request.room].on_enter, left._replace(room=request.room, part=request.part), longer).items():
                     (following if isinstance(result[1], _Goto) else found).setdefault(result, longest)
             return following, found
 
@@ -266,7 +275,7 @@ class Game:
     def start(self) -> list[Step]:
         config, project = self.project.config, self.project
         state = State(config.start.room, frozenset(), tuple(config.vars.values()),
-                      tuple(item.start for item in project.items.values()))
+                      tuple(item.start for item in project.items.values()), self.part(config.start.room, config.start.at))
         results = self._change_rooms(self._run(project.rooms[state.room].on_enter, state, ()))
         return [_step(None, 0, result) for result in results]
 
@@ -288,8 +297,11 @@ class Game:
             return
         any_verb = any(rule.verb is None for _, rule in rules)
         named = {rule.item for _, rule in rules}
+        in_reach = self.part(state.room, spot.stand) == state.part
         done = set()
         for verb in self.project.config.verbs:
+            if not in_reach and verb != self.look:  # looking needs no walking
+                continue
             if not (any_verb and verb != self.look or any(rule.verb == verb for _, rule in rules)):
                 continue
             items = [name for name in carried if any_verb or name in named] if verb in self.item_verbs else []

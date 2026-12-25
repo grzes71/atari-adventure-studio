@@ -20,9 +20,6 @@ loaded_a    dta $ff             ; charset numbers now in memory
 loaded_b    dta $ff
 object_state :MAX_OBJECTS dta $ff
 
-PANEL_BACK = $92
-PANEL_TEXT = $0c
-
 .proc init_screen
         lda #0
         sta SDMCTL

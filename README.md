@@ -43,7 +43,7 @@ Idź  Mów   Patrz    Popchnij   Otwórz
 Daj  Użyj  Podnieś  Pociągnij  Zamknij
 ```
 
-„Idź” jest wybrane samo na początku i po każdym poleceniu: prowadzi bohatera i przenosi do innych lokacji. „Mów” zaczyna rozmowy. Kliknięcie przedmiotu z ekwipunku przy „Idź” wybiera „Użyj”. W ekwipunku mieści się 12 przedmiotów.
+„Idź” jest wybrane samo na początku i po każdym poleceniu: prowadzi bohatera i przenosi do innych lokacji. „Mów” zaczyna rozmowy. Kliknięcie przedmiotu z ekwipunku przy „Idź” wybiera „Użyj”. Gra może mieć 64 przedmioty. Gdy bohater niesie ich więcej niż 12, ostatnie pole ekwipunku („Dalej >”) pokazuje następne.
 
 ## Edytor
 
@@ -71,7 +71,7 @@ Daj  Użyj  Podnieś  Pociągnij  Zamknij
 
 Edytor sam przegląda wszystko, co może zrobić gracz, i pokazuje wynik na liście problemów oraz na stronie „Gra” → „Sprawdzenie gry”: przejście gry krok po kroku i ruchy, po których jest już za późno. To samo robi polecenie `aas check`.
 
-Sprawdzanie zna tylko reguły gry i zakłada, że bohater dojdzie do każdego hotspotu. Gdy wiele zagadek można rozwiązywać w dowolnej kolejności, wynik bywa niepełny i program to pisze.
+Sprawdzanie zna reguły gry i wie, że bohater nie przejdzie między strefami ruchu, które się nie łączą. Gdy wiele zagadek można rozwiązywać w dowolnej kolejności, wynik bywa niepełny i program to pisze.
 
 ## Podgląd
 

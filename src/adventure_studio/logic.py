@@ -105,16 +105,20 @@ def _gate(a: Area, b: Area) -> tuple[tuple[int, int], tuple[int, int]] | None:
     return None
 
 
-def connected(areas: list[Area]) -> bool:
-    """Whether the hero can walk from any area to any other."""
-    reached, waiting = {0}, [0]
-    while waiting:
-        area = waiting.pop()
-        for other in range(len(areas)):
-            if other not in reached and _gate(areas[area], areas[other]):
-                reached.add(other)
-                waiting.append(other)
-    return len(reached) == len(areas)
+def areas_apart(areas: list[Area]) -> list[int]:
+    """For each area the number of the part it belongs to; the hero cannot walk from one part to another."""
+    parts = [-1] * len(areas)
+    for first in range(len(areas)):
+        if parts[first] < 0:
+            part, waiting = max(parts) + 1, [first]
+            parts[first] = part
+            while waiting:
+                area = waiting.pop()
+                for other in range(len(areas)):
+                    if parts[other] < 0 and _gate(areas[area], areas[other]):
+                        parts[other] = part
+                        waiting.append(other)
+    return parts
 
 
 def walk_table(areas: list[Area]) -> bytes:

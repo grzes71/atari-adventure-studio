@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from .abi import VISIBLE_OPTIONS
 from .assets import object_tiles, render_map
 from .errors import ProjectError
-from .logic import connected
+from .logic import areas_apart
 from .model import SCREEN_COLUMNS, ZONE_ROWS, Project, Rule, contains
 from .rules import ITEM_VERBS, Game, Move, OutOfTime, State, Step
 
@@ -194,7 +194,7 @@ def warnings(project: Project, analysis: Analysis | None) -> list[ProjectError]:
                     if (name, spot.id, number) not in analysis.rules_run and not _wrong_verb(project, rule):
                         found.append(ProjectError(file, spot.id, f"reguła {number + 1} nigdy nie działa",
                                                   rule=number + 1))
-    return found + _static_warnings(project)
+    return found + _static_warnings(project, analysis.complete)
 
 
 def _wrong_verb(project: Project, rule: Rule) -> bool:
@@ -202,18 +202,23 @@ def _wrong_verb(project: Project, rule: Rule) -> bool:
     return bool(rule.item and rule.verb) and project.config.verbs.index(rule.verb) not in ITEM_VERBS
 
 
-def _static_warnings(project: Project) -> list[ProjectError]:
+def _static_warnings(project: Project, walked: bool = False) -> list[ProjectError]:
     use, give = (project.config.verbs[number] for number in ITEM_VERBS)
     used = Game(project).used_items
     found = [ProjectError("items.json", name, "przedmiot nie ma zastosowania w żadnej regule ani warunku")
              for name in project.items if name not in used]
+    panel = project.config.panel
+    if abs((panel.back & 14) - panel.text) < 4:
+        found.append(ProjectError("project.json", "panel", "jasność liter panelu jest zbyt bliska jasności tła"))
     for name, room in project.rooms.items():
         file = f"rooms/{name}.json"
         if _uses_cursor_color(project, name):
             found.append(ProjectError(file, "colors", "tło lub obiekt używa koloru 4, który jest też kolorem kursora"))
         if room.colors[4] & 0xFE == room.colors[0] & 0xFE:  # the lowest bit of a colour does not count
             found.append(ProjectError(file, "colors", "kolor 4 jest taki sam jak tło, więc kursora nie widać"))
-        if not connected(room.walk):
+        if room.colors[4] & 0xFE == panel.back & 0xFE:
+            found.append(ProjectError(file, "colors", "kolor 4 jest taki sam jak tło panelu, więc nie widać na nim kursora"))
+        if not walked and len(set(areas_apart(room.walk))) > 1:  # else the search has seen what is out of reach
             found.append(ProjectError(file, "walk", "strefy ruchu nie łączą się ze sobą; bohater może nie dojść do celu"))
         for spot in room.hotspots:
             for number, rule in enumerate(spot.rules, start=1):

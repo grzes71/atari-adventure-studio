@@ -329,3 +329,11 @@ def test_the_most_answers_and_items(mini):
     edit_json(mini / ITEMS, lambda d: d.update(r63={"name": "R63", "start": None}))
     messages = [problem.message for problem in find_problems(read_project(mini))]
     assert messages == ["65 przedmiotów; limit to 64", "13 odpowiedzi; limit to 12"]
+
+
+@pytest.mark.parametrize("panel", [{"text": 13}, {"text": 16}, {"back": 256}])
+def test_wrong_colours_of_the_panel(mini, panel):
+    edit_json(mini / CONFIG, lambda c: c.update(panel=panel))
+    with pytest.raises(ProjectError) as caught:
+        load_project(mini)
+    assert caught.value.file == CONFIG

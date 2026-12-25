@@ -186,6 +186,8 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
         "START_ROOM": rooms.index(config.start.room),
         "START_COLUMN": config.start.at[0],
         "START_ROW": config.start.at[1],
+        "PANEL_BACK": config.panel.back,
+        "PANEL_TEXT": config.panel.text,
     }
 
     charsets = {name: pack(charset) for name, charset in project.charsets.items()}
