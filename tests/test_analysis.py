@@ -294,3 +294,10 @@ def test_a_place_behind_a_river(good):
         {"verb": "Mów", "do": [{"goto_room": {"room": "sien", "at": [22, 16]}}]}))
     edit_json(good / ROOM, lambda r: r["hotspots"][2]["rules"].reverse())
     assert (HALL, "wieza") not in found(good)
+
+
+def test_a_script_that_walks_across_a_river(good):
+    edit_json(good / HALL, lambda r: r.update(walk=[[2, 14, 10, 17], [20, 14, 30, 17]]))
+    assert (HALL, "walk") not in found(good)
+    edit_json(good / HALL, lambda r: r.update(on_enter=[{"walk": [25, 15]}]))
+    assert (HALL, "walk") in found(good)

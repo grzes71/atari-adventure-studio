@@ -49,6 +49,7 @@ class Session:
         self._frame: Frame | None = None
         self._state: bytes | None = None
         self._frame_time = 1 / 50
+        self._choosing = 0  # the address of the engine's variable
         self._answer: int | None = None  # the row of the answer that the mouse has chosen
         self._pushed = False
 
@@ -69,6 +70,7 @@ class Session:
         self.project, self.emulator, self._frame, self._state = result.project, emulator, None, None
         self._frame_time = 1 / 50 if self.pal else 1 / 60
         self.keys.release_all()
+        self._choosing = result.labels["choosing"]
         self._answer = None
 
     @property
@@ -103,25 +105,27 @@ class Session:
         if self.emulator and not self.paused:
             self.emulator.poke(abi.STATE["CUR_X"], bytes([x, y]))
 
-    def click(self, y: int) -> None:
-        """Press the button; among the answers of a dialog, choose the one in this line of the picture."""
+    def click(self, y: int, again: bool = False) -> None:
+        """Press the button; among the answers of a dialog, choose the one in this line of the picture.
+
+        The second click of a double one (`again`) chooses nothing: the first may have changed the answers.
+        """
         if not self.emulator or self.paused:
             return
         rows = self._answer_rows()
         if rows is None:
-            self.keys.press("fire")
-            self.keys.release("fire")
-        elif (y - PANEL_TOP) // 8 in rows:
+            self.keys.click("fire")
+        elif not again and (y - PANEL_TOP) // 8 in rows:
             self._answer = (y - PANEL_TOP) // 8
 
     def _answer_rows(self) -> dict[int, bool] | None:
         """The panel's rows with answers and whether each is the marked one; None when there are none to choose."""
-        if self.emulator.peek(abi.STATE["MODE"])[0] != abi.MODE["DIALOG"]:
+        if not self.emulator.peek(self._choosing)[0]:
             return None
         panel = self.emulator.peek(abi.PANEL, PANEL_ROWS * SCREEN_COLUMNS)
         rows = {row: panel[row * SCREEN_COLUMNS :][:SCREEN_COLUMNS] for row in range(ANSWER_ROW, PANEL_ROWS)}
         found = {row: any(code & 0x80 for code in line) for row, line in rows.items() if any(line)}
-        return found if any(found.values()) else None
+        return found if any(found.values()) else None  # none in the node, or not marked yet
 
     def _choose(self) -> tuple[int, int, bool]:
         """The joystick for one frame on the way to the chosen answer; the game counts single pushes."""
@@ -135,8 +139,7 @@ class Session:
         marked = next(row for row, now in rows.items() if now)
         if marked == self._answer:
             self._answer = None
-            self.keys.press("fire")
-            self.keys.release("fire")
+            self.keys.click("fire")
             return self.keys.next_frame()
         self._pushed = True
         return 0, 1 if marked < self._answer else -1, False

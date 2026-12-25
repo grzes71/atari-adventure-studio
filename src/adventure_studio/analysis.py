@@ -30,6 +30,7 @@ class Analysis:
     rooms: set[str] = field(default_factory=set)
     rules_run: set[tuple[str, str, int]] = field(default_factory=set)
     crowded: set[tuple[str, str]] = field(default_factory=set)  # dialogs and nodes with too many answers at once
+    cut_off: set[str] = field(default_factory=set)  # rooms where a script cannot lead the hero to its place
 
 
 def analyse(project: Project, seconds: float = SECONDS, max_states: int = MAX_STATES) -> Analysis:
@@ -42,7 +43,7 @@ def analyse(project: Project, seconds: float = SECONDS, max_states: int = MAX_ST
             search(game, result, int(max_states * part))
         except OutOfTime:  # already at the start of the game
             pass
-    result.crowded = game.crowded
+    result.crowded, result.cut_off = game.crowded, game.cut_off
     return result
 
 
@@ -194,7 +195,7 @@ def warnings(project: Project, analysis: Analysis | None) -> list[ProjectError]:
                     if (name, spot.id, number) not in analysis.rules_run and not _wrong_verb(project, rule):
                         found.append(ProjectError(file, spot.id, f"reguła {number + 1} nigdy nie działa",
                                                   rule=number + 1))
-    return found + _static_warnings(project, analysis.complete)
+    return found + _static_warnings(project, analysis.cut_off if analysis.complete else None)
 
 
 def _wrong_verb(project: Project, rule: Rule) -> bool:
@@ -202,7 +203,8 @@ def _wrong_verb(project: Project, rule: Rule) -> bool:
     return bool(rule.item and rule.verb) and project.config.verbs.index(rule.verb) not in ITEM_VERBS
 
 
-def _static_warnings(project: Project, walked: bool = False) -> list[ProjectError]:
+def _static_warnings(project: Project, cut_off: set[str] | None = None) -> list[ProjectError]:
+    """`cut_off` comes from a complete search, which has itself seen what is out of reach for the player."""
     use, give = (project.config.verbs[number] for number in ITEM_VERBS)
     used = Game(project).used_items
     found = [ProjectError("items.json", name, "przedmiot nie ma zastosowania w żadnej regule ani warunku")
@@ -218,7 +220,7 @@ def _static_warnings(project: Project, walked: bool = False) -> list[ProjectErro
             found.append(ProjectError(file, "colors", "kolor 4 jest taki sam jak tło, więc kursora nie widać"))
         if room.colors[4] & 0xFE == panel.back & 0xFE:
             found.append(ProjectError(file, "colors", "kolor 4 jest taki sam jak tło panelu, więc nie widać na nim kursora"))
-        if not walked and len(set(areas_apart(room.walk))) > 1:  # else the search has seen what is out of reach
+        if name in cut_off if cut_off is not None else len(set(areas_apart(room.walk))) > 1:
             found.append(ProjectError(file, "walk", "strefy ruchu nie łączą się ze sobą; bohater może nie dojść do celu"))
         for spot in room.hotspots:
             for number, rule in enumerate(spot.rules, start=1):

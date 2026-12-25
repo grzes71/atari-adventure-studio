@@ -55,7 +55,8 @@ def shared_texts(project: Project) -> list[str]:
     texts += [item.name for item in project.items.values()]
     texts += [item.look for item in project.items.values() if item.look and not item.look.startswith("@")]
     if len(texts) > MAX_SHARED_TEXTS:
-        raise ProjectError("texts.json", "shared", f"{len(texts)} wspólnych tekstów; limit to {MAX_SHARED_TEXTS}")
+        raise ProjectError("texts.json", "shared", f"{len(texts)} wspólnych tekstów, razem z nazwami i opisami przedmiotów; "
+                           f"limit to {MAX_SHARED_TEXTS}")
     return texts
 
 

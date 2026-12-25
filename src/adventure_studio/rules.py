@@ -108,6 +108,7 @@ class Game:
         self.item_verbs = {config.verbs[number] for number in ITEM_VERBS}
         self.deadline: float | None = None  # by time.monotonic(); then a script raises OutOfTime
         self._work = 0
+        self.cut_off: set[str] = set()  # rooms where a script leads the hero to a place without a way to it
         self.crowded: set[tuple[str, str]] = set()  # dialogs and nodes seen with more answers than can be shown
         self._vars = {name: number for number, name in enumerate(config.vars)}
         self._items = {name: number for number, name in enumerate(project.items)}
@@ -209,6 +210,9 @@ class Game:
         request = None
         if kind == "goto_room":
             request = _Goto(value.room, self.part(value.room, value.at))
+        elif kind == "walk":
+            if self.part(state.room, value) != state.part:
+                self.cut_off.add(state.room)
         elif kind == "end_game":
             request = _End(value)
         elif kind in ("set_flag", "clear_flag"):

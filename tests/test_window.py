@@ -509,3 +509,51 @@ def test_the_mouse_chooses_an_answer(window, mini):
     point(window, 80, 144 + 4 * 8 + 4)
     advance_until(window, lambda state: state.mode == "IDLE", limit=60)
     assert window.session.state.vars["licznik"] == 3
+
+
+@pytest.fixture
+def two_questions(window, mini):
+    """The game waits for an answer to the first of two questions, each with three answers."""
+    first = [{"text": f"Nr {number}.", "do": [{"set_var": ["licznik", number]}, {"wait": 100}], "next": "b"}
+             for number in (1, 2, 3)]
+    second = [{"text": f"B {number}.", "do": [{"set_var": ["licznik", 10 + number]}]} for number in (1, 2, 3)]
+    edit_json(mini / "dialogs/rozmowa.json", lambda d: d.update(
+        start="a", nodes={"a": {"text": "Raz.", "options": first}, "b": {"text": "Dwa.", "options": second}}))
+    edit_json(mini / ROOM, lambda r: r.update(on_enter=[{"dialog": "rozmowa"}]))
+    window.restart(None)
+    window.clock.stop()
+    advance_until(window, lambda state: state.mode == "DIALOG")
+    advance(window, 10)
+    return window
+
+
+@pytest.mark.parametrize("later", [10, 11, 12, 13])  # the pushes of the joystick meet the new answers differently
+def test_a_click_while_an_answer_is_carried_out(two_questions, later):
+    point(two_questions, 80, 144 + 2 * 8 + 4)
+    advance(two_questions, later)
+    assert two_questions.session.state.vars["licznik"] == 1
+    point(two_questions, 80, 144 + 4 * 8 + 4)
+    advance(two_questions, 250)
+    assert two_questions.session.state.mode == "DIALOG" and two_questions.session.state.vars["licznik"] == 1
+    point(two_questions, 80, 144 + 4 * 8 + 4)
+    advance_until(two_questions, lambda state: state.mode == "IDLE", limit=60)
+    assert two_questions.session.state.vars["licznik"] == 13
+
+
+def test_the_second_click_of_a_double_one_is_no_answer(two_questions):
+    where = on_screen(two_questions, 80, 144 + 2 * 8 + 4)
+    QApplication.sendEvent(two_questions.screen, QMouseEvent(
+        QEvent.MouseButtonDblClick, QPointF(where), QPointF(where), Qt.LeftButton, Qt.LeftButton, Qt.NoModifier))
+    advance(two_questions, 20)
+    assert two_questions.session.state.vars["licznik"] == 0
+    point(two_questions, 80, 144 + 2 * 8 + 4)
+    advance(two_questions, 10)
+    assert two_questions.session.state.vars["licznik"] == 1
+
+
+def test_a_click_with_the_button_held_on_the_keyboard(window):
+    QTest.keyPress(window.screen, Qt.Key_Space)
+    advance(window, 10)
+    point(window, *hotspot_center(window, "drzwi"))
+    advance(window, 5)
+    assert window.session.state.mode == "WALKING"

@@ -43,7 +43,7 @@ Idź  Mów   Patrz    Popchnij   Otwórz
 Daj  Użyj  Podnieś  Pociągnij  Zamknij
 ```
 
-„Idź” jest wybrane samo na początku i po każdym poleceniu: prowadzi bohatera i przenosi do innych lokacji. „Mów” zaczyna rozmowy. Kliknięcie przedmiotu z ekwipunku przy „Idź” wybiera „Użyj”. Gra może mieć 64 przedmioty. Gdy bohater niesie ich więcej niż 12, ostatnie pole ekwipunku („Dalej >”) pokazuje następne.
+„Idź” jest wybrane samo na początku i po każdym poleceniu: prowadzi bohatera i przenosi do innych lokacji. „Mów” zaczyna rozmowy. Kliknięcie przedmiotu z ekwipunku przy „Idź” wybiera „Użyj”. Gra może mieć 64 przedmioty (z własnymi opisami trochę mniej, bo nazwy, opisy i teksty wspólne mają razem limit 127). Gdy bohater niesie ich więcej niż 12, ostatnie pole ekwipunku („Dalej >”) pokazuje następne.
 
 ## Edytor
 

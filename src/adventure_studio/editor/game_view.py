@@ -364,7 +364,7 @@ class CheckPage(Page):
         self.steps.itemDoubleClicked.connect(self._open)
         self.more = QPushButton("Sprawdzaj dłużej")
         self.more.clicked.connect(self.longer)
-        hint = QLabel("Sprawdzanie zna tylko reguły gry: zakłada, że bohater dojdzie do każdego hotspotu. "
+        hint = QLabel("Sprawdzanie zna tylko reguły gry: nie sprawdza zręczności gracza ani wyglądu lokacji. "
                       "Dwuklik na kroku otwiera reguły.", wordWrap=True)
         layout = QVBoxLayout(self)
         layout.addWidget(self.summary)

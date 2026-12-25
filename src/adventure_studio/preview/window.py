@@ -85,15 +85,15 @@ class Screen(QWidget):
         self._point(event, event.button() == Qt.LeftButton)
 
     def mouseDoubleClickEvent(self, event) -> None:  # Qt sends it in place of the second press
-        self.mousePressEvent(event)
+        self._point(event, event.button() == Qt.LeftButton, again=True)
 
-    def _point(self, event, click: bool = False) -> None:
+    def _point(self, event, click: bool = False, again: bool = False) -> None:
         place = self.game_point(event.position().toPoint())
         if place:
             try:
                 self.session.point(*place)
                 if click:
-                    self.session.click(place[1])
+                    self.session.click(place[1], again)
             except EmulatorError:
                 pass  # the next frame reports it
 
