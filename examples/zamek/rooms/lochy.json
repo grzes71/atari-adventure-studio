@@ -22,7 +22,7 @@
       "name": "Sala",
       "rect": [2, 8, 7, 13],
       "stand": [5, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Schody w górę, do światła."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "sala", "at": [36, 14]}}]}
@@ -33,7 +33,7 @@
       "name": "Kości",
       "rect": [10, 12, 13, 13],
       "stand": [11, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Ten też szukał korony. Nie miał świecy."}]}]
     },
     {
@@ -41,7 +41,7 @@
       "name": "Wrota",
       "rect": [19, 8, 26, 13],
       "stand": [22, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {
           "verb": "Patrz",
@@ -67,7 +67,7 @@
       "name": "Cela",
       "rect": [32, 8, 37, 13],
       "stand": [34, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Otwarta cela. Ktoś w niej wzdycha."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "cela", "at": [5, 14]}}]}

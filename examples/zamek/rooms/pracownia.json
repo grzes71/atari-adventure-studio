@@ -11,7 +11,7 @@
       "name": "Biblioteka",
       "rect": [2, 8, 7, 13],
       "stand": [5, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Przejście do biblioteki."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "biblioteka", "at": [33, 14]}}]}
@@ -53,7 +53,7 @@
       "name": "Alembik",
       "rect": [12, 7, 23, 13],
       "stand": [17, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Coś kapie. Lepiej nie pytać co."}]},
         {"verb": "Użyj", "do": [{"say": "Wolę zachować brwi."}]}
@@ -64,7 +64,7 @@
       "name": "Piec",
       "rect": [28, 6, 37, 13],
       "stand": [32, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Piec huczy. Gorąco tu jak w lipcu."}]}]
     }
   ]

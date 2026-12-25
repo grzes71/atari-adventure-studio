@@ -22,7 +22,7 @@
       "name": "Sala",
       "rect": [2, 8, 7, 13],
       "stand": [5, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Wyjście do wielkiej sali."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "sala", "at": [24, 14]}}]}
@@ -33,7 +33,7 @@
       "name": "Mapa",
       "rect": [3, 2, 7, 5],
       "stand": [5, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Plan zamku. Za regałem jest jeszcze jeden pokój."}]}]
     },
     {
@@ -41,7 +41,7 @@
       "name": "Księga",
       "rect": [21, 9, 26, 13],
       "stand": [23, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {
           "verb": "Patrz",
@@ -58,7 +58,7 @@
       "name": "Regał",
       "rect": [30, 8, 37, 13],
       "stand": [33, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "if": [{"flag": "regal_otwarty"}], "do": [{"say": "Za regałem jest przejście."}]},
         {"verb": "Patrz", "do": [{"say": "Ten regał stoi krzywo. Jakby na zawiasach."}]},

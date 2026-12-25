@@ -11,7 +11,7 @@
       "name": "Komnata",
       "rect": [2, 8, 7, 13],
       "stand": [5, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Schody do komnaty."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "sypialnia", "at": [34, 14]}}]}
@@ -53,7 +53,7 @@
       "name": "Flaga",
       "rect": [20, 2, 26, 10],
       "stand": [22, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Flaga z herbem. Wiatr nią szarpie."}]}]
     }
   ]

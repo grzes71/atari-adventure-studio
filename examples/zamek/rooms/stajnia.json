@@ -18,7 +18,7 @@
       "name": "Dziedziniec",
       "rect": [2, 8, 7, 13],
       "stand": [5, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Wyjście na dziedziniec."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "dziedziniec", "at": [5, 14]}}]}
@@ -80,7 +80,7 @@
       "name": "Koryto",
       "rect": [13, 12, 19, 13],
       "stand": [16, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Puste. Biedna koza."}]}]
     },
     {
@@ -88,7 +88,7 @@
       "name": "Siano",
       "rect": [33, 11, 39, 13],
       "stand": [35, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [{"verb": "Patrz", "do": [{"say": "Siano. Igły nie szukam."}]}]
     }
   ]

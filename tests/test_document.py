@@ -392,3 +392,66 @@ def test_an_old_game_can_be_edited_and_saved(mini):
     document.save()
     saved = load_project(mini)
     assert saved.config.verbs[:3] == ["Chodź", "Mów", "Użyj"] and set(saved.texts.defaults) == set(saved.config.verbs)
+
+
+# --- animations ----------------------------------------------------------------
+
+
+@pytest.fixture
+def animated(mini):
+    """The hero's file has a copy, "kot", with the same names; both are used everywhere."""
+    (mini / "sprites/kot.sprite.json").write_bytes((mini / "sprites/bohater.sprite.json").read_bytes())
+    play = [{"anim": {"actor": 0, "anim": "walk-right"}}, {"anim": {"actor": 1, "anim": "walk-right"}}]
+    edit_json(mini / ROOM, lambda r: r.update(
+        npcs=[{"actor": 1, "sprite": "kot", "anim": "walk-right", "at": [20, 15]}],
+        on_enter=[{"if": [{"flag": "otwarte"}], "then": play}]))
+    edit_json(mini / "dialogs/rozmowa.json", lambda d: d["nodes"][d["start"]].update(
+        options=[{"text": "Hej.", "do": play}]))
+    return Document(mini)
+
+
+def played(document) -> list[str]:
+    dialog = document.project.dialogs["rozmowa"]
+    scripts = document.project.rooms["pokoj"].on_enter[0].then, dialog.nodes[dialog.start].options[0].actions
+    return [action.anim.anim for script in scripts for action in script]
+
+
+@pytest.mark.parametrize("sprite, hero, npc, names", [
+    ("bohater", "idzie", "walk-right", ["idzie", "walk-right"] * 2),
+    ("kot", "walk-right", "idzie", ["walk-right", "idzie"] * 2)])
+def test_renaming_an_animation(animated, sprite, hero, npc, names):
+    before = animated.project
+    animated.rename_animation(sprite, "walk-right", "idzie")
+    project = animated.project
+    assert "idzie" in project.sprites[sprite] and "walk-right" not in project.sprites[sprite]
+    assert (project.config.hero.walk, project.rooms["pokoj"].npcs[0].anim, played(animated)) == (hero, npc, names)
+    assert animated.problems() == []
+    animated.undo()
+    assert animated.project == before
+
+
+def test_deleting_an_animation(animated):
+    with pytest.raises(ProjectError, match="rooms/pokoj.json.*dialogs/rozmowa.json"):
+        animated.delete_animation("kot", "walk-right")
+    with pytest.raises(ProjectError, match="project.json"):
+        animated.delete_animation("bohater", "walk-right")
+    animated.delete_animation("kot", "fall")
+    assert "fall" not in animated.project.sprites["kot"] and "fall" in animated.project.sprites["bohater"]
+
+
+def test_another_sprite_file_for_the_hero(animated):
+    animated.set_hero(up="fall", down="jump-right")
+    assert animated.project.config.hero.walks == ["walk-right", "fall", "jump-right"]
+    animated.delete_animation("kot", "fall")
+    animated.set_hero(sprite="kot")
+    assert animated.project.config.hero.walks == ["walk-right", "jump-right"]
+    animated.set_hero(down=None)
+    assert "down" not in animated.project.config.hero.model_fields_set
+
+
+@pytest.mark.parametrize("name", ["anim", "npcs"])
+def test_things_named_like_fields_are_no_animations(animated, name):
+    animated.create("items", name, Item(name="But", start=None))
+    animated.rename_node("rozmowa", animated.project.dialogs["rozmowa"].start, name)
+    animated.rename_animation("bohater", "walk-right", "idzie")
+    assert played(animated) == ["idzie", "walk-right"] * 2

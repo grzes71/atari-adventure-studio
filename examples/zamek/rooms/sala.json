@@ -22,7 +22,7 @@
       "name": "Dziedziniec",
       "rect": [1, 8, 5, 13],
       "stand": [4, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Drzwi na dziedziniec."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "dziedziniec", "at": [19, 14]}}]}
@@ -33,7 +33,7 @@
       "name": "Kaplica",
       "rect": [7, 8, 12, 13],
       "stand": [10, 14],
-      "facing": "left",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Drzwi do kaplicy."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "kaplica", "at": [5, 14]}}]}
@@ -44,7 +44,7 @@
       "name": "Tron",
       "rect": [14, 8, 20, 13],
       "stand": [17, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Pusty tron. Królowa nie zejdzie bez korony."}]},
         {"verb": "Użyj", "do": [{"say": "Lepiej nie. Jeszcze ktoś zobaczy."}]}
@@ -55,7 +55,7 @@
       "name": "Biblioteka",
       "rect": [22, 8, 26, 13],
       "stand": [24, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Drzwi do biblioteki."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "biblioteka", "at": [5, 14]}}]}
@@ -66,7 +66,7 @@
       "name": "Komnata",
       "rect": [28, 8, 32, 13],
       "stand": [30, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Schody do komnaty królowej."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "sypialnia", "at": [5, 14]}}]}
@@ -77,7 +77,7 @@
       "name": "Loch",
       "rect": [34, 8, 38, 13],
       "stand": [36, 14],
-      "facing": "right",
+      "facing": "up",
       "rules": [
         {
           "verb": "Patrz",

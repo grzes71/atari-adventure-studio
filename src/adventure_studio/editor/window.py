@@ -23,6 +23,7 @@ from ..preview.session import Session
 from ..preview.watcher import Watcher
 from ..preview.wheel import ignore_wheel
 from ..preview.window import PreviewWindow
+from ..sprite_edit import new_file
 from .analyst import Analyst
 from .background import Background
 from .canvas import RoomCanvas
@@ -77,10 +78,11 @@ class EditorWindow(QMainWindow):
         self.room_tabs.addTab(self.room_view, "Ekran")
         self.room_tabs.addTab(self.rules_view, "Reguły")
         self.views.addWidget(self.room_tabs)
-        self.prefab_view, self.charset_view, self.sprite_view = PrefabView(), CharsetView(), SpriteView()
+        self.prefab_view, self.charset_view, self.sprite_view = PrefabView(), CharsetView(), SpriteView(
+            lambda title, name: self.ask_name(title, name))
         self.prefab_view.edited.connect(self.apply)
         self.prefab_view.hovered.connect(lambda x, y: self.place_label.setText(f"kolumna {x}, wiersz {y}"))
-        self.sprite_view.edited.connect(self.apply)
+        self.sprite_view.act.connect(lambda change: self.attempt(change, self.document))
         self.game_view = GameView()
         self.game_view.check.longer.connect(self.check_longer)
         self.game_view.check.opened.connect(self._open_step)
@@ -185,10 +187,11 @@ class EditorWindow(QMainWindow):
         self.new_dialog_action = self._action("Nowy dialog…", self.new_dialog)
         self.new_sound_action = self._action("Nowy dźwięk…", self.new_sound)
         self.new_prefab_action = self._action("Nowy prefab…", self.new_prefab)
+        self.new_sprite_action = self._action("Nowy sprite…", self.new_sprite)
         self.add_charset_action = self._action("Dodaj zestaw znaków…", lambda: self.add_files("charsets"))
-        self.add_sprites_action = self._action("Dodaj sprite'y…", lambda: self.add_files("sprites"))
+        self.add_sprites_action = self._action("Dodaj sprite'y z pliku…", lambda: self.add_files("sprites"))
         new = [self.new_room_action, self.new_dialog_action, self.new_sound_action, self.new_prefab_action,
-               self.add_charset_action, self.add_sprites_action]
+               self.new_sprite_action, self.add_charset_action, self.add_sprites_action]
         self.duplicate_action = self._action("Duplikuj…", self.duplicate)
         self.rename_action = self._action("Zmień nazwę…", self.rename, "F2")
         self.delete_action = self._action("Usuń…", self.delete)
@@ -377,7 +380,7 @@ class EditorWindow(QMainWindow):
             self.game_view.load(self.document, name)
             self.views.setCurrentWidget(self.game_view)
         elif kind == "sprites":
-            self.sprite_view.load(project, name)
+            self.sprite_view.load(self.document, name)
             self.views.setCurrentWidget(self.sprite_view)
         else:
             self.views.setCurrentWidget(self.empty)
@@ -482,6 +485,11 @@ class EditorWindow(QMainWindow):
         name = self.ask_name("Nowy dźwięk", unique("dzwiek", self.document.project.sounds))
         if name is not None:
             self.create("sounds", name, new_content("sounds"))
+
+    def new_sprite(self) -> None:
+        name = self.ask_name("Nowy sprite", unique("postac", self.document.project.sprites))
+        if name is not None:
+            self.create("sprites", name, new_file())
 
     def new_prefab(self) -> None:
         project = self.document.project

@@ -250,6 +250,7 @@ negative
 ; animation for good, or plays a one-shot animation and returns to the old one.
 .proc do_anim
         jsr refresh_objects
+        jsr turn                ; the hero comes back to this one
         jsr fetch
         sta actor
         jsr fetch
@@ -369,9 +370,7 @@ done    rts
         jsr hotspot_ptr
         ldy #6
         lda (ptr),y
-        sta FACING
-        lda #1
-        sta actor_dirty
+        jsr face
 
 arrived lda spot
         jsr hotspot_ptr

@@ -14,6 +14,7 @@ actor_timer  :ACTORS dta 0
 actor_x      :ACTORS dta 0      ; the hero's copy of HERO_X and HERO_Y
 actor_y      :ACTORS dta 0
 actor_loops  :ACTORS dta 0      ; counts finished cycles
+hero_turn    dta NONE           ; the walk to show from the next frame on
 
         .align $100
 mirror  :256 dta [[#&1]<<7]|[[#&2]<<5]|[[#&4]<<3]|[[#&8]<<1]|[[#&16]>>1]|[[#&32]>>3]|[[#&64]>>5]|[[#&128]>>7]
@@ -45,6 +46,8 @@ mirror  :256 dta [[#&1]<<7]|[[#&2]<<5]|[[#&4]<<3]|[[#&8]<<1]|[[#&16]>>1]|[[#&32]
         jsr set_animation
         lda #0                  ; the hero stands still
         sta actor_moving
+        lda #NONE
+        sta hero_turn
 
         ldy #ROOM_NPCS
         jsr room_ptr
@@ -164,6 +167,7 @@ two_planes dta 0,2,2
 
 ; Advances and draws the actors; called once a frame.
 .proc draw_actors
+        jsr turn
         lda HERO_X
         cmp actor_x
         bne moved
@@ -234,7 +238,13 @@ done    rts
         bne @+
         lda FACING
         bne @+
-        iny
+        lda actor_anim          ; walks up and down have no other side
+        beq mirrors
+        cmp #HERO_UP
+        beq @+
+        cmp #HERO_DOWN
+        beq @+
+mirrors iny
 @       sty mirrored
         lda actor_y,x
         sec
@@ -434,14 +444,24 @@ go      jsr cell_to_pixels
         rol                     ; right when the target is greater
         sta FACING
 step    ldy #0
+        sty way                 ; to the side as long as X changes
         lda to_x
         cmp HERO_X
-        beq vertical
+        beq straight
         iny
         bcs right
         dec HERO_X
         jmp vertical
 right   inc HERO_X
+        jmp vertical
+straight
+        lda to_y
+        cmp HERO_Y
+        lda #HERO_UP
+        scc:lda #HERO_DOWN
+        cmp #NONE
+        beq vertical
+        sta way
 vertical
         lda to_y
         cmp HERO_Y
@@ -453,6 +473,8 @@ vertical
 down    inc HERO_Y
 @       tya
         beq arrived
+        lda way
+        sta hero_turn
         lda #1
         sta actor_moving
         jsr tick
@@ -468,6 +490,50 @@ goal_area dta 0
 next_area dta 0
 to_x      dta 0
 to_y      dta 0
+way       dta 0                 ; the walk to show
+.endp
+
+; Shows the walk chosen by walk_to or face, from its first frame when it is
+; another one. draw_actors does it before the beam reaches the hero, so that he
+; does not vanish for a frame.
+.proc turn
+        lda hero_turn
+        ldx #NONE
+        stx hero_turn
+        cmp #NONE
+        beq done
+        cmp actor_anim
+        beq done
+        ldx actor_moving
+        stx moving
+        ldx #0
+        jsr change_animation
+        lda moving
+        sta actor_moving
+done    rts
+moving  dta 0
+.endp
+
+; The hero stands and looks: A = 0 left, 1 right, 2 up, 3 down.
+.proc face
+        cmp #2
+        bcs away
+        sta FACING
+        lda #0
+        beq set
+away    beq up
+        lda #HERO_DOWN
+        jmp @+
+up      lda #HERO_UP
+@       cmp #NONE
+        beq done                ; he has no such walk
+set     sta hero_turn
+        lda #0
+        sta actor_moving
+        sta actor_frame
+        lda #1
+        sta actor_dirty
+done    rts
 .endp
 
 ; X = column, Y = row -> A = the first area with this cell, C = none.

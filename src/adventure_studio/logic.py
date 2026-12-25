@@ -74,10 +74,13 @@ def used_sounds(project: Project) -> list[str]:
     return sorted({action.sound for script in scripts for action in walk_actions(script) if action.sound})
 
 
+FACING = ["left", "right", "up", "down"]  # numbers in the engine
+
+
 def used_animations(project: Project) -> list[tuple[str, str]]:
     """(sprite file, animation) pairs in the game; the hero's walk is number 0."""
     hero = project.config.hero
-    used = [(hero.sprite, hero.walk)]
+    used = [(hero.sprite, name) for name in hero.walks]
     for name, room in project.rooms.items():
         sprites = {0: hero.sprite} | {npc.actor: npc.sprite for npc in room.npcs}
         used += [(npc.sprite, npc.anim) for npc in room.npcs]
@@ -322,7 +325,7 @@ class RoomCompiler:
                 rules += bytes([verb, item]) + _word(self.conditions(rule.conditions))
                 rules += _word(self.script(rule.actions))
             name = self.text(spot.name, single=True, owner=spot.id)
-            out += bytes([*spot.rect, *spot.stand, int(spot.facing == "right"), name])
+            out += bytes([*spot.rect, *spot.stand, FACING.index(spot.facing), name])
             out += _word(self.conditions(spot.conditions))
             out += _word(self.place(rules + b"\xff") if rules else 0)
         return self.place(out)
