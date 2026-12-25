@@ -9,10 +9,11 @@ from PySide6.QtWidgets import (
     QFormLayout, QGridLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget,
 )
 
+from ..errors import ProjectError
 from ..model import MAX_STATES, ObjectState, Project, Room
 from .images import prefab_icon
 from .layers import LAYERS, Changes, usable_prefabs
-from .widgets import BAD_FIELD, Choice, ColorButton, ConditionList, describe
+from .widgets import BAD_FIELD, Ask, Choice, ColorButton, ConditionList, NewName, describe, line_length
 
 HIDDEN = "(ukryty)"
 FACING = {"left": "w lewo", "right": "w prawo"}
@@ -52,17 +53,19 @@ class PrefabList(QListWidget):
 
 
 class LayerForm(QWidget):
-    """Shows one item of a layer; `edited` carries what was done, the new files and the undo merge key."""
+    """Shows one item of a layer; `edited` carries what was done, the new files, the undo merge key
+    and a name to add to the project together with its first use, or None."""
 
     layer = ""
     hint = ""
-    edited = Signal(str, object, str)
+    edited = Signal(str, object, str, object)
     refused = Signal(str)
     place = Signal(object, int, int)  # let the user click where to add: function, width, height
     order_text = ("Wyżej", "Niżej")
 
-    def __init__(self):
+    def __init__(self, ask: Ask | None = None):
         super().__init__()
+        self.ask = ask
         self.project: Project | None = None
         self.room = ""
         self.index: int | None = None
@@ -101,11 +104,11 @@ class LayerForm(QWidget):
 
     # --- helpers for the fields ----------------------------------------------
 
-    def change(self, label: str, change: Callable[[], Changes], merge: str = "") -> None:
-        self.edited.emit(label, change(), merge)
+    def change(self, label: str, change: Callable[[], Changes], merge: str = "", new: NewName | None = None) -> None:
+        self.edited.emit(label, change(), merge, new)
 
-    def set_fields(self, label: str, merge: str = "", **fields) -> None:
-        self.change(label, lambda: LAYERS[self.layer].replace(self.project, self.room, self.index, **fields), merge)
+    def set_fields(self, label: str, merge: str = "", new: NewName | None = None, **fields) -> None:
+        self.change(label, lambda: LAYERS[self.layer].replace(self.project, self.room, self.index, **fields), merge, new)
 
     def button(self, text: str, slot) -> QPushButton:
         button = QPushButton(text)
@@ -239,10 +242,10 @@ class ObjectForm(LayerForm):
         self.prefab.chosen.connect(
             lambda name: self._set_state("zmiana prefabu stanu", prefab=None if name == HIDDEN else name))
         self.fields.addRow("Prefab stanu", self.prefab)
-        self.conditions = ConditionList()
+        self.conditions = ConditionList(self.ask)
         self.conditions.edited.connect(
             lambda: self._set_state("zmiana warunków", f"state-if-{self.index}-{self.states.currentRow()}",
-                                    conditions=self.conditions.value))
+                                    self.conditions.new, conditions=self.conditions.value))
         self.fields.addRow("Gdy", self.conditions)
         self.fields.addRow(self.button("Usuń obiekt", lambda: self.delete_requested.emit()))
         self._object = None
@@ -270,16 +273,17 @@ class ObjectForm(LayerForm):
         self.conditions.show_value(state.conditions, self.project)
         self.state_shown.emit(item.id, row)
 
-    def _set_states(self, label: str, states: list[ObjectState], merge: str = "") -> None:
+    def _set_states(self, label: str, states: list[ObjectState], merge: str = "",
+                    new: NewName | None = None) -> None:
         layer, item = LAYERS["objects"], self.current_item()
         at = layer.fit(self.project, self.room, states, item.at)
-        self.set_fields(label, merge, states=states, at=at)
+        self.set_fields(label, merge, new, states=states, at=at)
 
-    def _set_state(self, label: str, merge: str = "", **fields) -> None:
+    def _set_state(self, label: str, merge: str = "", new: NewName | None = None, **fields) -> None:
         states = list(self.current_item().states)
         row = self.states.currentRow()
         states[row] = states[row].model_copy(update=fields)
-        self._set_states(label, states, merge)
+        self._set_states(label, states, merge, new)
 
     def _add_state(self) -> None:
         """A new state goes first: the last one is usually the one without conditions."""
@@ -309,7 +313,7 @@ class HotspotForm(LayerForm):
 
     def build_fields(self) -> None:
         self.id = self.text_field("id", "Identyfikator", self.check_id)
-        self.name = self.text_field("name", "Nazwa", lambda text: "" if text.strip() else "Podaj nazwę")
+        self.name = self.text_field("name", "Nazwa", self.check_name)
         self.area, self.stand = QLabel(), QLabel()
         self.fields.addRow("Obszar", self.area)
         self.fields.addRow("Punkt dojścia", self.stand)
@@ -317,13 +321,26 @@ class HotspotForm(LayerForm):
         self.facing.chosen.connect(
             lambda text: self.set_fields("zmiana kierunku", facing=next(k for k, v in FACING.items() if v == text)))
         self.fields.addRow("Bohater patrzy", self.facing)
-        self.conditions = ConditionList()
+        self.conditions = ConditionList(self.ask)
         self.conditions.edited.connect(
-            lambda: self.set_fields("zmiana warunków", f"spot-if-{self.index}", conditions=self.conditions.value))
+            lambda: self.set_fields("zmiana warunków", f"spot-if-{self.index}", self.conditions.new,
+                                    conditions=self.conditions.value))
         self.fields.addRow("Działa, gdy", self.conditions)
         self.rules = self.button("", lambda: self.rules_requested.emit())
         self.fields.addRow("Reguły", self.rules)
         self.order_buttons()
+
+    def check_name(self, text: str) -> str:
+        if not text.strip():
+            return "Podaj nazwę"
+        shared = self.project.texts.shared
+        if text.startswith("@") and text[1:] not in shared:
+            return f"Brak tekstu wspólnego {text[1:]}"
+        try:
+            line_length(shared[text[1:]] if text.startswith("@") else text)
+        except ProjectError as error:
+            return error.message
+        return ""
 
     def show_item(self, item) -> None:
         self.show_text(self.id, item.id)

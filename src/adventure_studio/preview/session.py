@@ -8,11 +8,12 @@ from .. import abi
 from ..builder import build
 from ..emulator import Emulator, EmulatorError, Frame
 from ..game_state import INVENTORY_NAME, GameState, flag_poke, item_poke, var_poke
-from ..model import Project
+from ..model import SCREEN_COLUMNS, Project
 from .keys import Keys
 
 
 BOOT_LIMIT = 600
+PANEL_TOP, PANEL_ROWS, ANSWER_ROW = 144, 6, 2  # the first line of the panel; its first row with answers
 
 
 def _skip_boot(emulator: Emulator) -> None:
@@ -48,6 +49,8 @@ class Session:
         self._frame: Frame | None = None
         self._state: bytes | None = None
         self._frame_time = 1 / 50
+        self._answer: int | None = None  # the row of the answer that the mouse has chosen
+        self._pushed = False
 
     def restart(self, room: str | None = None, keep: GameState | None = None) -> None:
         """Build and start the game, in `room` if given, with the flags, variables and items of `keep`.
@@ -66,6 +69,7 @@ class Session:
         self.project, self.emulator, self._frame, self._state = result.project, emulator, None, None
         self._frame_time = 1 / 50 if self.pal else 1 / 60
         self.keys.release_all()
+        self._answer = None
 
     @property
     def frame_time(self) -> float:
@@ -92,11 +96,56 @@ class Session:
     def move_item(self, name: str, place: str | None) -> None:
         self.emulator.poke(*item_poke(self.project, name, place))
 
+    # --- the mouse ---------------------------------------------------------------
+
+    def point(self, x: int, y: int) -> None:
+        """Put the game's cursor here."""
+        if self.emulator and not self.paused:
+            self.emulator.poke(abi.STATE["CUR_X"], bytes([x, y]))
+
+    def click(self, y: int) -> None:
+        """Press the button; among the answers of a dialog, choose the one in this line of the picture."""
+        if not self.emulator or self.paused:
+            return
+        rows = self._answer_rows()
+        if rows is None:
+            self.keys.press("fire")
+            self.keys.release("fire")
+        elif (y - PANEL_TOP) // 8 in rows:
+            self._answer = (y - PANEL_TOP) // 8
+
+    def _answer_rows(self) -> dict[int, bool] | None:
+        """The panel's rows with answers and whether each is the marked one; None when there are none to choose."""
+        if self.emulator.peek(abi.STATE["MODE"])[0] != abi.MODE["DIALOG"]:
+            return None
+        panel = self.emulator.peek(abi.PANEL, PANEL_ROWS * SCREEN_COLUMNS)
+        rows = {row: panel[row * SCREEN_COLUMNS :][:SCREEN_COLUMNS] for row in range(ANSWER_ROW, PANEL_ROWS)}
+        found = {row: any(code & 0x80 for code in line) for row, line in rows.items() if any(line)}
+        return found if any(found.values()) else None
+
+    def _choose(self) -> tuple[int, int, bool]:
+        """The joystick for one frame on the way to the chosen answer; the game counts single pushes."""
+        rows = self._answer_rows()
+        if rows is None or self._answer not in rows:
+            self._answer = None
+            return 0, 0, False
+        if self._pushed:
+            self._pushed = False
+            return 0, 0, False
+        marked = next(row for row, now in rows.items() if now)
+        if marked == self._answer:
+            self._answer = None
+            self.keys.press("fire")
+            self.keys.release("fire")
+            return self.keys.next_frame()
+        self._pushed = True
+        return 0, 1 if marked < self._answer else -1, False
+
     def step(self) -> Frame:
         if self.emulator is None:
             raise EmulatorError("Gra nie działa")
         if self._frame is None or not self.paused:
-            self._frame = self.emulator.step(*self.keys.next_frame())
+            self._frame = self.emulator.step(*(self.keys.next_frame() if self._answer is None else self._choose()))
             self._state = self._frame.state
         return self._frame
 

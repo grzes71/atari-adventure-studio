@@ -12,7 +12,7 @@ Program do tworzenia przygodówek point-and-click dla 8-bitowych komputerów Ata
 **Z Pythonem.** Potrzebny jest 64-bitowy Python 3.11 lub nowszy. Na stronie [najnowszego wydania](https://github.com/grzes71/atari-adventure-studio/releases/latest) jest gotowe polecenie dla każdego systemu, na przykład dla Windows:
 
 ```
-pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.1.1/atari_adventure_studio-1.1.1-py3-none-win_amd64.whl
+pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.2.0/atari_adventure_studio-1.2.0-py3-none-win_amd64.whl
 ```
 
 Pakiet dla Linuksa kończy się na `linux_x86_64.whl`. Aktualizuje się tak samo, adresem nowszego wydania. Program uruchamia polecenie:
@@ -78,6 +78,7 @@ Sprawdzanie zna reguły gry i wie, że bohater nie przejdzie między strefami ru
 ![Okno podglądu](docs/images/podglad.png)
 
 - Strzałki lub WSAD to joystick, a spacja lub Enter to przycisk.
+- Można też grać myszą: wskazuje się i klika wprost na obrazie, także odpowiedzi w rozmowie. To ułatwienie samego podglądu; na Atari gra się joystickiem.
 - Przycisk „Dźwięk” (M) wycisza grę.
 - Po zapisaniu pliku projektu gra wczytuje się od nowa w tej samej lokacji, z tymi samymi flagami, zmiennymi i przedmiotami. Błąd w pliku nie przerywa gry.
 - Panel „Stan gry” pokazuje stan i pozwala go zmienić. Obiekty w lokacji i ekwipunek na ekranie gry uwzględnią zmianę po „Wczytaj ze stanem” (F6).

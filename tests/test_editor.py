@@ -632,3 +632,50 @@ def test_changing_the_number_of_an_npc_changes_its_animations(window, mini):
     assert anims(room(window).on_enter) == [0, 2] and anims(answer()) == [2]
     undo(window)
     assert room(window).npcs[0].actor == 1 and anims(room(window).on_enter) == [0, 1] and anims(answer()) == [1]
+
+
+@pytest.mark.parametrize("layer", ["objects", "hotspots"])
+def test_a_condition_with_a_new_flag(window, mini, layer):
+    edit_json(mini / "project.json", lambda c: c.update(flags=[]))
+    edit_json(mini / ROOM, lambda r: r.update(objects=r["objects"][1:], hotspots=r["hotspots"][1:]))
+    edit_json(mini / "dialogs/rozmowa.json", lambda d: d.update(nodes={"a": {"text": "Nic.", "options": []}}))
+    window._load_disk_changes()
+    window.set_layer(layer)
+    window.canvas.select(0)
+    form, before = window.forms[layer], window.document.project
+    form.conditions.add.click()
+    row = form.conditions.rows[-1]
+    window.names = ["lampa", "Zła nazwa"]
+    row.kind.setCurrentText(CONDITIONS["flag"])
+    row.kind.chosen.emit(CONDITIONS["flag"])
+    item = getattr(room(window), layer)[0]
+    conditions = item.states[0].conditions if layer == "objects" else item.conditions
+    assert conditions[-1] == Condition(flag="lampa") and window.document.project.config.flags == ["lampa"]
+    undo(window)
+    undo(window)
+    assert window.document.project == before
+    form.conditions.add.click()
+    form.conditions.rows[-1].kind.setCurrentText(CONDITIONS["flag"])
+    form.conditions.rows[-1].kind.chosen.emit(CONDITIONS["flag"])
+    assert "nazwa może mieć" in window.told[-1] and window.document.project.config.flags == []
+
+
+@pytest.mark.parametrize("name", ["☃", "Bardzo długa nazwa, która nie ma szans na jeden wiersz", "@nie_ma", " "])
+def test_a_wrong_name_of_a_hotspot_is_marked(window, name):
+    window.set_layer("hotspots")
+    window.canvas.select(0)
+    field, before = window.forms["hotspots"].name, room(window).hotspots[0].name
+    field.setText(name)
+    field.textEdited.emit(name)
+    assert field.styleSheet() and field.toolTip() and room(window).hotspots[0].name == before
+    field.setText("@cisza")
+    field.textEdited.emit("@cisza")
+    assert not field.styleSheet() and room(window).hotspots[0].name == "@cisza"
+
+
+def test_a_wrong_start_opens_its_room(window, mini):
+    edit_json(mini / "project.json", lambda c: c["start"].update(room="sien", at=[0, 0]))
+    window._load_disk_changes()
+    window.check_problems()
+    window.problem_list.itemActivated.emit(window.problem_list.item(0))
+    assert (window.canvas.room, window.canvas.layer, window.canvas.selection) == ("sien", "actors", 0)
