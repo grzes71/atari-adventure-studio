@@ -130,8 +130,9 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
     data = _Data()
     config, items = project.config, list(project.items)
     rooms = list(project.rooms)
+    letters = config.letter_codes
 
-    verbs = b"".join(panel_label(v, "project.json", v).ljust(PANEL_FIELD, b"\0") for v in config.verbs)
+    verbs = b"".join(panel_label(v, "project.json", v, letters).ljust(PANEL_FIELD, b"\0") for v in config.verbs)
     for name, item in project.items.items():
         panel_label(item.name, "items.json", name)
     texts = shared_texts(project)
@@ -148,8 +149,8 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
         ("VERB_X", lambda row, column: verb_center(columns[column])),
     ):
         data.table(name, bytes(value(*places[verb]) for verb in range(abi.VERB_COUNT)))
-    data.table("FONT_PACKED", pack((ENGINE / "font.fnt").read_bytes()))
-    data.pointers("SHARED", [data.add(encode_text(text, file="texts.json")) for text in texts])
+    data.table("FONT_PACKED", pack(project.font))
+    data.pointers("SHARED", [data.add(encode_text(text, file="texts.json", letters=letters)) for text in texts])
 
     data.symbols["ITEM_COUNT"] = len(items)
     names = len(config.verbs) + len(project.texts.shared)

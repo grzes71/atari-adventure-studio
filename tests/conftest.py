@@ -13,7 +13,8 @@ from adventure_studio.model import load_project
 from adventure_studio.player import Player
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # windows without a screen
-os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="aas-tests-")  # settings of the windows
+os.environ["AAS_HOME"] = tempfile.mkdtemp(prefix="aas-tests-")  # settings of the windows
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="aas-tests-")  # the same, up to version 1.3
 FIXTURES = Path(__file__).parent / "fixtures"
 
 ROOM = "rooms/pokoj.json"

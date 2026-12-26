@@ -40,8 +40,8 @@ def page(window, title):
 def test_the_tree_has_the_game_branch(window):
     top = window.tree.topLevelItem(0)
     assert top.text(0) == "Gra"
-    assert [top.child(n).text(0) for n in range(4)] == ["Ustawienia", "Przedmioty", "Flagi i zmienne", "Teksty"]
-    window.tree.setCurrentItem(top.child(1))
+    assert [top.child(n).text(0) for n in range(5)] == ["Ustawienia", "Czcionka", "Przedmioty", "Flagi i zmienne", "Teksty"]
+    window.tree.setCurrentItem(top.child(2))
     assert window.current == ("game", "Przedmioty")
     assert not window.delete_action.isEnabled() and not window.rename_action.isEnabled()
 

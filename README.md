@@ -12,7 +12,7 @@ Program do tworzenia przygodówek point-and-click dla 8-bitowych komputerów Ata
 **Z Pythonem.** Potrzebny jest 64-bitowy Python 3.11 lub nowszy. Na stronie [najnowszego wydania](https://github.com/grzes71/atari-adventure-studio/releases/latest) jest gotowe polecenie dla każdego systemu, na przykład dla Windows:
 
 ```
-pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.3.0/atari_adventure_studio-1.3.0-py3-none-win_amd64.whl
+pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.4.0/atari_adventure_studio-1.4.0-py3-none-win_amd64.whl
 ```
 
 Pakiet dla Linuksa kończy się na `linux_x86_64.whl`. Aktualizuje się tak samo, adresem nowszego wydania. Program uruchamia polecenie:
@@ -55,6 +55,7 @@ Daj  Użyj  Podnieś  Pociągnij  Zamknij
 - Postacie rysuje się w programie: „Projekt” → „Nowy sprite…”. Mają 8 pikseli szerokości, do 32 wysokości i jeden lub dwa kolory; piksel w obu naraz daje trzeci. Postać z drugim kolorem musi być w lokacji sama z bohaterem. Animacja może mieć jedną klatkę albo więcej.
 - Bohater potrzebuje chodu w prawo (w lewo gra go odbija). Chód w górę i w dół można dodać osobno; bez nich idzie bokiem.
 - Znaki (`.fnt`, 1024 B) rysuje się w osobnym programie, na przykład w Atari FontMaker. Dodaje je menu „Projekt”, tak jak gotowe pliki ze Sprite Editora. Gdy inny program zapisze plik gry, edytor od razu go wczyta.
+- Polecenia, ekwipunek i teksty gra pisze czcionką z pliku `font.fnt` w swoim folderze. Na stronie „Gra” → „Czcionka” wczytuje się inną i wskazuje, którym znakiem pisać każdą polską literę, bo czcionki mają je w różnych miejscach.
 - Reguły hotspotów oraz skrypty wejścia i wyjścia są w lokacji, w zakładce „Reguły”. Działa pierwsza reguła od góry, która pasuje. Z przedmiotem z ekwipunku łączą się tylko czasowniki trzeci i dziewiąty („Użyj” i „Daj”). Przejście do innej lokacji daje się czasownikowi „Idź”, a rozmowę czasownikowi „Mów”. Na listach flag, zmiennych, przedmiotów i dialogów jest też pozycja, która dodaje nową nazwę.
 - Dialog to graf: przeciągnięcie od odpowiedzi do węzła łączy je, a na puste miejsce dodaje nowy węzeł.
 - Przedmioty, flagi, zmienne, teksty i czasowniki są w gałęzi „Gra”.
@@ -74,6 +75,10 @@ Daj  Użyj  Podnieś  Pociągnij  Zamknij
 Edytor sam przegląda wszystko, co może zrobić gracz, i pokazuje wynik na liście problemów oraz na stronie „Gra” → „Sprawdzenie gry”: przejście gry krok po kroku i ruchy, po których jest już za późno. To samo robi polecenie `aas check`.
 
 Sprawdzanie zna reguły gry i wie, że bohater nie przejdzie między strefami ruchu, które się nie łączą. Gdy wiele zagadek można rozwiązywać w dowolnej kolejności, wynik bywa niepełny i program to pisze.
+
+### Gdzie co jest
+
+Wszystkie zasoby gry są w jej folderze; jego ścieżkę pokazuje strona „Gra” → „Ustawienia”. Gra zrobiona przed wersją 1.4 dostaje `font.fnt` przy najbliższym zapisie w edytorze. Ustawienia programu, w tym lista ostatnich gier, są w `~/.atari_adventure_studio`; w Windows to folder użytkownika, na przykład `C:\Users\Ala\.atari_adventure_studio`.
 
 ## Podgląd
 

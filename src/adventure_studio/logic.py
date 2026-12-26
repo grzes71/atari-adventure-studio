@@ -22,9 +22,9 @@ def _word(value: int) -> bytes:
     return value.to_bytes(2, "little")
 
 
-def panel_label(text: str, file: str, item: str) -> bytes:
+def panel_label(text: str, file: str, item: str, letters: dict[str, int] | None = None) -> bytes:
     """A verb or item name for one panel field."""
-    encoded = encode_text(text, file=file)[:-1]
+    encoded = encode_text(text, file=file, letters=letters)[:-1]
     if not 0 < len(encoded) < PANEL_FIELD or max(encoded) >= 0x80:
         raise ProjectError(file, item, f"nazwa musi mieć od 1 do {PANEL_FIELD - 1} znaków")
     return encoded
@@ -190,7 +190,7 @@ class RoomCompiler:
                 return shared_text_id(text, self.project)
             text = shared[text[1:]]  # needs another layout, so the room gets its own copy
         try:
-            encoded = encode_text(text, lines=lines, file=file or self.file)
+            encoded = encode_text(text, lines=lines, file=file or self.file, letters=self.project.config.letter_codes)
         except ProjectError as error:
             raise ProjectError(error.file, owner or error.item, error.message) from error
         if single and (NEWLINE in encoded or PAGE in encoded):

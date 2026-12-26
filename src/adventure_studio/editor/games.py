@@ -62,6 +62,13 @@ def recent_games() -> list[Path]:
     return [path for path in dict.fromkeys([*opened, *examples]) if is_game(path)]
 
 
+def games_folder() -> Path:
+    """Where to look for a game or make a new one: next to the one opened lately."""
+    documents = Path(QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation))
+    lately = [path.parent for path in recent_games() if path not in EXAMPLES]
+    return next((folder for folder in (*lately, documents / "Atari Adventure Studio", documents) if folder.is_dir()), Path.home())
+
+
 def remember_game(folder: Path) -> None:
     others = [path for path in recent_games() if path not in (folder, *EXAMPLES)]
     settings().setValue("ostatnie", [str(path) for path in [folder, *others][:MAX_RECENT]])
