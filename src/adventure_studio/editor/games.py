@@ -11,7 +11,7 @@ from .. import paths
 from ..errors import ProjectError
 from ..model import PROJECT, is_game
 from ..preview.settings import settings
-from .document import Document
+from .document import Document, is_free
 
 EXAMPLE = paths.EXAMPLES / "wieza"
 EXAMPLES = [EXAMPLE, paths.EXAMPLES / "zamek"]
@@ -20,7 +20,7 @@ MAX_RECENT = 8
 
 def create_game(folder: Path) -> None:
     """Fill a new or empty folder with the smallest game that works; the folder gives it its title."""
-    if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
+    if not is_free(folder):
         raise ProjectError(folder.name, "", "ten katalog nie jest pusty; wybierz albo utwórz pusty")
     try:
         shutil.copytree(paths.TEMPLATE, folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns("build"))

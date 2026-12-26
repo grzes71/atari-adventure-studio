@@ -12,7 +12,7 @@ Program do tworzenia przygodówek point-and-click dla 8-bitowych komputerów Ata
 **Z Pythonem.** Potrzebny jest 64-bitowy Python 3.11 lub nowszy. Na stronie [najnowszego wydania](https://github.com/grzes71/atari-adventure-studio/releases/latest) jest gotowe polecenie dla każdego systemu, na przykład dla Windows:
 
 ```
-pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.5.0/atari_adventure_studio-1.5.0-py3-none-win_amd64.whl
+pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.6.0/atari_adventure_studio-1.6.0-py3-none-win_amd64.whl
 ```
 
 Pakiet dla Linuksa kończy się na `linux_x86_64.whl`. Aktualizuje się tak samo, adresem nowszego wydania. Program uruchamia polecenie:
@@ -61,6 +61,7 @@ Daj  Użyj  Podnieś  Pociągnij  Zamknij
 - Przedmioty, flagi, zmienne, teksty i czasowniki są w gałęzi „Gra”.
 - Dźwięk to lista kroków w gałęzi „Dźwięki”: barwa, wysokość, głośność i długość. Przycisk „Posłuchaj” odgrywa go tak, jak zagra Atari, a w grze robi to akcja „Zagraj dźwięk”.
 - Strona „Gra” → „Pamięć” pokazuje, ile zajmuje każda lokacja, zestaw znaków i dźwięk, ile zostało wolnego, a gdy gra się nie mieści, ile brakuje.
+- „Gra” → „Zapisz jako…” (Ctrl+Shift+S) zapisuje całą grę, czyli `project.yaml` i wszystkie zasoby z jego listy, w wybranym folderze. Dalej pracuje się na tej kopii, a poprzedni folder zostaje w stanie z ostatniego zapisu.
 - „Gra” → „Eksportuj .xex…” zapisuje gotową grę we wskazanym miejscu.
 - F5 zapisuje grę i uruchamia ją od otwartej lokacji. Każdy następny zapis odświeża podgląd.
 

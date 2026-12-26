@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "atari-adventure-studio"
-version = "1.5.0"
+version = "1.6.0"
 description = "Point-and-click adventure game generator for 8-bit Atari computers"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
