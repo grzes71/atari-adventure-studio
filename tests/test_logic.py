@@ -172,7 +172,7 @@ def test_overlapping_objects_are_rejected(mini):
 
 @pytest.mark.parametrize("text", ["@nie_ma", "@dlugi"])
 def test_shared_text_as_a_hotspot_name_is_checked(mini, text):
-    edit_json(mini / "texts.json", lambda t: t["shared"].update(dlugi="Dwa\nwiersze"))
+    edit_json(mini / "project.yaml/texts", lambda t: t["shared"].update(dlugi="Dwa\nwiersze"))
     edit_json(mini / "rooms/pokoj.json", lambda r: r["hotspots"][0].update(name=text))
     with pytest.raises(ProjectError):
         compile_room("pokoj", load_project(mini))

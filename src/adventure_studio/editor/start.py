@@ -33,7 +33,7 @@ def ask_open_game(parent=None) -> Path | None:
     if not name:
         return None
     if not is_game(Path(name)):
-        QMessageBox.warning(parent, "Atari Adventure Studio", "W tym katalogu nie ma gry (brakuje pliku project.json).")
+        QMessageBox.warning(parent, "Atari Adventure Studio", "W tym katalogu nie ma gry (brakuje pliku project.yaml).")
         return None
     return Path(name)
 

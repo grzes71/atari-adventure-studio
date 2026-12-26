@@ -22,7 +22,7 @@ from adventure_studio.errors import ProjectError
 from adventure_studio.model import Condition, load_project, read_project, walk_actions
 from adventure_studio.picture import PALETTE
 from adventure_studio.problems import find_problems
-from conftest import ROOM, edit_json
+from conftest import ROOM, edit_json, list_files
 
 
 @pytest.fixture(scope="session")
@@ -536,6 +536,7 @@ def test_a_file_that_was_locked_is_read_again(window, mini, monkeypatch):
 def test_a_game_without_rooms(make_window, mini):
     for file in (mini / "rooms").iterdir():
         file.unlink()
+    list_files(mini)
     window = make_window(mini)
     window.set_scale(2)
     for kind, name in (("prefabs", "klucz"), ("charsets", "a"), ("sprites", "bohater")):
@@ -638,7 +639,7 @@ def test_changing_the_number_of_an_npc_changes_its_animations(window, mini):
 
 @pytest.mark.parametrize("layer", ["objects", "hotspots"])
 def test_a_condition_with_a_new_flag(window, mini, layer):
-    edit_json(mini / "project.json", lambda c: c.update(flags=[]))
+    edit_json(mini / "project.yaml", lambda c: c.update(flags=[]))
     edit_json(mini / ROOM, lambda r: r.update(objects=r["objects"][1:], hotspots=r["hotspots"][1:]))
     edit_json(mini / "dialogs/rozmowa.json", lambda d: d.update(nodes={"a": {"text": "Nic.", "options": []}}))
     window._load_disk_changes()
@@ -676,7 +677,7 @@ def test_a_wrong_name_of_a_hotspot_is_marked(window, name):
 
 
 def test_a_wrong_start_opens_its_room(window, mini):
-    edit_json(mini / "project.json", lambda c: c["start"].update(room="sien", at=[0, 0]))
+    edit_json(mini / "project.yaml", lambda c: c["start"].update(room="sien", at=[0, 0]))
     window._load_disk_changes()
     window.check_problems()
     window.problem_list.itemActivated.emit(window.problem_list.item(0))

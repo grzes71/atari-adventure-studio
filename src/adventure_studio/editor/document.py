@@ -11,10 +11,12 @@ from pydantic import BaseModel
 
 from ..errors import ProjectError
 from ..logic import MAX_SHARED_TEXTS
-from ..model import FONT, MAX_FLAGS, MAX_ITEMS, MAX_VARS, Hero, Project, assemble, file_name, project_files, read_file, read_files
+from ..model import (
+    FONT, ITEMS, MAX_FLAGS, MAX_ITEMS, MAX_VARS, MODELS, OLD_FILES, PROJECT, TEXTS, Hero, Layout, Project, assemble, file_name,
+)
 from ..problems import find_problems
 from ..sprite_edit import delete_animation, rename_animation
-from ..writer import save_file, to_json
+from ..writer import dump as _dump, project_yaml, save_file, to_json
 
 Content = BaseModel | bytes | None  # None: there is no such file
 
@@ -38,10 +40,10 @@ KIND_NAMES = {
 }
 # Kinds that are entries of one file: the file, the place in it (empty: the whole file) and the limit.
 ENTRIES = {
-    "flags": ("project.json", "flags", MAX_FLAGS),
-    "vars": ("project.json", "vars", MAX_VARS),
-    "items": ("items.json", "", MAX_ITEMS),
-    "texts": ("texts.json", "shared", MAX_SHARED_TEXTS),
+    "flags": (PROJECT, "flags", MAX_FLAGS),
+    "vars": (PROJECT, "vars", MAX_VARS),
+    "items": (ITEMS, "", MAX_ITEMS),
+    "texts": (TEXTS, "shared", MAX_SHARED_TEXTS),
 }
 RESERVED = {"con", "nul", "aux", "prn"} | {f"{port}{n}" for port in ("com", "lpt") for n in range(1, 10)}
 
@@ -64,7 +66,10 @@ class DiskChange:
 class Document:
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
-        self._files = read_files(self.root)
+        layout = Layout(self.root)
+        self._files = {file: layout.read(file) for file in layout.files}
+        self._paths = layout.paths  # where the resources are, also the ones deleted here
+        self._listed = None if layout.old else layout.paths  # in project.yaml on the disk
         self._disk: dict[str, Content] = dict(self._files)
         self._undo: list[_Step] = []
         self._redo: list[_Step] = []
@@ -147,17 +152,35 @@ class Document:
         self.finish_step()
         if FONT not in self._files:  # an older game: from now on it has everything in its folder
             self._files[FONT] = self.project.font
-        for file in sorted(self.changed_files(), key=lambda file: (file not in self._files, file)):
-            content = self._files.get(file)
-            try:
-                if content is None:
-                    (self.root / file).unlink(missing_ok=True)
-                else:
-                    save_file(self.root / file, _to_bytes(content))
-            except OSError as error:
-                raise ProjectError(file, "", f"nie można zapisać pliku: {error.strerror or error}") from error
-            self._disk[file] = content
-            self.broken.pop(file, None)
+        changed = self.changed_files()
+        paths = {file: self._paths.get(file, file) for file in self._files if file not in MODELS}
+        for file in sorted((changed & self._files.keys()) - MODELS.keys()):
+            self._write(paths[file], _to_bytes(self._files[file]))
+            self._saved(file)
+        if changed & MODELS.keys() or paths != self._listed:
+            self._write(PROJECT, project_yaml(self._files, paths))
+            for file in MODELS:
+                self._saved(file)
+        for file in sorted(changed - self._files.keys()):
+            self._write(self._paths.get(file, file), None)
+            self._saved(file)
+        if self._listed is None:  # everything from them is in project.yaml now
+            for file in OLD_FILES.values():
+                self._write(file, None)
+        self._paths, self._listed = self._paths | paths, paths
+
+    def _write(self, path: str, data: bytes | None) -> None:
+        try:
+            if data is None:
+                (self.root / path).unlink(missing_ok=True)
+            else:
+                save_file(self.root / path, data)
+        except OSError as error:
+            raise ProjectError(path, "", f"nie można zapisać pliku: {error.strerror or error}") from error
+
+    def _saved(self, file: str) -> None:
+        self._disk[file] = self._files.get(file)
+        self.broken.pop(file, None)
 
     def check_disk(self) -> DiskChange:
         """Load what other programs changed, except files changed in the editor too.
@@ -165,11 +188,17 @@ class Document:
         Files that cannot be read land in `broken` until they can; the last good version stays.
         """
         result, loaded = DiskChange(), {}
-        on_disk = {path.relative_to(self.root).as_posix() for path in project_files(self.root)}
+        try:
+            layout = Layout(self.root)
+        except ProjectError as error:
+            self.broken[PROJECT] = error
+            return result
+        self._paths, self._listed = self._paths | layout.paths, None if layout.old else layout.paths
+        on_disk = {file for file in layout.files if file in MODELS or (self.root / layout.paths[file]).is_file()}
         edited = self._edited()
         for file in sorted(on_disk | self._disk.keys()):
             try:
-                content = read_file(self.root, file) if file in on_disk else None
+                content = layout.read(file) if file in on_disk else None
             except ProjectError as error:
                 self.broken[file] = error
                 continue
@@ -229,9 +258,14 @@ class Document:
         """The file in which the name is defined."""
         return ENTRIES[kind][0] if kind in ENTRIES else file_name(kind, name)
 
-    def check_name(self, kind: str, name: str) -> None:
+    def check_name(self, kind: str, name: str, source: Path | None = None) -> None:
+        """Whether something new can have this name; `source` is the file it is made of, if any."""
         file = self._home(kind, name)
         _check_name(file, name, self.names(kind))
+        path = self.root / self._paths.get(file, file)
+        if kind not in ENTRIES and self._disk.get(file) is None and path.exists() and not (source and path.samefile(source)):
+            raise ProjectError(file, name, f"w folderze gry jest już plik {path.name}, którego nie ma w projekcie; "
+                               "wybierz inną nazwę")
         if kind not in ENTRIES and name in RESERVED:
             raise ProjectError(file, name, "tej nazwy nie wolno używać w systemie Windows")
 
@@ -263,7 +297,7 @@ class Document:
         return [f"{file}: {element}" if element else file
                 for file, content in self._files.items() if isinstance(content, BaseModel)
                 for element in dict.fromkeys(
-                    _uses(_dump(content), _fields(kind, file), _reference(kind, name), "", file == "items.json"))]
+                    _uses(_dump(content), _fields(kind, file), _reference(kind, name), "", file == ITEMS))]
 
     def delete(self, kind: str, name: str) -> None:
         own = self._home(kind, name)
@@ -307,10 +341,10 @@ class Document:
         """Files with this animation of this sprite file, their data and the fields in it that hold the name."""
         hero = self.project.config.hero.sprite
         for file, content in self._files.items():
-            if file != "project.json" and not file.startswith(("rooms/", "dialogs/")):
+            if file != PROJECT and not file.startswith(("rooms/", "dialogs/")):
                 continue
             data = _dump(content)
-            if file == "project.json":
+            if file == PROJECT:
                 places = [(data["hero"], key) for key in ("walk", "up", "down")] if hero == sprite else []
             else:
                 room = self._files.get(file if file.startswith("rooms/") else file_name("rooms", str(data.get("room"))))
@@ -333,7 +367,7 @@ class Document:
         for way in ("up", "down"):
             if hero[way] is None or hero["sprite"] != config.hero.sprite and hero[way] not in animations:
                 del hero[way]
-        self.change("zmiana bohatera", {"project.json": config.model_copy(update={"hero": Hero(**hero)})})
+        self.change("zmiana bohatera", {PROJECT: config.model_copy(update={"hero": Hero(**hero)})})
 
     def rename_animation(self, sprite: str, old: str, new: str) -> None:
         """Give an animation another name, here and wherever a character with this sprite file plays it."""
@@ -359,10 +393,10 @@ class Document:
         if old == new:
             return
         if not new.strip() or new in verbs:
-            raise ProjectError("project.json", new, "taki czasownik już jest" if new.strip() else "podaj czasownik")
+            raise ProjectError(PROJECT, new, "taki czasownik już jest" if new.strip() else "podaj czasownik")
         files = self._with_references("verbs", old, new)
-        files["project.json"] = self.project.config.model_copy(update={"verbs": _renamed(verbs, old, new)})
-        files["texts.json"] = texts.model_copy(update={"defaults": _renamed(texts.defaults, old, new)})
+        files[PROJECT] = self.project.config.model_copy(update={"verbs": _renamed(verbs, old, new)})
+        files[TEXTS] = texts.model_copy(update={"defaults": _renamed(texts.defaults, old, new)})
         self.change(f"zmiana czasownika {old} na {new}", files)
 
     def rename_node(self, dialog: str, old: str, new: str) -> None:
@@ -405,14 +439,10 @@ def _to_bytes(content: BaseModel | bytes) -> bytes:
     return content if isinstance(content, bytes) else to_json(content).encode("utf-8")
 
 
-def _dump(content: BaseModel):
-    return content.model_dump(mode="json", by_alias=True, exclude_unset=True)
-
-
 def _fields(kind: str, file: str) -> set[str]:
-    if file == "texts.json":  # its keys are names given by the author
+    if file == TEXTS:  # its keys are names given by the author
         return set()
-    if kind == "rooms" and file == "items.json":
+    if kind == "rooms" and file == ITEMS:
         return {"start"}
     if kind == "texts" and file.startswith("rooms/"):
         return NAME_FIELDS[kind] | {"name"}  # of a hotspot

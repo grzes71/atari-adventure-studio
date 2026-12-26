@@ -18,7 +18,7 @@ def start(mini):
 
     def run(**changes) -> Player:
         edit_json(mini / ROOM, lambda room: room.update({"hotspots": [], "objects": []} | changes))
-        edit_json(mini / "project.json", lambda c: c["start"].update(at=[4, 9]))
+        edit_json(mini / "project.yaml", lambda c: c["start"].update(at=[4, 9]))
         player = Player(build(mini), load_project(mini))
         players.append(player)
         player.wait_idle()
@@ -157,7 +157,7 @@ def four_ways(mini):
             data = sprite_edit.set_pixels(data, name, frame, {(0, row): 1 for row in range(height)} | {(3 + frame, 0): 1})
         data = sprite_edit.set_colors(data, name, color=height * 2)
     file.write_bytes(data)
-    edit_json(mini / "project.json", lambda c: (c["hero"].update(up="gora", down="dol"), c["start"].update(at=[10, 14])))
+    edit_json(mini / "project.yaml", lambda c: (c["hero"].update(up="gora", down="dol"), c["start"].update(at=[10, 14])))
     players = []
 
     def run(**changes) -> Player:

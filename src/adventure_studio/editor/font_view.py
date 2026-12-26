@@ -7,7 +7,7 @@ from PySide6.QtGui import QIcon, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
 from ..assets import encode_text
-from ..model import FONT, POLISH, default_font
+from ..model import FONT, POLISH, PROJECT, default_font
 from .images import color_of
 from .page import Page
 from .prefab_editor import CELL, TABLE_COLUMNS, TABLE_ROWS, CharsetTable
@@ -129,7 +129,7 @@ class FontPage(Page):
         return self.document.project.config.model_copy(update={"letters": letters})
 
     def _set_letters(self, label: str, letters: dict[str, int]) -> None:
-        self.act.emit(lambda document: document.change(label, {"project.json": self._config(letters)}))
+        self.act.emit(lambda document: document.change(label, {PROJECT: self._config(letters)}))
 
     def _place_letter(self, code: int) -> None:
         letters = self.document.project.config.letters
@@ -139,5 +139,5 @@ class FontPage(Page):
     def _restore(self) -> None:
         files = {FONT: default_font()}
         if self.document.project.config.letters:
-            files["project.json"] = self._config({})
+            files[PROJECT] = self._config({})
         self.act.emit(lambda document: document.change("domyślna czcionka", files))

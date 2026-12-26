@@ -10,10 +10,10 @@ from adventure_studio import abi
 from adventure_studio.assets import encode_sound
 from adventure_studio.builder import build
 from adventure_studio.emulator import SOUND_RATE
-from adventure_studio.model import ProjectError, Sound, load_project, read_files
+from adventure_studio.model import FOLDER_MODELS, ProjectError, Sound, load_project, read_files
 from adventure_studio.player import Player
 from adventure_studio.writer import to_json
-from conftest import ROOM, edit_json
+from conftest import ROOM, edit_json, list_files
 from test_wieza import GAME
 
 PAL_CLOCK = 1773447
@@ -26,6 +26,7 @@ def step(pitch=121, volume=10, frames=10, tone="pure"):
 def add_sound(root, name, *steps):
     (root / "sounds").mkdir(exist_ok=True)
     (root / f"sounds/{name}.json").write_text(json.dumps({"steps": list(steps)}))
+    list_files(root)
 
 
 def frequency(samples: bytes) -> tuple[float, int]:
@@ -91,7 +92,7 @@ def test_unknown_sound_is_an_error(mini):
 
 def test_projects_without_sounds_are_unchanged():
     for file, content in read_files(GAME).items():
-        if not isinstance(content, bytes):
+        if file.partition("/")[0] in FOLDER_MODELS:
             assert json.loads(to_json(content)) == json.loads((GAME / file).read_text(encoding="utf-8")), file
 
 

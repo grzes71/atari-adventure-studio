@@ -9,9 +9,9 @@ from PySide6.QtCore import QStandardPaths
 
 from .. import paths
 from ..errors import ProjectError
-from ..model import CONFIG_FILES, read_file
+from ..model import PROJECT, is_game
 from ..preview.settings import settings
-from ..writer import save_file, to_json
+from .document import Document
 
 EXAMPLE = paths.EXAMPLES / "wieza"
 EXAMPLES = [EXAMPLE, paths.EXAMPLES / "zamek"]
@@ -24,8 +24,9 @@ def create_game(folder: Path) -> None:
         raise ProjectError(folder.name, "", "ten katalog nie jest pusty; wybierz albo utwórz pusty")
     try:
         shutil.copytree(paths.TEMPLATE, folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns("build"))
-        config = read_file(folder, "project.json").model_copy(update={"title": folder.name})
-        save_file(folder / "project.json", to_json(config).encode("utf-8"))
+        game = Document(folder)
+        game.change("tytuł", {PROJECT: game.project.config.model_copy(update={"title": folder.name})})
+        game.save()
     except OSError as error:
         raise ProjectError(folder.name, "", f"nie można utworzyć gry: {error.strerror or error}") from error
 
@@ -48,10 +49,6 @@ def own_game(folder: Path) -> Path:
             raise ProjectError(folder.name, "", f"nie można skopiować przykładu do {copy}: "
                                f"{error.strerror or error}") from error
     return copy
-
-
-def is_game(folder: Path) -> bool:
-    return (folder / CONFIG_FILES[0]).is_file()
 
 
 def recent_games() -> list[Path]:

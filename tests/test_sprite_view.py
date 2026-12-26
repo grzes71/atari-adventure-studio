@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QApplication
 
 from adventure_studio import sprite_edit as edit
 from adventure_studio.model import load_project
-from conftest import ROOM, edit_json
+from conftest import ROOM, edit_json, list_files, read_yaml
 from test_editor import app, make_window, window  # noqa: F401 (fixtures)
 
 FILE = "sprites/postac.sprite.json"
@@ -112,9 +112,9 @@ def test_the_hero(window, view, mini):
     hero = window.document.project.config.hero
     assert (hero.sprite, hero.walk, hero.up, hero.down) == ("postac", "stoi", "gora", None)
     view.delete.click()
-    assert "project.json" in window.told[-1]
+    assert "project.yaml" in window.told[-1]
     window.save()
-    assert json.loads((mini / "project.json").read_text(encoding="utf-8"))["hero"] == {
+    assert read_yaml(mini / "project.yaml")["hero"] == {
         "sprite": "postac", "walk": "stoi", "up": "gora"}
     window.open_element("sprites", "bohater")
     view.hero.click()
@@ -145,6 +145,7 @@ def test_a_new_sprite_stands_in_a_room(window, view, mini):
 
 def test_a_file_without_animations(window, mini):
     (mini / "sprites/pusty.sprite.json").write_text('{"version": 1, "sprites": []}', encoding="utf-8")
+    list_files(mini)
     window._load_disk_changes()
     window.open_element("sprites", "pusty")
     view = window.sprite_view

@@ -12,7 +12,7 @@ from adventure_studio import abi
 from adventure_studio.cli import main
 from adventure_studio.preview.session import Session
 from adventure_studio.preview.window import HEIGHT, WIDTH, PreviewWindow
-from conftest import ROOM, edit_json
+from conftest import ROOM, edit_json, list_files
 
 
 @pytest.fixture(scope="session")
@@ -118,10 +118,10 @@ def test_project_error_is_shown_and_the_game_goes_on(window, mini):
 
 
 def test_window_opens_even_when_the_project_is_broken(app, mini):
-    (mini / "project.json").write_text("{", encoding="utf-8")
+    (mini / "project.yaml").write_text("{", encoding="utf-8")
     window = PreviewWindow(Session(mini))
     window.show()
-    assert window.error.isVisible() and "project.json" in window.error.text()
+    assert window.error.isVisible() and "project.yaml" in window.error.text()
     window.close()
 
 
@@ -219,10 +219,12 @@ def test_new_and_deleted_files_count_and_build_does_not(window, mini):
     settle(window)
     assert window.session.emulator is old
     (mini / "prefabs/nowy.json").write_text((mini / "prefabs/klucz.json").read_text(encoding="utf-8"), encoding="utf-8")
+    list_files(mini)
     settle(window)
     second = window.session.emulator
     assert second is not old
     (mini / "prefabs/nowy.json").unlink()
+    list_files(mini)
     settle(window)
     assert window.session.emulator is not second
 
@@ -232,6 +234,7 @@ def test_deleted_room_starts_the_game_from_the_beginning(window, mini):
     window.clock.stop()
     advance_until(window, lambda state: state.mode == "IDLE")
     (mini / "rooms/sien.json").unlink()
+    list_files(mini)
     edit_json(mini / ROOM, lambda r: r["hotspots"].pop())
     settle(window)
     advance_until(window, lambda state: state.mode == "IDLE")
@@ -247,11 +250,11 @@ def test_files_are_checked_by_a_timer(window, mini):
 
 
 def test_project_fixed_after_a_broken_start_opens(app, mini):
-    good = (mini / "project.json").read_text(encoding="utf-8")
-    (mini / "project.json").write_text("{", encoding="utf-8")
+    good = (mini / "project.yaml").read_text(encoding="utf-8")
+    (mini / "project.yaml").write_text("{", encoding="utf-8")
     window = PreviewWindow(Session(mini))
     window.show()
-    (mini / "project.json").write_text(good, encoding="utf-8")
+    (mini / "project.yaml").write_text(good, encoding="utf-8")
     settle(window)
     window.clock.stop()
     advance_until(window, lambda state: state.mode == "IDLE")
@@ -309,7 +312,7 @@ def test_state_is_there_before_the_room_script(window, mini):
 
 def test_changed_files_keep_the_state(window, mini):
     edit_state(window)
-    edit_json(mini / "project.json", lambda c: c["flags"].insert(0, "nowa"))
+    edit_json(mini / "project.yaml", lambda c: c["flags"].insert(0, "nowa"))
     settle(window)
     advance_until(window, lambda state: state.mode == "IDLE")
     state = window.session.state
@@ -320,6 +323,7 @@ def test_item_from_a_deleted_room_starts_where_the_project_says(window, mini):
     window.session.emulator.poke(abi.STATE["ITEMS"], b"\x01")  # the second room
     window.advance()
     (mini / "rooms/sien.json").unlink()
+    list_files(mini)
     edit_json(mini / ROOM, lambda r: r["hotspots"].pop())
     settle(window)
     advance_until(window, lambda state: state.mode == "IDLE")

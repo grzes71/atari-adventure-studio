@@ -143,9 +143,9 @@ def test_incomplete_result_offers_a_longer_check(window, monkeypatch):
 
 
 @pytest.mark.parametrize("file, change, page", [
-    ("items.json", lambda items: items["klucz"].update(start="nic"), "Przedmioty"),
-    ("texts.json", lambda texts: texts["defaults"].pop("Daj"), "Teksty"),
-    ("project.json", lambda config: config["hero"].update(walk="nic"), "Ustawienia")])
+    ("project.yaml/items", lambda items: items["klucz"].update(start="nic"), "Przedmioty"),
+    ("project.yaml/texts", lambda texts: texts["defaults"].pop("Daj"), "Teksty"),
+    ("project.yaml", lambda config: config["hero"].update(walk="nic"), "Ustawienia")])
 def test_a_problem_of_the_whole_game_opens_its_page(window, mini, file, change, page):
     edit_json(mini / file, change)
     window._load_disk_changes()

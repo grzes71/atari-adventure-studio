@@ -1,0 +1,37 @@
+version: 1
+target: xl64
+title: Nowa gra
+start:
+  room: pokoj
+  at: [20, 16]
+hero:
+  sprite: bohater
+  walk: walk-right
+flags: []
+vars: {}
+verbs: [Idź, Mów, Użyj, Podnieś, Otwórz, Zamknij, Popchnij, Pociągnij, Daj, Patrz]
+items: {}
+texts:
+  defaults:
+    Idź: Nie dojdę tam.
+    Mów: Nie ma z kim rozmawiać.
+    Użyj: Nic z tego.
+    Podnieś: Nic z tego.
+    Otwórz: Nic z tego.
+    Zamknij: Nic z tego.
+    Popchnij: Nic z tego.
+    Pociągnij: Nic z tego.
+    Daj: Nic z tego.
+    Patrz: Nic ciekawego.
+  shared: {}
+resources:
+  font: font.fnt
+  charsets:
+    podstawowy: charsets/podstawowy.fnt
+  prefabs:
+    podloga: prefabs/podloga.json
+    sciana: prefabs/sciana.json
+  sprites:
+    bohater: sprites/bohater.sprite.json
+  rooms:
+    pokoj: rooms/pokoj.json

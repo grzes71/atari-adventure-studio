@@ -1,0 +1,49 @@
+version: 1
+target: xl64
+title: Mini
+start:
+  room: pokoj
+  at: [10, 16]
+hero:
+  sprite: bohater
+  walk: walk-right
+flags: [otwarte, ok]
+vars:
+  licznik: 0
+verbs: [Idź, Mów, Użyj, Podnieś, Otwórz, Zamknij, Popchnij, Pociągnij, Daj, Patrz]
+items:
+  klucz:
+    name: Klucz
+    start: pokoj
+    look: Mały klucz.
+texts:
+  defaults:
+    Idź: To nie zadziała.
+    Mów: To nie zadziała.
+    Użyj: To nie zadziała.
+    Podnieś: To nie zadziała.
+    Otwórz: To nie zadziała.
+    Zamknij: To nie zadziała.
+    Popchnij: To nie zadziała.
+    Pociągnij: To nie zadziała.
+    Daj: To nie zadziała.
+    Patrz: To nie zadziała.
+  shared:
+    cisza: Nikt nie odpowiada.
+resources:
+  font: font.fnt
+  charsets:
+    a: charsets/a.fnt
+  prefabs:
+    drzwi_otwarte: prefabs/drzwi_otwarte.json
+    drzwi_zamkniete: prefabs/drzwi_zamkniete.json
+    klucz: prefabs/klucz.json
+    podloga: prefabs/podloga.json
+    sciana: prefabs/sciana.json
+  sprites:
+    bohater: sprites/bohater.sprite.json
+  rooms:
+    pokoj: rooms/pokoj.json
+    sien: rooms/sien.json
+  dialogs:
+    rozmowa: dialogs/rozmowa.json

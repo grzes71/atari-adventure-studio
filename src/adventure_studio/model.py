@@ -1,4 +1,4 @@
-"""The game project: JSON files on disk, checked and linked by name."""
+"""The game project: project.yaml and the files it lists, checked and linked by name."""
 
 from __future__ import annotations
 
@@ -6,9 +6,10 @@ import json
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Annotated, Iterator, Literal
 
+import yaml
 from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError, field_validator, model_validator
 
 from . import paths
@@ -36,7 +37,9 @@ NEW_VERBS = {  # added at the front to games made when there were 8 verbs; the s
 }
 OLD_VERB_COUNT = 8
 
-CONFIG_FILES = ("project.json", "items.json", "texts.json")
+PROJECT = "project.yaml"
+ITEMS, TEXTS = f"{PROJECT}/items", f"{PROJECT}/texts"  # its sections, which the rest of the program sees as files
+OLD_FILES = {PROJECT: "project.json", ITEMS: "items.json", TEXTS: "texts.json"}  # up to version 1.4
 FONT = "font.fnt"  # of the panel; games made before version 1.4 may have none
 POLISH = "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ"  # screen codes 64-81 of engine/font.fnt
 FOLDERS = {"charsets": ".fnt", "prefabs": ".json", "sprites": ".sprite.json", "rooms": ".json", "dialogs": ".json",
@@ -320,15 +323,41 @@ class Project:
 
 
 Files = dict[str, BaseModel | bytes]  # by relative path; sprites and charsets stay as bytes
-MODELS = {"project.json": Config, "items.json": Items, "texts.json": Texts}
+MODELS = {PROJECT: Config, ITEMS: Items, TEXTS: Texts}
 FOLDER_MODELS = {"prefabs": Prefab, "rooms": Room, "dialogs": Dialog, "sounds": Sound}
 
 
-def _parse(model: type[BaseModel], data: bytes, file: str) -> BaseModel:
+class _Loader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
+    """A name given twice is a mistake, not a replacement."""
+
+    def construct_mapping(self, node, deep=False):
+        names = [key.value for key, _ in node.value if key.tag != "tag:yaml.org,2002:merge"]
+        for name in names:
+            if names.count(name) > 1:
+                raise yaml.YAMLError(f"„{name}” jest dwa razy, drugi raz przed wierszem {node.end_mark.line + 1}")
+        return super().construct_mapping(node, deep)
+
+
+@lru_cache(maxsize=16)
+def _read_yaml(data: bytes) -> dict:
+    """The content of project.yaml; do not change the result."""
     try:
-        raw = json.loads(data.decode("utf-8-sig"))
+        raw = yaml.load(data.decode("utf-8-sig"), _Loader)
+    except (yaml.YAMLError, ValueError, RecursionError) as error:
+        raise ProjectError(PROJECT, "", f"nie można wczytać pliku: {error}") from error
+    if not isinstance(raw, dict):
+        raise ProjectError(PROJECT, "", "plik musi zawierać ustawienia gry")
+    return raw
+
+
+def _read_json(data: bytes, file: str):
+    try:
+        return json.loads(data.decode("utf-8-sig"))
     except ValueError as error:
         raise ProjectError(file, "", f"nie można wczytać pliku: {error}") from error
+
+
+def _check(model: type[BaseModel], raw, file: str) -> BaseModel:
     if model is Items and not isinstance(raw, dict):
         raise ProjectError(file, "items", "plik musi zawierać obiekt")
     try:
@@ -343,32 +372,124 @@ def file_name(folder: str, name: str) -> str:
     return f"{folder}/{name}{FOLDERS[folder]}"
 
 
-def project_files(root: Path) -> list[Path]:
-    """Every file the project is read from."""
-    files = [Path(root, file) for file in CONFIG_FILES]
-    files += [path for path in [Path(root, FONT)] if path.is_file()]
-    for folder, suffix in FOLDERS.items():
-        found = [p for p in Path(root, folder).glob(f"*{suffix}") if not p.name.startswith(".")]
-        files += sorted(found, key=lambda p: p.name.removesuffix(suffix))
-    return files
-
-
-def read_file(root: Path, file: str) -> BaseModel | bytes:
-    """One file of the project, its own content checked."""
+def _read_bytes(root: Path, file: str) -> bytes:
     try:
-        data = Path(root, file).read_bytes()
+        return Path(root, file).read_bytes()
     except FileNotFoundError as error:
         raise ProjectError(file, "", "brak pliku") from error
     except OSError as error:
         raise ProjectError(file, "", f"nie można wczytać pliku: {error}") from error
-    return parse_file(file, data)
+
+
+def _resources(raw) -> dict[str, str]:
+    """The paths listed in project.yaml, by the names that the rest of the program uses."""
+    def fail(item, message: str):
+        raise ProjectError(PROJECT, str(item), message)
+
+    if not isinstance(raw or {}, dict):
+        fail("resources", "lista zasobów musi mieć postać „rodzaj: nazwa: ścieżka”")
+    paths = {}
+    for kind, entries in (raw or {}).items():
+        if kind == "font":
+            found = {FONT: entries}
+        elif kind not in FOLDERS:
+            fail(kind, "nieznany rodzaj zasobów; są: font, " + ", ".join(FOLDERS))
+        elif not isinstance(entries or {}, dict):
+            fail(kind, "lista zasobów musi mieć postać „nazwa: ścieżka”")
+        else:
+            for name in entries or {}:
+                if not isinstance(name, str) or not name or "/" in name:
+                    fail(name, "nazwa zasobu musi być tekstem bez znaku /; liczbę weź w cudzysłów")
+            found = {file_name(kind, name): path for name, path in (entries or {}).items()}
+        for file, path in found.items():
+            if (not isinstance(path, str) or not path or "\\" in path or ":" in path or path.startswith("/")
+                    or ".." in path.split("/")):
+                fail(path, "ścieżka zasobu musi być względna, prowadzić do pliku w folderze gry i mieć znaki /")
+            paths[file] = PurePosixPath(path).as_posix()
+    known = {PROJECT}
+    for path in paths.values():
+        if path.casefold() in known:
+            fail(path, "ten plik jest w projekcie dwa razy")
+        known.add(path.casefold())
+    return paths
+
+
+class Layout:
+    """What the game consists of and where it is on the disk."""
+
+    def __init__(self, root: Path):
+        self.root = Path(root)
+        self.old = is_old(self.root)
+        self._raw = {}
+        if self.old:  # these games had whatever was in their folders
+            self.paths = {}
+            for folder, suffix in FOLDERS.items():
+                for path in Path(root, folder).glob(f"*{suffix}"):
+                    if not path.name.startswith("."):
+                        self.paths[f"{folder}/{path.name}"] = f"{folder}/{path.name}"
+        else:
+            self._raw = _read_yaml(_read_bytes(self.root, PROJECT))
+            self.paths = _resources(self._raw.get("resources"))
+        if FONT not in self.paths and Path(root, FONT).is_file():
+            self.paths[FONT] = FONT
+
+    @property
+    def files(self) -> list[str]:
+        return [*MODELS, *self.paths]
+
+    def read(self, file: str) -> BaseModel | bytes:
+        """One file of the project or section of project.yaml, its own content checked."""
+        if file not in MODELS:
+            return read_file(self.root, file, self.paths[file])
+        if self.old:
+            old = OLD_FILES[file]
+            return _check(MODELS[file], _read_json(_read_bytes(self.root, old), old), old)
+        if file == PROJECT:
+            sections = {"resources", *(one.partition("/")[2] for one in MODELS)}
+            raw = {key: value for key, value in self._raw.items() if key not in sections}
+        else:
+            raw = self._raw.get(file.partition("/")[2]) or {}
+        return _check(MODELS[file], raw, file)
+
+
+def is_old(root: Path) -> bool:
+    """A game last saved by version 1.4 or older."""
+    return not Path(root, PROJECT).exists() and Path(root, OLD_FILES[PROJECT]).is_file()
+
+
+def is_game(root: Path) -> bool:
+    return Path(root, PROJECT).is_file() or is_old(root)
+
+
+def has_room(root: Path, name: str) -> bool:
+    try:
+        return file_name("rooms", name) in Layout(root).paths
+    except ProjectError:
+        return True  # building the game will tell what is wrong
+
+
+def project_files(root: Path) -> list[Path]:
+    """Every file on the disk that the project is read from."""
+    heads = [Path(root, file) for file in (OLD_FILES.values() if is_old(root) else [PROJECT])]
+    try:
+        return heads + [Path(root, path) for path in Layout(root).paths.values()]
+    except ProjectError:
+        return heads
+
+
+def read_file(root: Path, file: str, path: str) -> BaseModel | bytes:
+    """A resource that is at this path; mistakes in it are reported with the path."""
+    data = _read_bytes(root, path)
+    try:
+        return parse_file(file, data)
+    except ProjectError as error:
+        raise ProjectError(path, error.item, error.message) from error
 
 
 def parse_file(file: str, data: bytes) -> BaseModel | bytes:
     folder, _, name = file.partition("/")
-    model = MODELS.get(file) or FOLDER_MODELS.get(folder)
-    if model:
-        return _parse(model, data, file)
+    if folder in FOLDER_MODELS:
+        return _check(FOLDER_MODELS[folder], _read_json(data, file), file)
     if folder == "sprites":
         _animations(data, file)
     elif len(data) != 1024:
@@ -397,9 +518,9 @@ def assemble(root: Path, files: Files) -> Project:
 
     return Project(
         root=root,
-        config=files["project.json"],
-        items=dict(sorted(files["items.json"].root.items())),
-        texts=files["texts.json"],
+        config=files[PROJECT],
+        items=dict(sorted(files[ITEMS].root.items())),
+        texts=files[TEXTS],
         charsets={name: content for name, (_, content) in folder("charsets").items()},
         prefabs={name: content for name, (_, content) in folder("prefabs").items()},
         sprites={name: _animations(content, file) for name, (file, content) in folder("sprites").items()},
@@ -411,8 +532,8 @@ def assemble(root: Path, files: Files) -> Project:
 
 
 def read_files(root: Path) -> Files:
-    root = Path(root)
-    return {file: read_file(root, file) for file in (p.relative_to(root).as_posix() for p in project_files(root))}
+    layout = Layout(root)
+    return {file: layout.read(file) for file in layout.files}
 
 
 def read_project(root: Path) -> Project:
@@ -464,7 +585,7 @@ class _Checker:
 
     def run(self) -> None:
         p = self.p
-        self.file = "items.json"
+        self.file = ITEMS
         with self.element():
             if len(p.items) > MAX_ITEMS:
                 self.fail("items", f"{len(p.items)} przedmiotów; limit to {MAX_ITEMS}")
@@ -475,11 +596,11 @@ class _Checker:
                 if item.look is not None:
                     self.text(item.look)
 
-        self.file = "texts.json"
+        self.file = TEXTS
         for verb in dict.fromkeys(p.config.verbs):
             with self.element():
                 if p.config.verbs.count(verb) > 1:
-                    self.fail(verb, "czasownik powtarza się w project.json")
+                    self.fail(verb, "czasownik powtarza się w project.yaml")
                 if verb not in p.texts.defaults:
                     self.fail(verb, "brak domyślnej odpowiedzi dla czasownika")
         for verb in p.texts.defaults:
@@ -495,7 +616,7 @@ class _Checker:
             with self.element():
                 self.known(prefab.charset, p.charsets, "zestaw znaków")
 
-        self.file = "project.json"
+        self.file = PROJECT
         with self.element():
             if len(p.rooms) > MAX_ROOMS:
                 self.fail("rooms", f"{len(p.rooms)} lokacji; limit to {MAX_ROOMS}")

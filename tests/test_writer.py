@@ -4,22 +4,22 @@ from pathlib import Path
 
 import pytest
 
-from adventure_studio.model import project_files, read_file
+from adventure_studio.model import FOLDER_MODELS, Layout
 from adventure_studio.writer import save_file, to_json
 
 EXAMPLE = Path(__file__).parents[1] / "examples/wieza"
-JSON = [p.relative_to(EXAMPLE).as_posix() for p in project_files(EXAMPLE)
-        if p.suffix == ".json" and p.parent.name != "sprites"]
+LAYOUT = Layout(EXAMPLE)
+JSON = [file for file in LAYOUT.paths if file.partition("/")[0] in FOLDER_MODELS]
 
 
 @pytest.mark.parametrize("file", JSON)
 def test_saved_example_has_the_same_content(file):
-    text = to_json(read_file(EXAMPLE, file))
+    text = to_json(LAYOUT.read(file))
     assert json.loads(text) == json.loads((EXAMPLE / file).read_text(encoding="utf-8"))
 
 
 def test_tiles_are_saved_one_row_a_line():
-    lines = to_json(read_file(EXAMPLE, "prefabs/karczma_tlo_gora.json")).splitlines()
+    lines = to_json(LAYOUT.read("prefabs/karczma_tlo_gora.json")).splitlines()
     assert len([line for line in lines if line.count(",") >= 39]) == 9
 
 

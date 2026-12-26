@@ -8,7 +8,7 @@ from adventure_studio.builder import build
 from adventure_studio.cli import main
 from adventure_studio.emulator import Emulator
 from adventure_studio.model import ProjectError, load_project
-from conftest import edit_json
+from conftest import edit_json, list_files
 
 
 @pytest.mark.parametrize("pal", [True, False])
@@ -51,6 +51,7 @@ def test_data_that_does_not_fit_lists_room_sizes(mini):
         name = mini / f"rooms/r{n:02}.json"
         name.write_text((mini / "rooms/pokoj.json").read_text(encoding="utf-8"), encoding="utf-8")
         edit_json(name, use)
+    list_files(mini)
     with pytest.raises(ProjectError, match=r"zestaw znaków z\d\d: \d+ B"):
         build(mini)
 
@@ -62,9 +63,9 @@ def test_command_line_build(mini, capsys):
 
 
 def test_command_line_reports_project_errors(mini, capsys):
-    (mini / "items.json").unlink()
+    (mini / "rooms/sien.json").unlink()
     assert main(["build", str(mini)]) == 1
-    assert "items.json" in capsys.readouterr().err
+    assert "rooms/sien.json" in capsys.readouterr().err
 
 
 def test_second_build_packs_only_what_changed(mini, monkeypatch):

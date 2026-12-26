@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 
 from ..analysis import Analysis, summary, warnings
 from ..errors import ProjectError
-from ..model import FOLDERS, FONT, Prefab, Project, Room, file_name, parse_file
+from ..model import FOLDERS, FONT, ITEMS, PROJECT, TEXTS, Prefab, Project, Room, file_name, parse_file
 from ..preview.session import Session
 from ..preview.watcher import Watcher
 from ..preview.wheel import ignore_wheel
@@ -518,7 +518,7 @@ class EditorWindow(QMainWindow):
             try:
                 content = parse_file(file, path.read_bytes())
                 if not known:
-                    self.document.check_name(kind, name)
+                    self.document.check_name(kind, name, path)
             except (ProjectError, OSError) as error:
                 self.tell(f"{path.name}: {error.message if isinstance(error, ProjectError) else error}")
                 continue
@@ -629,13 +629,13 @@ class EditorWindow(QMainWindow):
     def _open_problem(self, item) -> None:
         file, element, rule = item.data(Qt.UserRole) or ("", "", None)
         start = self.document.project.config.start.room
-        if (file, element) == ("project.json", "start") and start in self.document.project.rooms:
+        if (file, element) == (PROJECT, "start") and start in self.document.project.rooms:
             self.open_element("rooms", start)  # the hero is moved there
             self.room_tabs.setCurrentWidget(self.room_view)
             self.set_layer("actors")
             self.canvas.select(len(self.document.project.rooms[start].npcs))
             return
-        page = {"items.json": "Przedmioty", "texts.json": "Teksty", "project.json": "Ustawienia",
+        page = {ITEMS: "Przedmioty", TEXTS: "Teksty", PROJECT: "Ustawienia",
                 FONT: "Czcionka"}.get(file)
         if page:
             self.open_element("game", page)

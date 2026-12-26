@@ -1,0 +1,65 @@
+version: 1
+target: xl64
+title: Wieża
+start:
+  room: karczma
+  at: [8, 16]
+hero:
+  sprite: bohater
+  walk: walk-right
+flags: [po_wstepie, wie_o_studni, wieza_otwarta, latarnia_swieci]
+vars: {}
+verbs: [Idź, Mów, Użyj, Podnieś, Otwórz, Zamknij, Popchnij, Pociągnij, Daj, Patrz]
+items:
+  lina:
+    name: Lina
+    start: karczma
+    look: Mocna lina. Dziesięć łokci, może więcej.
+  klucz:
+    name: Klucz
+    start: null
+    look: Zardzewiały klucz. Jeszcze mokry.
+texts:
+  defaults:
+    Idź: Nie dojdę tam.
+    Mów: Nie ma z kim rozmawiać.
+    Użyj: To nic nie da.
+    Podnieś: Nie uniosę tego.
+    Otwórz: Tego nie da się otworzyć.
+    Zamknij: Tego nie da się zamknąć.
+    Popchnij: Ani drgnie.
+    Pociągnij: Szarpię, ale na próżno.
+    Daj: Nikt tego nie chce.
+    Patrz: Nic ciekawego.
+  shared: {}
+resources:
+  font: font.fnt
+  charsets:
+    karczma_dol: charsets/karczma_dol.fnt
+    karczma_gora: charsets/karczma_gora.fnt
+    podworze_dol: charsets/podworze_dol.fnt
+    podworze_gora: charsets/podworze_gora.fnt
+    wieza_dol: charsets/wieza_dol.fnt
+    wieza_gora: charsets/wieza_gora.fnt
+  prefabs:
+    karczma_tlo_dol: prefabs/karczma_tlo_dol.json
+    karczma_tlo_gora: prefabs/karczma_tlo_gora.json
+    latarnia_zapalona: prefabs/latarnia_zapalona.json
+    latarnia_zgaszona: prefabs/latarnia_zgaszona.json
+    lina: prefabs/lina.json
+    podworze_tlo_dol: prefabs/podworze_tlo_dol.json
+    podworze_tlo_gora: prefabs/podworze_tlo_gora.json
+    wieza_otwarta: prefabs/wieza_otwarta.json
+    wieza_tlo_dol: prefabs/wieza_tlo_dol.json
+    wieza_tlo_gora: prefabs/wieza_tlo_gora.json
+    wieza_zamknieta: prefabs/wieza_zamknieta.json
+  sprites:
+    bohater: sprites/bohater.sprite.json
+    karczmarz: sprites/karczmarz.sprite.json
+    kot: sprites/kot.sprite.json
+  rooms:
+    karczma: rooms/karczma.json
+    podworze: rooms/podworze.json
+    wieza: rooms/wieza.json
+  dialogs:
+    karczmarz: dialogs/karczmarz.json

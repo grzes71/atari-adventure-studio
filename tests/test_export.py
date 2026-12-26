@@ -7,7 +7,7 @@ import pytest
 
 from adventure_studio.builder import build
 from adventure_studio.editor.games import EXAMPLE
-from conftest import ROOM, edit_json
+from conftest import ROOM, edit_json, list_files
 from test_analyst import wait_until
 from test_editor import app, make_window, undo, window  # noqa: F401
 from test_sound import add_sound, step
@@ -63,6 +63,7 @@ def test_memory_page_when_the_game_does_not_fit(window, mini):  # noqa: F811
         (mini / f"charsets/z{number:02}.fnt").write_bytes(noise.randbytes(1024))
         (mini / f"rooms/r{number:02}.json").write_text(json.dumps(
             like | {"charset_a": f"z{number:02}", "charset_b": f"z{number:02}"}), encoding="utf-8")
+    list_files(mini)
     window._load_disk_changes()
     window.open_element("game", "Pamięć")
     page = window.game_view.memory
@@ -92,7 +93,7 @@ def test_export_can_be_given_up(window):  # noqa: F811
     window.ask_export = lambda name: None
     window.document.create("flags", "nowa", None)
     window.export_action.trigger()
-    assert window.document.changed_files() == {"project.json"} and window.export_action.isEnabled()
+    assert window.document.changed_files() == {"project.yaml"} and window.export_action.isEnabled()
 
 
 def test_export_with_errors(window, mini, tmp_path):  # noqa: F811

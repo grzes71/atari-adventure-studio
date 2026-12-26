@@ -29,7 +29,7 @@ def test_set_and_clear_flag(play):
 
 
 def test_flags_above_seven_use_the_next_byte(play, mini):
-    edit_json(mini / "project.json", lambda c: c["flags"].extend(f"f{n}" for n in range(20)))
+    edit_json(mini / "project.yaml", lambda c: c["flags"].extend(f"f{n}" for n in range(20)))
     player = do_and_wait(play(do=[{"set_flag": "f15"}]))
     assert [name for name in player.project.config.flags if player.flag(name)] == ["f15"]
 
@@ -144,7 +144,7 @@ def test_end_game_shows_the_text_and_restarts(play):
 
 
 def test_rule_runs_when_already_in_place(play, mini):
-    edit_json(mini / "project.json", lambda c: c["start"].update(at=[5, 15]))
+    edit_json(mini / "project.yaml", lambda c: c["start"].update(at=[5, 15]))
     player = play()
     before = player.state("HERO_X"), player.state("HERO_Y")
     do_and_wait(player)
@@ -214,7 +214,7 @@ def test_look_works_without_walking(play):
 
 
 def test_using_an_item_needs_the_right_one(play, mini):
-    edit_json(mini / "items.json", lambda d: d.update(baton={"name": "Baton", "start": None}))
+    edit_json(mini / "project.yaml/items", lambda d: d.update(baton={"name": "Baton", "start": None}))
 
     def rules(room):
         room["on_enter"] = [{"take": "klucz"}, {"take": "baton"}]

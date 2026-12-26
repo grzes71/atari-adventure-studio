@@ -156,7 +156,7 @@ def test_holding_the_button_does_not_skip_pages(talk):
 
 
 def test_shared_text_in_a_node_leaves_room_for_options(talk, mini):
-    edit_json(mini / "texts.json", lambda t: t["shared"].update(dluga=TWO_PAGES))
+    edit_json(mini / "project.yaml/texts", lambda t: t["shared"].update(dluga=TWO_PAGES))
     player = talk({"a": {"text": "@dluga", "options": [option("Pa.")]}})
     assert panel(player)[:3] == ["Pierwszy wiersz.", "Drugi wiersz.", ""]
     player.click()

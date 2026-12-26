@@ -6,10 +6,11 @@ import tempfile
 from pathlib import Path
 
 import pytest
+import yaml
 
 from adventure_studio.builder import build
 from adventure_studio.emulator import find_mads
-from adventure_studio.model import load_project
+from adventure_studio.model import FOLDERS, FONT, OLD_FILES, file_name, load_project
 from adventure_studio.player import Player
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # windows without a screen
@@ -38,8 +39,43 @@ def mini(tmp_path):
     return root
 
 
+def read_yaml(path: Path) -> dict:
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def write_yaml(path: Path, data) -> None:
+    path.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def list_files(root: Path) -> None:
+    """List in project.yaml what is in the game's folders now."""
+    data = read_yaml(root / "project.yaml")
+    data["resources"] = {"font": FONT} if (root / FONT).exists() else {}
+    for kind, suffix in FOLDERS.items():
+        names = sorted(path.name.removesuffix(suffix) for path in (root / kind).glob(f"*{suffix}"))
+        data["resources"][kind] = {name: file_name(kind, name) for name in names}
+    write_yaml(root / "project.yaml", data)
+
+
+def make_old(root: Path) -> None:
+    """The game as version 1.4 would have saved it."""
+    data = read_yaml(root / "project.yaml")
+    del data["resources"]
+    parts = {"items.json": data.pop("items"), "texts.json": data.pop("texts"), "project.json": data}
+    assert parts.keys() == set(OLD_FILES.values())
+    for file, part in parts.items():
+        (root / file).write_text(json.dumps(part, ensure_ascii=False), encoding="utf-8")
+    (root / "project.yaml").unlink()
+
+
 def edit_json(path: Path, change) -> None:
-    """Load a JSON file, let `change` modify the data, and save it back."""
+    """Load a JSON file, let `change` modify the data, and save it back; the same for project.yaml and its sections."""
+    if "project.yaml" in (path.name, path.parent.name):
+        file = path if path.name == "project.yaml" else path.parent
+        data = read_yaml(file)
+        change(data if path == file else data[path.name])
+        write_yaml(file, data)
+        return
     data = json.loads(path.read_text(encoding="utf-8"))
     change(data)
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
