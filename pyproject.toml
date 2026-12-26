@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "atari-adventure-studio"
-version = "1.4.0"
+version = "1.5.0"
 description = "Point-and-click adventure game generator for 8-bit Atari computers"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2.10,<3", "zx0==2.2.0", "pillow>=11", "PySide6-Essentials>=6.12,<7",
+dependencies = ["pydantic>=2.10,<3", "zx0==2.2.0", "pillow>=11", "PySide6-Essentials>=6.12,<7", "PyYAML>=6.0.2,<7",
                 "sounddevice>=0.5.1,<0.6"]
 
 [project.optional-dependencies]

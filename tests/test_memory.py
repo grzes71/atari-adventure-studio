@@ -16,6 +16,7 @@ import test_wieza
 
 INITAD = 0x2E2
 SIZES = {name: size for name, (_, size) in abi.REGIONS.items()}
+from conftest import edit_json, list_files
 
 
 def segments(xex: Path) -> list[tuple[int, int]]:
@@ -45,9 +46,8 @@ def noisy(root, count, seed=1):
             "charset_a": f"z{number:02}", "charset_b": f"z{number:02}", "objects": [], "hotspots": [],
             "map": [{"prefab": f"t{number:02}", "at": [0, 0]}],
             "on_enter": [{"say": name}, {"goto_room": {"room": follow, "at": [20, 16]}}]}))
-    config = json.loads((root / "project.json").read_text(encoding="utf-8"))
-    config["start"]["room"] = names[0]
-    (root / "project.json").write_text(json.dumps(config), encoding="utf-8")
+    list_files(root)
+    edit_json(root / "project.yaml", lambda config: config["start"].update(room=names[0]))
     return names
 
 

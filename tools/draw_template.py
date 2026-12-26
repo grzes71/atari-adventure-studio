@@ -7,7 +7,8 @@ import json
 import shutil
 from pathlib import Path
 
-from adventure_studio.model import read_file
+from adventure_studio.editor.document import Document
+from adventure_studio.model import load_project
 from adventure_studio.writer import to_json
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,13 +41,14 @@ def main() -> None:
     (GAME / "charsets/podstawowy.fnt").write_bytes(charset.ljust(1024, b"\0"))
     (GAME / "sprites").mkdir()
     shutil.copy(EXAMPLE / "sprites/bohater.sprite.json", GAME / "sprites/bohater.sprite.json")
-    verbs = json.loads((EXAMPLE / "project.json").read_text(encoding="utf-8"))["verbs"]
+    verbs = load_project(EXAMPLE).config.verbs
     write("project.json", {
         "version": 1, "target": "xl64", "title": "Nowa gra", "start": {"room": "pokoj", "at": [20, 16]},
         "hero": {"sprite": "bohater", "walk": "walk-right"}, "flags": [], "vars": {}, "verbs": verbs,
     })
     write("items.json", {})
-    write("texts.json", {"defaults": {verb: "Nic z tego." for verb in verbs} | {"Patrz": "Nic ciekawego."}, "shared": {}})
+    write("texts.json", {"defaults": {verb: "Nic z tego." for verb in verbs} | {
+        "Idź": "Nie dojdę tam.", "Mów": "Nie ma z kim rozmawiać.", "Patrz": "Nic ciekawego."}, "shared": {}})
     write("prefabs/sciana.json", {"charset": "podstawowy", "width": 40, "height": 13, "tiles": [[4] * 40] * 13})
     floor = [[7] * 40, *([6 if (x + 5 * row) % 10 == 9 else 5 for x in range(40)] for row in range(4))]
     write("prefabs/podloga.json", {"charset": "podstawowy", "width": 40, "height": 5, "tiles": floor})
@@ -55,9 +57,11 @@ def main() -> None:
         "map": [{"prefab": "sciana", "at": [0, 0]}, {"prefab": "podloga", "at": [0, 13]}],
         "walk": [[2, 14, 37, 17]],
     })
-    for path in GAME.rglob("*.json"):  # in the editor's own layout
-        if path.parent.name != "sprites":
-            path.write_text(to_json(read_file(GAME, path.relative_to(GAME).as_posix())), encoding="utf-8")
+    game = Document(GAME)  # until now with project.json, as in version 1.4
+    for name, prefab in game.project.prefabs.items():
+        (GAME / f"prefabs/{name}.json").write_text(to_json(prefab), encoding="utf-8")
+    (GAME / "rooms/pokoj.json").write_text(to_json(game.project.rooms["pokoj"]), encoding="utf-8")
+    game.save()
 
 
 if __name__ == "__main__":

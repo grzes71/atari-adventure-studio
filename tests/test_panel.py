@@ -91,7 +91,7 @@ def test_holding_moves_smoothly(player):
 
 
 def test_inventory_shows_only_carried_items(mini):
-    edit_json(mini / "items.json", lambda d: d.update(baton={"name": "Baton", "start": None}))
+    edit_json(mini / "project.yaml/items", lambda d: d.update(baton={"name": "Baton", "start": None}))
     with Player(build(mini), load_project(mini)) as player:
         player.wait_idle()
         assert player.read_panel()[3].split() == []
@@ -122,7 +122,7 @@ def test_verb_of_two_words_is_shown_whole(mini):
                 target[name] = target.pop("Idź")
         return change
 
-    for file in ("project.json", "texts.json"):
+    for file in ("project.yaml", "project.yaml/texts"):
         edit_json(mini / file, rename("Idź do"))
     with Player(build(mini), load_project(mini)) as player:
         player.wait_idle()
@@ -232,8 +232,8 @@ def test_taps_walk_through_the_verbs(player):
 
 def test_wide_verbs_are_refused(mini):
     wide = dict(zip(load_project(mini).config.verbs, ("Wędrujemy", "Rozmawiaj", "Zastosuj")))
-    edit_json(mini / "project.json", lambda d: d.update(verbs=[wide.get(verb, verb) for verb in d["verbs"]]))
-    edit_json(mini / "texts.json", lambda d: d.update(
+    edit_json(mini / "project.yaml", lambda d: d.update(verbs=[wide.get(verb, verb) for verb in d["verbs"]]))
+    edit_json(mini / "project.yaml/texts", lambda d: d.update(
         defaults={wide.get(verb, verb): text for verb, text in d["defaults"].items()}))
     with pytest.raises(ProjectError, match="razem o 7"):
         build(mini)
@@ -242,7 +242,7 @@ def test_wide_verbs_are_refused(mini):
 
 def test_twelve_items_fit_the_panel(mini):
     names = [f"rzecz{letter}" for letter in "abcdefghijkl"]
-    edit_json(mini / "items.json", lambda d: d.update({name: {"name": name.title(), "start": None} for name in names[1:]}))
+    edit_json(mini / "project.yaml/items", lambda d: d.update({name: {"name": name.title(), "start": None} for name in names[1:]}))
     project = load_project(mini)
     with Player(build(mini), project) as player:
         player.wait_idle()
@@ -264,7 +264,7 @@ def carry(mini):
 
     def run(count):
         names = {f"a{number:02}": {"name": f"A{number}", "start": None} for number in range(count)}
-        edit_json(mini / "items.json", lambda d: d.update(names))
+        edit_json(mini / "project.yaml/items", lambda d: d.update(names))
         player = Player(build(mini), load_project(mini))
         players.append(player)
         player.wait_idle()
@@ -343,7 +343,7 @@ def test_empty_fields_before_the_page_button(carry):
 
 @pytest.mark.parametrize("pal", [True, False])
 def test_colours_of_the_panel(mini, pal):
-    edit_json(mini / "project.json", lambda c: c.update(panel={"back": 0x34, "text": 14}))
+    edit_json(mini / "project.yaml", lambda c: c.update(panel={"back": 0x34, "text": 14}))
     with Player(build(mini), load_project(mini), pal=pal) as player:
         player.wait_idle()
         pixels = player.emu.step(0, 0, False).pixels
@@ -354,5 +354,5 @@ def test_colours_of_the_panel(mini, pal):
 
 def test_without_colours_the_game_is_the_same(mini):
     before = build(mini).xex.read_bytes()
-    edit_json(mini / "project.json", lambda c: c.update(panel={"back": 0x92, "text": 12}))
+    edit_json(mini / "project.yaml", lambda c: c.update(panel={"back": 0x92, "text": 12}))
     assert build(mini).xex.read_bytes() == before

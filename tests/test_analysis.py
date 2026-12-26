@@ -12,7 +12,7 @@ from adventure_studio.builder import build
 from adventure_studio.cli import main
 from adventure_studio.model import load_project
 from adventure_studio.player import Player
-from conftest import ROOM, edit_json
+from conftest import ROOM, edit_json, list_files
 from test_game_rules import HALL, make_move, questions, settle
 
 WIEZA = Path(__file__).parents[1] / "examples/wieza"
@@ -99,7 +99,7 @@ def test_state_limit(wieza):
 def test_many_parallel_puzzles(mini):
     """More states than can be looked through, but any order of moves ends the game."""
     flags = [f"f{chain}_{step}" for chain in range(8) for step in range(3)]
-    edit_json(mini / "project.json", lambda c: c.update(flags=[*c["flags"], *flags]))
+    edit_json(mini / "project.yaml", lambda c: c.update(flags=[*c["flags"], *flags]))
     ends = [f"f{chain}_2" for chain in range(8)]
     door(mini,
          {"verb": "Zamknij", "if": [{"flag": flag} for flag in ends], "do": [END]})
@@ -121,7 +121,7 @@ def test_many_parallel_puzzles(mini):
 def test_flags_nobody_reads_do_not_multiply_states(mini):
     before = analyse(load_project(mini)).states
     extra = [f"f{n}" for n in range(20)]
-    edit_json(mini / "project.json", lambda c: c["flags"].extend(extra))
+    edit_json(mini / "project.yaml", lambda c: c["flags"].extend(extra))
     edit_json(mini / ROOM, lambda r: r["hotspots"].extend(
         {"id": flag, "name": "F", "rect": [n + 8, 2, n + 8, 3], "stand": [10, 16], "facing": "left",
          "rules": [{"verb": "Użyj", "do": [{"set_flag": flag}]}]} for n, flag in enumerate(extra[:12])))
@@ -154,12 +154,13 @@ def test_cursor_colour_in_the_background(good):
 
 
 def test_unused_item(good):
-    edit_json(good / "items.json", lambda items: items.update(but={"name": "But", "start": None}))
-    assert found(good) == {("items.json", "but")}
+    edit_json(good / "project.yaml/items", lambda items: items.update(but={"name": "But", "start": None}))
+    assert found(good) == {("project.yaml/items", "but")}
 
 
 def test_unreachable_room(good):
     (good / "rooms/loch.json").write_text((good / HALL).read_text(encoding="utf-8"), encoding="utf-8")
+    list_files(good)
     assert found(good) == {("rooms/loch.json", "")}
 
 
@@ -187,6 +188,7 @@ def test_separate_walk_areas(good):
 
 def test_warnings_without_an_analysis(good):
     (good / "rooms/loch.json").write_text((good / HALL).read_text(encoding="utf-8"), encoding="utf-8")
+    list_files(good)
     assert warnings(load_project(good), None) == []
 
 
@@ -200,10 +202,10 @@ def test_check_command(wieza, good, mini, capsys):
     door(mini)
     assert main(["check", str(mini)]) == 1
     assert "gry nie da się ukończyć" in capsys.readouterr().out
-    edit_json(mini / "project.json", lambda c: c["start"].update(room="nigdzie"))
+    edit_json(mini / "project.yaml", lambda c: c["start"].update(room="nigdzie"))
     assert main(["check", str(mini)]) == 1
     assert "nigdzie" in capsys.readouterr().err
-    (mini / "items.json").write_text(json.dumps([]))
+    edit_json(mini / "project.yaml", lambda c: c.update(items=[1]))
     assert main(["check", str(mini)]) == 1
 
 
@@ -250,6 +252,7 @@ def test_cursor_colour_in_an_object(good):
     (good / "charsets/a.fnt").write_bytes(glyphs)
     (good / "prefabs/lampa.json").write_text(
         '{"charset": "a", "width": 1, "height": 1, "tiles": [[129]]}', encoding="utf-8")
+    list_files(good)
     edit_json(good / HALL, lambda r: r.update(objects=[
         {"id": "lampa", "at": [20, 2], "states": [{"prefab": "lampa", "if": [{"flag": "otwarte"}]}]}]))
     assert found(good) == {(HALL, "colors")}
@@ -274,10 +277,10 @@ def test_a_node_with_too_many_answers_at_once(good):
 
 
 def test_colours_of_the_panel(good):
-    edit_json(good / "project.json", lambda c: c.update(panel={"back": 0x3A, "text": 12}))
+    edit_json(good / "project.yaml", lambda c: c.update(panel={"back": 0x3A, "text": 12}))
     problem, = warnings(load_project(good), None)
-    assert (problem.file, problem.item) == ("project.json", "panel") and "liter" in problem.message
-    edit_json(good / "project.json", lambda c: c.update(panel={"back": 0x0F, "text": 2}))  # as the cursor, 14
+    assert (problem.file, problem.item) == ("project.yaml", "panel") and "liter" in problem.message
+    edit_json(good / "project.yaml", lambda c: c.update(panel={"back": 0x0F, "text": 2}))  # as the cursor, 14
     assert [(p.file, p.item) for p in warnings(load_project(good), None)] == [(ROOM, "colors"), (HALL, "colors")]
 
 

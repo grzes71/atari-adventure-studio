@@ -16,7 +16,7 @@ from .logic import (
     PANEL_FIELD, compile_room, panel_label, shared_text_id, shared_texts, used_animations, used_sounds, verb_center,
     verb_columns,
 )
-from .model import Place, Project, load_project
+from .model import ITEMS, PROJECT, TEXTS, Place, Project, load_project
 from .paths import ENGINE
 
 
@@ -55,7 +55,7 @@ class DoesNotFit(ProjectError):
     """The report has the sizes, and what is free before rooms and character sets are placed."""
 
     def __init__(self, message: str, report: MemoryReport):
-        super().__init__("project.json", "rooms", message)
+        super().__init__(PROJECT, "rooms", message)
         self.report = report
 
     def __reduce__(self):  # so that it can come from another process
@@ -117,7 +117,7 @@ def place(blocks: dict[str, bytes], free: dict[str, int], hidden_first: bool = F
             total = sum(map(len, blocks.values()))
             largest = sorted(blocks.items(), key=lambda one: -len(one[1]))[:8]
             sizes = "; ".join(f"{name}: {len(block)} B" for name, block in largest)
-            raise ProjectError("project.json", "rooms", f"dane nie mieszczą się w pamięci: lokacje i zestawy znaków "
+            raise ProjectError(PROJECT, "rooms", f"dane nie mieszczą się w pamięci: lokacje i zestawy znaków "
                                f"zajmują {total} B, a wolne jest {sum(free.values())} B w częściach po "
                                f"{', '.join(str(size) for size in free.values())} B. Największe: {sizes}")
         start, size = abi.REGIONS[region]
@@ -132,9 +132,9 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
     rooms = list(project.rooms)
     letters = config.letter_codes
 
-    verbs = b"".join(panel_label(v, "project.json", v, letters).ljust(PANEL_FIELD, b"\0") for v in config.verbs)
+    verbs = b"".join(panel_label(v, PROJECT, v, letters).ljust(PANEL_FIELD, b"\0") for v in config.verbs)
     for name, item in project.items.items():
-        panel_label(item.name, "items.json", name)
+        panel_label(item.name, ITEMS, name)
     texts = shared_texts(project)
     data.table("VERB_LABELS", verbs)
     columns = verb_columns(config.verbs)
@@ -150,7 +150,7 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
     ):
         data.table(name, bytes(value(*places[verb]) for verb in range(abi.VERB_COUNT)))
     data.table("FONT_PACKED", pack(project.font))
-    data.pointers("SHARED", [data.add(encode_text(text, file="texts.json", letters=letters)) for text in texts])
+    data.pointers("SHARED", [data.add(encode_text(text, file=TEXTS, letters=letters)) for text in texts])
 
     data.symbols["ITEM_COUNT"] = len(items)
     names = len(config.verbs) + len(project.texts.shared)
@@ -202,7 +202,7 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
     shared = len(data.bytes) + 2 * sum(map(len, groups))  # with the tables of addresses
     free = {region: size for region, (_, size) in abi.REGIONS.items()}
     if shared > free["main"]:
-        raise ProjectError("project.json", "rooms", f"dane wspólne zajmują {shared} B, a mieści się {free['main']} B")
+        raise ProjectError(PROJECT, "rooms", f"dane wspólne zajmują {shared} B, a mieści się {free['main']} B")
     free["main"] -= shared
     blocks = {label.format(name): block for label, group in zip(labels, groups) for name, block in group.items()}
     sound_sizes = {name: len(sound) for name, sound in sounds.items()}
@@ -290,7 +290,7 @@ def _assemble_game(data: _Data, out: Path) -> dict[str, int]:
 
 def _starting_in(room: str, project: Project) -> Project:
     if room not in project.rooms:
-        raise ProjectError("project.json", room, "nieznana nazwa: lokacja")
+        raise ProjectError(PROJECT, room, "nieznana nazwa: lokacja")
     x1, y1, x2, y2 = project.rooms[room].walk[0]
     start = Place(room=room, at=((x1 + x2) // 2, (y1 + y2) // 2))
     return replace(project, config=project.config.model_copy(update={"start": start}))

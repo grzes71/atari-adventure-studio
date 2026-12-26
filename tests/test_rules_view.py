@@ -213,8 +213,8 @@ def test_new_names_from_the_list(window, kind, action, title):
 
 
 def test_new_flag_in_a_condition(window, mini):
-    edit_json(mini / "project.json", lambda c: c.update(flags=[], vars={}))
-    edit_json(mini / "items.json", lambda items: items.clear())
+    edit_json(mini / "project.yaml", lambda c: c.update(flags=[], vars={}))
+    edit_json(mini / "project.yaml/items", lambda items: items.clear())
     edit_json(mini / ROOM, lambda r: r.update(objects=[], hotspots=[{**r["hotspots"][0], "rules": [
         {"verb": "Użyj", "do": []}]}]))
     edit_json(mini / "dialogs/rozmowa.json", lambda d: d.update(nodes={"a": {"text": "x"}}))
@@ -389,7 +389,7 @@ def test_undo_in_the_selected_action_keeps_it(window, mini):
 def test_a_problem_opens_the_rule_with_this_very_name(window, mini):
     set_door(mini, {"goto_room": {"room": "pokoj", "at": [20, 15]}}, {"say": "Ten pokoj jest ok."})
     edit_json(mini / ROOM, lambda r: r["hotspots"][0]["rules"].append({"verb": "Użyj", "do": [{"set_flag": "ok"}]}))
-    edit_json(mini / "project.json", lambda c: c["flags"].remove("ok"))
+    edit_json(mini / "project.yaml", lambda c: c["flags"].remove("ok"))
     window._load_disk_changes()
     window.check_problems()
     rows = [window.problem_list.item(n) for n in range(window.problem_list.count())]

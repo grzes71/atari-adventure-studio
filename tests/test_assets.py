@@ -3,7 +3,7 @@ import pytest
 from adventure_studio.assets import encode_text, object_tiles, render_map, zx0_pack, zx0_unpack
 from adventure_studio.model import ProjectError, load_project
 from adventure_studio.sprites import load_sprites
-from conftest import FIXTURES, edit_json
+from conftest import FIXTURES, edit_json, list_files
 
 ROOM = "rooms/pokoj.json"
 
@@ -53,8 +53,8 @@ def test_explicit_newline_starts_a_line():
 
 def test_unknown_character_is_reported():
     with pytest.raises(ProjectError, match="€") as caught:
-        encode_text("5 €", file="texts.json")
-    assert caught.value.file == "texts.json"
+        encode_text("5 €", file="project.yaml/texts")
+    assert caught.value.file == "project.yaml/texts"
 
 
 def test_word_longer_than_line_is_reported():
@@ -92,6 +92,7 @@ def test_object_states_share_one_rectangle(mini):
 
 def test_prefab_from_the_other_zone_is_rejected(mini):
     (mini / "charsets/b.fnt").write_bytes(b"\0" * 1024)
+    list_files(mini)
     edit_json(mini / "prefabs/sciana.json", lambda p: p.update(charset="b"))
     with pytest.raises(ProjectError) as caught:
         render_map("pokoj", load_project(mini))

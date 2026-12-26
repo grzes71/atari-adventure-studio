@@ -4,10 +4,10 @@ import pytest
 
 from adventure_studio.model import ProjectError, load_project, read_project
 from adventure_studio.problems import find_problems
-from conftest import edit_json
+from conftest import edit_json, list_files
 
 ROOM, CONFIG, ITEMS, TEXTS, DIALOG = (
-    "rooms/pokoj.json", "project.json", "items.json", "texts.json", "dialogs/rozmowa.json",
+    "rooms/pokoj.json", "project.yaml", "project.yaml/items", "project.yaml/texts", "dialogs/rozmowa.json",
 )
 
 
@@ -77,11 +77,12 @@ def test_syntax_error_in_json_names_the_file(mini):
     assert caught.value.file == ROOM
 
 
-def test_missing_file_is_reported(mini):
-    (mini / ITEMS).unlink()
-    with pytest.raises(ProjectError) as caught:
+@pytest.mark.parametrize("file", [CONFIG, ROOM, "charsets/a.fnt", "font.fnt"])
+def test_missing_file_is_reported(mini, file):
+    (mini / file).unlink()
+    with pytest.raises(ProjectError, match="brak pliku") as caught:
         load_project(mini)
-    assert caught.value.file == ITEMS
+    assert caught.value.file == file
 
 
 def test_charset_must_have_1024_bytes(mini):
@@ -95,6 +96,7 @@ def add_dialog(mini, name, *targets):
     options = [{"text": target, "do": [{"if": [], "then": [{"dialog": target}]}]} for target in targets]
     data = {"room": "pokoj", "start": "a", "nodes": {"a": {"text": "Tak?", "options": options}}}
     (mini / f"dialogs/{name}.json").write_text(json.dumps(data), encoding="utf-8")
+    list_files(mini)
 
 
 def test_dialogs_that_start_each_other_are_rejected(mini):
@@ -235,12 +237,12 @@ def test_a_dialog_of_a_missing_room_is_one_problem(mini):
 
 
 def test_names_too_long_for_the_panel_are_problems(mini):
-    edit_json(mini / "items.json", lambda i: i["klucz"].update(name="Bardzo stary klucz"))
-    edit_json(mini / "project.json", lambda c: c.update(verbs=[
+    edit_json(mini / "project.yaml/items", lambda i: i["klucz"].update(name="Bardzo stary klucz"))
+    edit_json(mini / "project.yaml", lambda c: c.update(verbs=[
         "Rozmawiaj z" if verb == "Popchnij" else verb for verb in c["verbs"]]))
-    edit_json(mini / "texts.json", lambda t: t["defaults"].update({"Rozmawiaj z": t["defaults"].pop("Popchnij")}))
+    edit_json(mini / "project.yaml/texts", lambda t: t["defaults"].update({"Rozmawiaj z": t["defaults"].pop("Popchnij")}))
     assert {(p.file, p.item) for p in find_problems(read_project(mini))} == {
-        ("project.json", "Rozmawiaj z"), ("items.json", "klucz")}
+        ("project.yaml", "Rozmawiaj z"), ("project.yaml/items", "klucz")}
 
 
 # --- games made when there were 8 verbs ----------------------------------------
@@ -255,7 +257,7 @@ def make_old(root, **renamed):
         else:
             data["defaults"] = dict.fromkeys(names, "Nie.")
 
-    for file in (CONFIG, "texts.json"):
+    for file in (CONFIG, "project.yaml/texts"):
         edit_json(root / file, shorten)
 
 
@@ -287,8 +289,10 @@ def test_room_with_too_many_dialogs(mini):
     dialog = {"room": "pokoj", "start": "a", "nodes": {"a": {"text": "Nic.", "options": []}}}
     for number in range(127):  # the project has one already
         (mini / f"dialogs/d{number}.json").write_text(json.dumps(dialog), encoding="utf-8")
+    list_files(mini)
     assert load_project(mini)
     (mini / "dialogs/d127.json").write_text(json.dumps(dialog), encoding="utf-8")
+    list_files(mini)
     problem, = find_problems(read_project(mini))
     assert problem.file == ROOM and "129 dialogów; limit to 128" in problem.message
 

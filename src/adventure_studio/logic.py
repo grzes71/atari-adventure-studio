@@ -7,7 +7,7 @@ from collections import deque
 from . import abi
 from .assets import NEWLINE, PAGE, TEXT_LINES, check_overlaps, encode_text, object_tiles
 from .errors import ProjectError
-from .model import Action, Condition, Project, walk_actions
+from .model import PROJECT, TEXTS, Action, Condition, Project, walk_actions
 
 MAX_LOCAL_TEXTS = 128
 MAX_SHARED_TEXTS = 127
@@ -32,12 +32,12 @@ def panel_label(text: str, file: str, item: str, letters: dict[str, int] | None 
 
 def verb_columns(verbs: list[str]) -> list[tuple[int, int]]:
     """The first cell and the width of the panel's five columns, each as wide as the longer of its two verbs."""
-    widths = [max(len(panel_label(verbs[number], "project.json", verbs[number])) for number in pair)
+    widths = [max(len(panel_label(verbs[number], PROJECT, verbs[number])) for number in pair)
               for pair in zip(*abi.PANEL_VERBS)]
     gaps = len(widths) - 1
     free = PANEL_WIDTH - sum(widths)
     if free < gaps:
-        raise ProjectError("project.json", "verbs", "czasowniki nie mieszczą się w dwóch wierszach panelu; "
+        raise ProjectError(PROJECT, "verbs", "czasowniki nie mieszczą się w dwóch wierszach panelu; "
                            f"skróć najdłuższe, razem o {gaps - free}")
     starts = [1 + sum(widths[:number]) + min(free, 2 * gaps) * number // gaps for number in range(len(widths))]
     return list(zip(starts, widths))
@@ -55,7 +55,7 @@ def shared_texts(project: Project) -> list[str]:
     texts += [item.name for item in project.items.values()]
     texts += [item.look for item in project.items.values() if item.look and not item.look.startswith("@")]
     if len(texts) > MAX_SHARED_TEXTS:
-        raise ProjectError("texts.json", "shared", f"{len(texts)} wspólnych tekstów, razem z nazwami i opisami przedmiotów; "
+        raise ProjectError(TEXTS, "shared", f"{len(texts)} wspólnych tekstów, razem z nazwami i opisami przedmiotów; "
                            f"limit to {MAX_SHARED_TEXTS}")
     return texts
 
@@ -185,7 +185,7 @@ class RoomCompiler:
         if text.startswith("@"):
             shared = self.project.texts.shared
             if text[1:] not in shared:
-                raise ProjectError(file or self.file, text, "brak takiego tekstu w texts.json")
+                raise ProjectError(file or self.file, text, "brak takiego tekstu w project.yaml")
             if not single and lines == TEXT_LINES:
                 return shared_text_id(text, self.project)
             text = shared[text[1:]]  # needs another layout, so the room gets its own copy

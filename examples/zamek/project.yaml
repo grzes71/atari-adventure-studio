@@ -1,0 +1,197 @@
+version: 1
+target: xl64
+title: Zamek
+start:
+  room: droga
+  at: [6, 16]
+hero:
+  sprite: bohater
+  walk: walk-right
+  up: walk-up
+  down: walk-down
+flags: [po_wstepie, brama_otwarta, ma_klucz, spizarnia_otwarta, koza_syta, zna_zlecenie, ma_pierscien, swieca_pali,
+  ma_zelazny, regal_otwarty, loch_otwarty, duch_wolny, zna_haslo, skarbiec_otwarty, szafa_odsunieta]
+vars:
+  uderzenia: 0
+verbs: [Idź, Mów, Użyj, Podnieś, Otwórz, Zamknij, Popchnij, Pociągnij, Daj, Patrz]
+items:
+  list:
+    name: List
+    start: droga
+    look: List z królewską pieczęcią. Dla straży na moście.
+  klucz:
+    name: Kluczyk
+    start: null
+    look: Kluczyk do spiżarni. Pachnie czosnkiem.
+  ser:
+    name: Ser
+    start: spizarnia
+    look: Kawał żółtego sera.
+  swieca:
+    name: Świeca
+    start: spizarnia
+    look: Gruba świeca. Starczy na długo.
+  hak:
+    name: Hak
+    start: stajnia
+    look: Żelazny hak na długim sznurze.
+  pierscien:
+    name: Pierścień
+    start: null
+    look: Złoty pierścień z zielonym oczkiem.
+  mikstura:
+    name: Mikstura
+    start: null
+    look: Srebrzysty płyn. Cicho szumi.
+  zelazny:
+    name: Klucz
+    start: null
+    look: Ciężki żelazny klucz. Do lochu?
+  korona:
+    name: Korona
+    start: skarbiec
+    look: Korona królowej. Cięższa, niż się zdaje.
+texts:
+  defaults:
+    Idź: Nie dojdę tam.
+    Mów: Nie ma z kim rozmawiać.
+    Użyj: To nic nie da.
+    Podnieś: Nie uniosę tego.
+    Otwórz: Tego nie da się otworzyć.
+    Zamknij: Tego nie da się zamknąć.
+    Popchnij: Ani drgnie.
+    Pociągnij: Szarpię, ale na próżno.
+    Daj: Nikt tego nie chce.
+    Patrz: Nic ciekawego.
+  shared:
+    zamkniete: Zamknięte na klucz.
+resources:
+  font: font.fnt
+  charsets:
+    biblioteka_dol: charsets/biblioteka_dol.fnt
+    biblioteka_gora: charsets/biblioteka_gora.fnt
+    cela_dol: charsets/cela_dol.fnt
+    cela_gora: charsets/cela_gora.fnt
+    droga_dol: charsets/droga_dol.fnt
+    droga_gora: charsets/droga_gora.fnt
+    dziedziniec_dol: charsets/dziedziniec_dol.fnt
+    dziedziniec_gora: charsets/dziedziniec_gora.fnt
+    kaplica_dol: charsets/kaplica_dol.fnt
+    kaplica_gora: charsets/kaplica_gora.fnt
+    kuchnia_dol: charsets/kuchnia_dol.fnt
+    kuchnia_gora: charsets/kuchnia_gora.fnt
+    lochy_dol: charsets/lochy_dol.fnt
+    lochy_gora: charsets/lochy_gora.fnt
+    most_dol: charsets/most_dol.fnt
+    most_gora: charsets/most_gora.fnt
+    pracownia_dol: charsets/pracownia_dol.fnt
+    pracownia_gora: charsets/pracownia_gora.fnt
+    sala_dol: charsets/sala_dol.fnt
+    sala_gora: charsets/sala_gora.fnt
+    skarbiec_dol: charsets/skarbiec_dol.fnt
+    skarbiec_gora: charsets/skarbiec_gora.fnt
+    spizarnia_dol: charsets/spizarnia_dol.fnt
+    spizarnia_gora: charsets/spizarnia_gora.fnt
+    stajnia_dol: charsets/stajnia_dol.fnt
+    stajnia_gora: charsets/stajnia_gora.fnt
+    sypialnia_dol: charsets/sypialnia_dol.fnt
+    sypialnia_gora: charsets/sypialnia_gora.fnt
+    wieza_dol: charsets/wieza_dol.fnt
+    wieza_gora: charsets/wieza_gora.fnt
+  prefabs:
+    biblioteka_tlo_dol: prefabs/biblioteka_tlo_dol.json
+    biblioteka_tlo_gora: prefabs/biblioteka_tlo_gora.json
+    cela_tlo_dol: prefabs/cela_tlo_dol.json
+    cela_tlo_gora: prefabs/cela_tlo_gora.json
+    droga_tlo_dol: prefabs/droga_tlo_dol.json
+    droga_tlo_gora: prefabs/droga_tlo_gora.json
+    drzwi_dol: prefabs/drzwi_dol.json
+    drzwi_gora: prefabs/drzwi_gora.json
+    drzwi_otwarte_dol: prefabs/drzwi_otwarte_dol.json
+    drzwi_otwarte_gora: prefabs/drzwi_otwarte_gora.json
+    dziedziniec_tlo_dol: prefabs/dziedziniec_tlo_dol.json
+    dziedziniec_tlo_gora: prefabs/dziedziniec_tlo_gora.json
+    hak: prefabs/hak.json
+    kaplica_tlo_dol: prefabs/kaplica_tlo_dol.json
+    kaplica_tlo_gora: prefabs/kaplica_tlo_gora.json
+    korona: prefabs/korona.json
+    krata_dol: prefabs/krata_dol.json
+    krata_gora: prefabs/krata_gora.json
+    krata_otwarta_dol: prefabs/krata_otwarta_dol.json
+    krata_otwarta_gora: prefabs/krata_otwarta_gora.json
+    kuchnia_tlo_dol: prefabs/kuchnia_tlo_dol.json
+    kuchnia_tlo_gora: prefabs/kuchnia_tlo_gora.json
+    list: prefabs/list.json
+    loch_dol: prefabs/loch_dol.json
+    loch_gora: prefabs/loch_gora.json
+    loch_otwarty_dol: prefabs/loch_otwarty_dol.json
+    loch_otwarty_gora: prefabs/loch_otwarty_gora.json
+    lochy_tlo_dol: prefabs/lochy_tlo_dol.json
+    lochy_tlo_gora: prefabs/lochy_tlo_gora.json
+    most_tlo_dol: prefabs/most_tlo_dol.json
+    most_tlo_gora: prefabs/most_tlo_gora.json
+    pracownia_tlo_dol: prefabs/pracownia_tlo_dol.json
+    pracownia_tlo_gora: prefabs/pracownia_tlo_gora.json
+    regal_dol: prefabs/regal_dol.json
+    regal_gora: prefabs/regal_gora.json
+    regal_otwarty_dol: prefabs/regal_otwarty_dol.json
+    regal_otwarty_gora: prefabs/regal_otwarty_gora.json
+    sala_tlo_dol: prefabs/sala_tlo_dol.json
+    sala_tlo_gora: prefabs/sala_tlo_gora.json
+    ser: prefabs/ser.json
+    skarbiec_tlo_dol: prefabs/skarbiec_tlo_dol.json
+    skarbiec_tlo_gora: prefabs/skarbiec_tlo_gora.json
+    spizarnia_tlo_dol: prefabs/spizarnia_tlo_dol.json
+    spizarnia_tlo_gora: prefabs/spizarnia_tlo_gora.json
+    stajnia_tlo_dol: prefabs/stajnia_tlo_dol.json
+    stajnia_tlo_gora: prefabs/stajnia_tlo_gora.json
+    swieca: prefabs/swieca.json
+    sypialnia_tlo_dol: prefabs/sypialnia_tlo_dol.json
+    sypialnia_tlo_gora: prefabs/sypialnia_tlo_gora.json
+    szafa_dol: prefabs/szafa_dol.json
+    szafa_gora: prefabs/szafa_gora.json
+    szafa_odsunieta_dol: prefabs/szafa_odsunieta_dol.json
+    szafa_odsunieta_gora: prefabs/szafa_odsunieta_gora.json
+    wieza_tlo_dol: prefabs/wieza_tlo_dol.json
+    wieza_tlo_gora: prefabs/wieza_tlo_gora.json
+    wrota_dol: prefabs/wrota_dol.json
+    wrota_gora: prefabs/wrota_gora.json
+    wrota_otwarte_dol: prefabs/wrota_otwarte_dol.json
+    wrota_otwarte_gora: prefabs/wrota_otwarte_gora.json
+  sprites:
+    alchemik: sprites/alchemik.sprite.json
+    bohater: sprites/bohater.sprite.json
+    duch: sprites/duch.sprite.json
+    koza: sprites/koza.sprite.json
+    krolowa: sprites/krolowa.sprite.json
+    kucharka: sprites/kucharka.sprite.json
+    straznik: sprites/straznik.sprite.json
+  rooms:
+    biblioteka: rooms/biblioteka.json
+    cela: rooms/cela.json
+    droga: rooms/droga.json
+    dziedziniec: rooms/dziedziniec.json
+    kaplica: rooms/kaplica.json
+    kuchnia: rooms/kuchnia.json
+    lochy: rooms/lochy.json
+    most: rooms/most.json
+    pracownia: rooms/pracownia.json
+    sala: rooms/sala.json
+    skarbiec: rooms/skarbiec.json
+    spizarnia: rooms/spizarnia.json
+    stajnia: rooms/stajnia.json
+    sypialnia: rooms/sypialnia.json
+    wieza: rooms/wieza.json
+  dialogs:
+    alchemik: dialogs/alchemik.json
+    duch: dialogs/duch.json
+    kucharka: dialogs/kucharka.json
+    straznik: dialogs/straznik.json
+    twarz: dialogs/twarz.json
+  sounds:
+    drzwi: sounds/drzwi.json
+    dzwon: sounds/dzwon.json
+    fanfara: sounds/fanfara.json
+    klucz: sounds/klucz.json
+    plusk: sounds/plusk.json
+    podnies: sounds/podnies.json

@@ -10,7 +10,7 @@ from .abi import VISIBLE_OPTIONS
 from .assets import object_tiles, render_map
 from .errors import ProjectError
 from .logic import areas_apart
-from .model import SCREEN_COLUMNS, ZONE_ROWS, Project, Rule, contains
+from .model import ITEMS, PROJECT, SCREEN_COLUMNS, ZONE_ROWS, Project, Rule, contains
 from .rules import ITEM_VERBS, Game, Move, OutOfTime, State, Step
 
 SECONDS, MAX_STATES = 10.0, 300_000
@@ -173,7 +173,7 @@ def warnings(project: Project, analysis: Analysis | None) -> list[ProjectError]:
         return _static_warnings(project)
     found = []
     if analysis.complete and not analysis.endings:
-        found.append(ProjectError("project.json", "", "gry nie da się ukończyć"))
+        found.append(ProjectError(PROJECT, "", "gry nie da się ukończyć"))
     for ways, text in ((analysis.dead_ends, "gry nie da się już ukończyć"), (analysis.loops, "gra utknie w pętli")):
         for moves in ways:
             if moves:
@@ -181,7 +181,7 @@ def warnings(project: Project, analysis: Analysis | None) -> list[ProjectError]:
                 found.append(ProjectError(f"rooms/{last.room}.json", last.hotspot,
                                           f"po ruchu „{describe_move(last, project)}” (krok {len(moves)}) {text}", rule=0))
             else:
-                found.append(ProjectError("project.json", "start", f"zaraz po starcie {text}"))
+                found.append(ProjectError(PROJECT, "start", f"zaraz po starcie {text}"))
     found += [ProjectError(f"dialogs/{name}.json", node, f"naraz pasuje więcej niż {VISIBLE_OPTIONS} odpowiedzi; "
                            f"gra pokaże tylko pierwsze {VISIBLE_OPTIONS}") for name, node in sorted(analysis.crowded)]
     if analysis.complete:
@@ -207,11 +207,11 @@ def _static_warnings(project: Project, cut_off: set[str] | None = None) -> list[
     """`cut_off` comes from a complete search, which has itself seen what is out of reach for the player."""
     use, give = (project.config.verbs[number] for number in ITEM_VERBS)
     used = Game(project).used_items
-    found = [ProjectError("items.json", name, "przedmiot nie ma zastosowania w żadnej regule ani warunku")
+    found = [ProjectError(ITEMS, name, "przedmiot nie ma zastosowania w żadnej regule ani warunku")
              for name in project.items if name not in used]
     panel = project.config.panel
     if abs((panel.back & 14) - panel.text) < 4:
-        found.append(ProjectError("project.json", "panel", "jasność liter panelu jest zbyt bliska jasności tła"))
+        found.append(ProjectError(PROJECT, "panel", "jasność liter panelu jest zbyt bliska jasności tła"))
     for name, room in project.rooms.items():
         file = f"rooms/{name}.json"
         if _uses_cursor_color(project, name):

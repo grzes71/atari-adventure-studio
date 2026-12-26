@@ -1,4 +1,4 @@
-"""Writes project files as JSON that people can read and compare."""
+"""Writes project files as YAML and JSON that people can read and compare."""
 
 from __future__ import annotations
 
@@ -7,14 +7,48 @@ import os
 import tempfile
 from pathlib import Path
 
+import yaml
 from pydantic import BaseModel
+
+from .model import FOLDERS, FONT, ITEMS, PROJECT, TEXTS, file_name
 
 LINE = 110
 
 
+class _Dumper(yaml.SafeDumper):
+    def ignore_aliases(self, data):
+        return True
+
+    def increase_indent(self, flow=False, indentless=False):
+        return super().increase_indent(flow, False)
+
+    def represent_list(self, data):
+        short = not any(isinstance(part, (dict, list)) for part in data)  # in one line, such as a place
+        return self.represent_sequence("tag:yaml.org,2002:seq", data, flow_style=short)
+
+
+_Dumper.add_representer(list, _Dumper.represent_list)
+
+
+def dump(model: BaseModel):
+    return model.model_dump(mode="json", by_alias=True, exclude_unset=True)
+
+
+def project_yaml(files: dict[str, BaseModel | bytes], paths: dict[str, str]) -> bytes:
+    """project.yaml of a game made of these files, which are at these paths in its folder."""
+    resources = {"font": paths[FONT]} if FONT in paths else {}
+    for folder, suffix in FOLDERS.items():
+        names = sorted(file[len(folder) + 1 : -len(suffix)] for file in paths if file.startswith(f"{folder}/"))
+        if names:
+            resources[folder] = {name: paths[file_name(folder, name)] for name in names}
+    data = {**dump(files[PROJECT]), "items": dump(files[ITEMS]), "texts": dump(files[TEXTS]), "resources": resources}
+    return yaml.dump(data, Dumper=_Dumper, allow_unicode=True, sort_keys=False, default_flow_style=False,
+                     width=LINE).encode("utf-8")
+
+
 def to_json(model: BaseModel) -> str:
     """Only what was set, so a file that was read and written again keeps its content."""
-    return format_json(model.model_dump(mode="json", by_alias=True, exclude_unset=True)) + "\n"
+    return format_json(dump(model)) + "\n"
 
 
 def format_json(value, indent: int = 0) -> str:

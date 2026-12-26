@@ -194,7 +194,7 @@ def test_a_refused_name_stops_saving_and_closing(window):
     type_in(settings.title, "Inny")
     type_in(settings.verbs[3], "Użyj")
     assert not window.save() and len(window.told) == 1
-    assert window.document.changed_files() == {"project.json"}
+    assert window.document.changed_files() == {"project.yaml"}
     type_in(settings.verbs[3], "Użyj")
     window.close()
     assert window.isVisible() and len(window.told) == 2

@@ -16,7 +16,7 @@ from ..analysis import Analysis, describe_move
 from ..assets import encode_text
 from ..errors import ProjectError
 from ..logic import PANEL_FIELD, verb_columns
-from ..model import Item, Project
+from ..model import PROJECT, TEXTS, Item, Project
 from ..preview.wheel import ignore_wheel
 from ..rules import Move
 from .document import Document
@@ -103,7 +103,7 @@ class Settings(Page):
 
     def _set(self, label: str, merge: str, **fields) -> None:
         self.act.emit(lambda document: document.change(
-            label, {"project.json": document.project.config.model_copy(update=fields)}, merge))
+            label, {PROJECT: document.project.config.model_copy(update=fields)}, merge))
 
     def _set_hero(self, **fields) -> None:
         self.act.emit(lambda document: document.set_hero(**fields))
@@ -115,7 +115,7 @@ class Settings(Page):
         def rename(document: Document) -> None:
             problem = label_problem(new)
             if problem:
-                raise ProjectError("project.json", new, problem)
+                raise ProjectError(PROJECT, new, problem)
             verbs = document.project.config.verbs
             verb_columns([*verbs[:number], new, *verbs[number + 1:]])
             document.rename_verb(verbs[number], new)
@@ -347,7 +347,7 @@ class DefaultTexts(Page):
         def change(document: Document) -> None:
             texts = document.project.texts
             changed = texts.model_copy(update={"defaults": texts.defaults | {verb: text}})
-            document.change(f"zmiana odpowiedzi: {verb}", {"texts.json": changed}, f"default-{verb}")
+            document.change(f"zmiana odpowiedzi: {verb}", {TEXTS: changed}, f"default-{verb}")
 
         self.act.emit(change)
 

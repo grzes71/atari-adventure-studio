@@ -14,7 +14,7 @@ from adventure_studio.errors import ProjectError
 from adventure_studio.model import FONT, POLISH, default_font, load_project
 from adventure_studio.player import Player
 from adventure_studio.problems import find_problems
-from conftest import ROOM, edit_json
+from conftest import ROOM, edit_json, list_files, read_yaml
 from test_editor import app, make_window, undo, window  # noqa: F401 (fixtures)
 
 OTHER = bytes(range(256)) * 4
@@ -27,8 +27,8 @@ def test_letters_in_other_places():
 
 def test_the_game_uses_its_own_font_and_letters(mini):
     (mini / FONT).write_bytes(OTHER)
-    edit_json(mini / "project.json", lambda c: c.update(letters={"ź": 91, "ó": 92, "ę": 93}))
-    edit_json(mini / "items.json", lambda items: items["klucz"].update(name="Kłęb", start="pokoj"))
+    edit_json(mini / "project.yaml", lambda c: c.update(letters={"ź": 91, "ó": 92, "ę": 93}))
+    edit_json(mini / "project.yaml/items", lambda items: items["klucz"].update(name="Kłęb", start="pokoj"))
     edit_json(mini / ROOM, lambda r: r.update(on_enter=[{"take": "klucz"}, {"say": "Idź, mów."}]))
     project = load_project(mini)
     with Player(build(mini), project) as player:
@@ -46,6 +46,7 @@ def test_the_game_uses_its_own_font_and_letters(mini):
 
 def test_a_game_without_a_font_gets_the_default_one(mini):
     (mini / FONT).unlink()
+    list_files(mini)
     assert load_project(mini).font == default_font()
     build(mini)
     assert not (mini / FONT).exists()
@@ -69,7 +70,7 @@ def test_the_font_is_deleted_by_another_program(mini):
 
 @pytest.mark.parametrize("letters", [{"a": 5}, {"ąć": 5}, {"": 5}, {"ą": 128}, {"ą": -1}])
 def test_wrong_letters(mini, letters):
-    edit_json(mini / "project.json", lambda c: c.update(letters=letters))
+    edit_json(mini / "project.yaml", lambda c: c.update(letters=letters))
     with pytest.raises(ProjectError):
         load_project(mini)
 
@@ -104,7 +105,7 @@ def test_placing_letters(window, page, mini):
     page.letters.setCurrentRow(0)
     click(page, 97)
     window.save()
-    assert json.loads((mini / "project.json").read_text(encoding="utf-8"))["letters"] == {"ł": 76, "ą": 97}
+    assert read_yaml(mini / "project.yaml")["letters"] == {"ł": 76, "ą": 97}
     undo(window)
     undo(window)
     assert window.document.project.config.letters == {}

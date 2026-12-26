@@ -12,7 +12,7 @@ Program do tworzenia przygodówek point-and-click dla 8-bitowych komputerów Ata
 **Z Pythonem.** Potrzebny jest 64-bitowy Python 3.11 lub nowszy. Na stronie [najnowszego wydania](https://github.com/grzes71/atari-adventure-studio/releases/latest) jest gotowe polecenie dla każdego systemu, na przykład dla Windows:
 
 ```
-pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.4.0/atari_adventure_studio-1.4.0-py3-none-win_amd64.whl
+pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.5.0/atari_adventure_studio-1.5.0-py3-none-win_amd64.whl
 ```
 
 Pakiet dla Linuksa kończy się na `linux_x86_64.whl`. Aktualizuje się tak samo, adresem nowszego wydania. Program uruchamia polecenie:
@@ -78,7 +78,23 @@ Sprawdzanie zna reguły gry i wie, że bohater nie przejdzie między strefami ru
 
 ### Gdzie co jest
 
-Wszystkie zasoby gry są w jej folderze; jego ścieżkę pokazuje strona „Gra” → „Ustawienia”. Gra zrobiona przed wersją 1.4 dostaje `font.fnt` przy najbliższym zapisie w edytorze. Ustawienia programu, w tym lista ostatnich gier, są w `~/.atari_adventure_studio`; w Windows to folder użytkownika, na przykład `C:\Users\Ala\.atari_adventure_studio`.
+Wszystko o grze jest w pliku `project.yaml` w jej folderze; ścieżkę folderu pokazuje strona „Gra” → „Ustawienia”. Są tam ustawienia, przedmioty, teksty i lista zasobów ze ścieżkami względem tego folderu:
+
+```yaml
+resources:
+  font: font.fnt
+  charsets:
+    wieza_dol: charsets/wieza_dol.fnt
+  rooms:
+    wieza: rooms/wieza.json
+```
+
+- Gra składa się tylko z plików z tej listy. Edytor dopisuje do niej to, co się w nim dodaje. Plik skopiowany do folderu ręcznie trzeba dodać w menu „Projekt” albo dopisać do listy.
+- Plik można przenieść w inne miejsce folderu gry i poprawić jego ścieżkę. Ścieżki mają znaki `/` i nie mogą wychodzić poza folder.
+- Edytor zapisuje `project.yaml` od nowa, więc własne komentarze w tym pliku znikną.
+- Gra z wersji 1.4 lub starszej otwiera się tak jak dotąd. Przy najbliższym zapisie w edytorze `project.json`, `items.json` i `texts.json` zamieniają się w `project.yaml`. Starszy program już takiej gry nie otworzy.
+
+Ustawienia programu, w tym lista ostatnich gier, są w `~/.atari_adventure_studio`; w Windows to folder użytkownika, na przykład `C:\Users\Ala\.atari_adventure_studio`.
 
 ## Podgląd
 

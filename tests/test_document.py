@@ -8,7 +8,7 @@ from adventure_studio.builder import build
 from adventure_studio.editor.document import Document
 from adventure_studio.errors import ProjectError
 from adventure_studio.model import Item, load_project, project_files
-from conftest import ROOM, edit_json
+from conftest import ROOM, edit_json, list_files
 
 SIEN = "rooms/sien.json"
 
@@ -121,7 +121,7 @@ def test_renaming_other_files(document, mini, kind, name):
 
 
 def test_texts_are_not_names(mini):
-    edit_json(mini / "texts.json", lambda t: t.update(shared={"room": "pokoj"}))
+    edit_json(mini / "project.yaml/texts", lambda t: t.update(shared={"room": "pokoj"}))
     document = Document(mini)
     document.rename("rooms", "pokoj", "parter")
     assert document.project.texts.shared == {"room": "pokoj"}
@@ -145,6 +145,7 @@ def test_disk_change_without_edits_is_loaded(document, mini):
     recolor(document, 2, "sien")
     edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 6))
     (mini / "charsets/b.fnt").write_bytes(bytes(1024))
+    list_files(mini)
     change = document.check_disk()
     assert not change.conflicts
     assert color(document) == 6 and "b" in document.project.charsets
@@ -261,7 +262,7 @@ def busy(mini):
 
     edit_json(mini / ROOM, room)
     edit_json(mini / "dialogs/rozmowa.json", talk)
-    edit_json(mini / "items.json", lambda items: items["klucz"].update(look="@cisza", name="ok"))
+    edit_json(mini / "project.yaml/items", lambda items: items["klucz"].update(look="@cisza", name="ok"))
     return Document(mini)
 
 
@@ -334,7 +335,7 @@ def test_renaming_a_verb(busy):
 @pytest.mark.parametrize("kind, name, place", [
     ("flags", "ok", "rooms/pokoj.json: drzwi"), ("vars", "licznik", "rooms/pokoj.json: drzwi"),
     ("items", "klucz", "rooms/pokoj.json: klucz"), ("texts", "cisza", "rooms/pokoj.json: on_enter"),
-    ("texts", "cisza", "items.json: klucz"), ("flags", "ok", "dialogs/rozmowa.json: b"),
+    ("texts", "cisza", "project.yaml/items: klucz"), ("flags", "ok", "dialogs/rozmowa.json: b"),
     ("dialogs", "rozmowa", "rooms/pokoj.json: drzwi"),
 ])
 def test_a_used_name_cannot_be_deleted(busy, kind, name, place):
@@ -374,7 +375,7 @@ def test_limits_are_checked(document, kind, limit, content):
 
 
 def test_a_shared_text_as_the_name_of_a_hotspot(mini):
-    edit_json(mini / "texts.json", lambda t: t.update(shared={"brama": "Brama"}))
+    edit_json(mini / "project.yaml/texts", lambda t: t.update(shared={"brama": "Brama"}))
     edit_json(mini / ROOM, lambda r: r["hotspots"][0].update(name="@brama"))
     document = Document(mini)
     with pytest.raises(ProjectError, match="drzwi"):
@@ -384,8 +385,8 @@ def test_a_shared_text_as_the_name_of_a_hotspot(mini):
 
 
 def test_an_old_game_can_be_edited_and_saved(mini):
-    edit_json(mini / "project.json", lambda d: d.update(verbs=d["verbs"][2:]))
-    edit_json(mini / "texts.json", lambda d: d.update(defaults={verb: "Nie." for verb in list(d["defaults"])[2:]}))
+    edit_json(mini / "project.yaml", lambda d: d.update(verbs=d["verbs"][2:]))
+    edit_json(mini / "project.yaml/texts", lambda d: d.update(defaults={verb: "Nie." for verb in list(d["defaults"])[2:]}))
     document = Document(mini)
     assert document.problems() == []
     document.rename_verb("Idź", "Chodź")
@@ -401,6 +402,7 @@ def test_an_old_game_can_be_edited_and_saved(mini):
 def animated(mini):
     """The hero's file has a copy, "kot", with the same names; both are used everywhere."""
     (mini / "sprites/kot.sprite.json").write_bytes((mini / "sprites/bohater.sprite.json").read_bytes())
+    list_files(mini)
     play = [{"anim": {"actor": 0, "anim": "walk-right"}}, {"anim": {"actor": 1, "anim": "walk-right"}}]
     edit_json(mini / ROOM, lambda r: r.update(
         npcs=[{"actor": 1, "sprite": "kot", "anim": "walk-right", "at": [20, 15]}],
@@ -433,7 +435,7 @@ def test_renaming_an_animation(animated, sprite, hero, npc, names):
 def test_deleting_an_animation(animated):
     with pytest.raises(ProjectError, match="rooms/pokoj.json.*dialogs/rozmowa.json"):
         animated.delete_animation("kot", "walk-right")
-    with pytest.raises(ProjectError, match="project.json"):
+    with pytest.raises(ProjectError, match="project.yaml"):
         animated.delete_animation("bohater", "walk-right")
     animated.delete_animation("kot", "fall")
     assert "fall" not in animated.project.sprites["kot"] and "fall" in animated.project.sprites["bohater"]

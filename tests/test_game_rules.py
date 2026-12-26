@@ -11,7 +11,7 @@ from adventure_studio.builder import build
 from adventure_studio.model import ProjectError, load_project
 from adventure_studio.player import Player
 from adventure_studio.rules import INVENTORY, Game, OutOfTime, State
-from conftest import ROOM, edit_json
+from conftest import ROOM, edit_json, list_files
 
 WIEZA = Path(__file__).parents[1] / "examples/wieza"
 DIALOG = "dialogs/rozmowa.json"
@@ -44,7 +44,7 @@ def state(room="pokoj", flags=(), licznik=0, klucz: str | None = "pokoj") -> Sta
 def questions(root, nodes: int, each: int) -> None:
     """A conversation with questions that can be asked once, in any order: 2 ** (nodes * each) states."""
     flags = [f"t{number}" for number in range(nodes * each)]
-    edit_json(root / "project.json", lambda c: c["flags"].extend(flags))
+    edit_json(root / "project.yaml", lambda c: c["flags"].extend(flags))
     edit_json(root / DIALOG, lambda d: d.update(start="n0", nodes={f"n{node}": {"text": "Tak?", "options": [
         *({"text": flag, "if": [{"not_flag": flag}], "do": [{"set_flag": flag}], "next": f"n{node}"}
           for flag in flags[node * each : (node + 1) * each]),
@@ -286,6 +286,7 @@ def test_random_moves_match_the_engine_in_a_harder_game(mini, seed):
         "b": {"text": "Ile?", "options": [
             {"text": "Mało.", "if": [{"var_gt": ["licznik", 6]}], "do": [{"set_flag": "ok"}]}]}}))
     (mini / "dialogs/druga.json").write_text((mini / DIALOG).read_text(encoding="utf-8"), encoding="utf-8")
+    list_files(mini)
     edit_json(mini / "dialogs/druga.json", lambda d: d.update(start="x", nodes={
         "x": {"text": "Druga.", "options": [
             {"text": "Oddaj.", "if": [{"has_item": "klucz"}], "do": [{"drop": "klucz"}]},

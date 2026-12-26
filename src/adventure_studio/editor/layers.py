@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from ..errors import ProjectError
 from ..model import (
-    MAX_HOTSPOTS, MAX_OBJECTS, MAX_WALK_AREAS, SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS,
+    MAX_HOTSPOTS, MAX_OBJECTS, MAX_WALK_AREAS, PROJECT, SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS,
     Cell, Config, Hotspot, Npc, ObjectState, PlacedPrefab, Prefab, Project, Rect, Room, RoomObject,
 )
 from ..assets import object_rect, render_map
@@ -242,7 +242,7 @@ class ActorLayer(Layer):
         config: Config = project.config
         x1, y1, x2, y2 = project.rooms[room].walk[0]
         at = clamp_cell(cell) if cell else ((x1 + x2) // 2, (y1 + y2) // 2)
-        return {"project.json": config.model_copy(
+        return {PROJECT: config.model_copy(
             update={"start": config.start.model_copy(update={"room": room, "at": at})})}
 
     def add(self, project: Project, room: str, sprite: str, cell: Cell) -> Changes:
@@ -257,7 +257,7 @@ class ActorLayer(Layer):
 
     def delete(self, project, room, index):
         if self.is_hero(project, room, index):
-            raise ProjectError("project.json", "start", "bohater musi gdzieś zaczynać; ustaw start w innej lokacji")
+            raise ProjectError(PROJECT, "start", "bohater musi gdzieś zaczynać; ustaw start w innej lokacji")
         return super().delete(project, room, index)
 
 

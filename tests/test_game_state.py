@@ -30,7 +30,7 @@ def test_names_the_state_of_a_game(play):
 
 
 def test_flag_number_15_is_in_the_second_byte(play, mini):
-    edit_json(mini / "project.json", lambda c: c["flags"].extend(f"f{n}" for n in range(2, 20)))
+    edit_json(mini / "project.yaml", lambda c: c["flags"].extend(f"f{n}" for n in range(2, 20)))
     player = play(do=[{"set_flag": "f15"}])
     player.verb("Otwórz")
     player.hotspot("drzwi")
@@ -40,7 +40,7 @@ def test_flag_number_15_is_in_the_second_byte(play, mini):
 
 @pytest.mark.parametrize("value", [True, False])
 def test_poked_flag_leaves_the_others_alone(play, mini, value):
-    edit_json(mini / "project.json", lambda c: c["flags"].extend(f"f{n}" for n in range(2, 20)))
+    edit_json(mini / "project.yaml", lambda c: c["flags"].extend(f"f{n}" for n in range(2, 20)))
     player = play()
     start = b"\xff\xff\xff" if not value else bytes(3)
     player.emu.poke(abi.STATE["FLAGS"], start)
@@ -51,7 +51,7 @@ def test_poked_flag_leaves_the_others_alone(play, mini, value):
 
 
 def test_poked_variable_and_items(play, mini):
-    edit_json(mini / "items.json", lambda d: d.update(baton={"name": "Baton", "start": None}))
+    edit_json(mini / "project.yaml/items", lambda d: d.update(baton={"name": "Baton", "start": None}))
     player = play()
     assert read(player).items == {"klucz": "pokoj", "baton": None}
     player.emu.poke(*var_poke(player.project, "licznik", 200))

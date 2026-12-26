@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QComboBox, QDockWidget, QLabel, QMainWindow, QSize
 from ..emulator import SCREEN_HEIGHT, SCREEN_WIDTH, EmulatorError
 from ..errors import ProjectError
 from ..game_state import GameState
+from ..model import has_room
 from .audio import Speaker
 from .session import Session
 from .settings import settings
@@ -236,7 +237,7 @@ class PreviewWindow(QMainWindow):
         """Start in the current room with the current flags, variables and items."""
         state = self.session.state
         room = state.room if state else self.start_room
-        if room and not (self.session.root / f"rooms/{room}.json").exists():
+        if room and not has_room(self.session.root, room):
             room = None
         self.restart(room, state)
 
