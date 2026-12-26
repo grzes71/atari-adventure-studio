@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from . import abi
-from .assets import POLISH
 from .builder import BuildResult
 from .emulator import Emulator
 from .game_state import GameState
@@ -17,12 +16,13 @@ class PlayerError(RuntimeError):
     pass
 
 
-def _decode(codes: bytes) -> str:
+def _decode(codes: bytes, letters: dict[str, int]) -> str:
+    polish = {code: letter for letter, code in letters.items() if 64 <= code < 97}  # not when it borrows a plain one
     text = ""
     for code in codes:
         code &= 0x7F
-        if 64 <= code < 64 + len(POLISH):
-            text += POLISH[code - 64]
+        if code in polish:
+            text += polish[code]
         else:
             text += chr(code + 32) if code < 64 else chr(code)
     return text
@@ -151,4 +151,4 @@ class Player:
 
     def read_panel(self) -> list[str]:
         codes = self.emu.peek(abi.PANEL, 240)
-        return [_decode(codes[i : i + 40]) for i in range(0, 240, 40)]
+        return [_decode(codes[i : i + 40], self.project.config.letter_codes) for i in range(0, 240, 40)]

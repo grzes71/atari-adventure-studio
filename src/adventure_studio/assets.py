@@ -9,11 +9,10 @@ import textwrap
 from zx0.zx0 import zx0_compress
 
 from .errors import ProjectError
-from .model import SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS, PlacedPrefab, Project, RoomObject, Sound
+from .model import POLISH, SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS, PlacedPrefab, Project, RoomObject, Sound
 
 TEXT_WIDTH, TEXT_LINES = 38, 6
 PAGE, NEWLINE, END = 0xFD, 0xFE, 0xFF
-POLISH = "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ"  # screen codes 64-81 of engine/font.fnt
 PLAIN = str.maketrans({"„": '"', "”": '"', "“": '"', "’": "'", "–": "-", "—": "-", "…": "...", "\u00a0": " "})
 
 
@@ -76,9 +75,10 @@ def zx0_unpack(data: bytes) -> bytes:
                 break
 
 
-def screen_code(char: str) -> int | None:
+def screen_code(char: str, letters: dict[str, int] | None = None) -> int | None:
+    """`letters` tells where a font has the Polish letters, if not where the default one does."""
     if char in POLISH:
-        return 64 + POLISH.index(char)
+        return (letters or {}).get(char, 64 + POLISH.index(char))
     code = ord(char)
     if 32 <= code < 96:
         return code - 32
@@ -87,7 +87,8 @@ def screen_code(char: str) -> int | None:
     return None
 
 
-def encode_text(text: str, width: int = TEXT_WIDTH, lines: int = TEXT_LINES, file: str = "") -> bytes:
+def encode_text(text: str, width: int = TEXT_WIDTH, lines: int = TEXT_LINES, file: str = "",
+                letters: dict[str, int] | None = None) -> bytes:
     """Word-wrap to `width` columns and `lines` lines a page, in screen codes."""
     text = text.translate(PLAIN)
     wrapped: list[str] = []
@@ -100,7 +101,7 @@ def encode_text(text: str, width: int = TEXT_WIDTH, lines: int = TEXT_LINES, fil
         if number:
             out.append(NEWLINE if number % lines else PAGE)
         for char in line:
-            code = screen_code(char)
+            code = screen_code(char, letters)
             if code is None:
                 raise ProjectError(file, text, f"znaku {char!r} nie ma w czcionce")
             out.append(code)

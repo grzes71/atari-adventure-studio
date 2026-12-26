@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QScrollArea, QSpinBox, QStackedWidget,
     QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
@@ -19,6 +20,7 @@ from ..model import Item, Project
 from ..preview.wheel import ignore_wheel
 from ..rules import Move
 from .document import Document
+from .font_view import FontPage
 from .layers import unique
 from .memory import MemoryPage
 from .page import Page
@@ -53,7 +55,14 @@ class Settings(Page):
             choice.chosen.connect(lambda name, way=way: self._set_hero(**{way: None if name == SIDEWAYS else name}))
         self.start = QLabel(wordWrap=True)
         form = QFormLayout(self)
+        self.folder = QLabel(wordWrap=True, textInteractionFlags=Qt.TextSelectableByMouse)
+        self.open_folder = QPushButton("Pokaż")
+        self.open_folder.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.document.root))))
+        folder = QHBoxLayout()
+        folder.addWidget(self.folder, 1)
+        folder.addWidget(self.open_folder)
         form.addRow("Tytuł", self.title)
+        form.addRow("Folder gry", folder)
         form.addRow("Bohater", self.sprite)
         for way, text in (("walk", "Chód w bok"), ("up", "Chód w górę"), ("down", "Chód w dół")):
             form.addRow(text, self.walks[way])
@@ -79,6 +88,7 @@ class Settings(Page):
         config = project.config
         if self.title.text() != config.title:
             self.title.setText(config.title)
+        self.folder.setText(str(self.document.root))
         self.sprite.show_names(list(project.sprites), config.hero.sprite)
         animations = list(project.sprites.get(config.hero.sprite, {}))
         self.walks["walk"].show_names(animations, config.hero.walk)
@@ -411,11 +421,15 @@ class GameView(QStackedWidget):
     def __init__(self):
         super().__init__()
         self.pages: dict[str, Page] = {
-            "Ustawienia": Settings(), "Przedmioty": ItemPage(), "Flagi i zmienne": NamePage(), "Teksty": TextPage(),
+            "Ustawienia": Settings(), "Czcionka": FontPage(), "Przedmioty": ItemPage(), "Flagi i zmienne": NamePage(), "Teksty": TextPage(),
             "Sprawdzenie gry": CheckPage(), "Pamięć": MemoryPage()}
         for page in self.pages.values():
             page.act.connect(self.act)
             self.addWidget(page)
+
+    @property
+    def font(self) -> FontPage:
+        return self.pages["Czcionka"]
 
     @property
     def check(self) -> CheckPage:

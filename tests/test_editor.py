@@ -7,12 +7,13 @@ from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
+from adventure_studio import paths
 from adventure_studio.builder import build
 from adventure_studio.cli import main
 from adventure_studio.editor import window as editor_window
 from adventure_studio.editor.document import Document
 from adventure_studio.editor.forms import HIDDEN
-from adventure_studio.editor.games import EXAMPLES, create_game, own_game, recent_games, remember_game
+from adventure_studio.editor.games import EXAMPLES, create_game, games_folder, own_game, recent_games, remember_game
 from adventure_studio.editor.geometry import HANDLES
 from adventure_studio.editor.start import StartDialog
 from adventure_studio.editor.widgets import CONDITIONS, ColorGrid
@@ -453,10 +454,11 @@ def test_closing_after_a_failed_save_is_refused(window, monkeypatch):
 
 
 @pytest.fixture
-def settings(tmp_path):
+def settings(tmp_path, monkeypatch):
     from PySide6.QtCore import QSettings
 
-    QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path / "ustawienia"))
+    QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path / "dawne"))
+    monkeypatch.setattr(paths, "USER", tmp_path / "ustawienia")
 
 
 def test_new_game_builds(tmp_path):
@@ -679,3 +681,20 @@ def test_a_wrong_start_opens_its_room(window, mini):
     window.check_problems()
     window.problem_list.itemActivated.emit(window.problem_list.item(0))
     assert (window.canvas.room, window.canvas.layer, window.canvas.selection) == ("sien", "actors", 0)
+
+
+def test_the_program_remembers_in_its_own_folder(settings, app, mini, tmp_path):
+    from PySide6.QtCore import QSettings
+
+    old = QSettings(QSettings.IniFormat, QSettings.UserScope, "AtariAdventureStudio", "edytor")
+    old.setValue("ostatnie", [str(mini)])
+    old.setValue("dzwiek", False)
+    old.sync()
+    assert recent_games() == [mini, *EXAMPLES]  # as in version 1.3
+    file = tmp_path / "ustawienia/ustawienia.ini"
+    assert file.is_file()
+    create_game(tmp_path / "żółw")
+    remember_game(tmp_path / "żółw")
+    old.setValue("ostatnie", [])
+    old.sync()
+    assert recent_games() == [tmp_path / "żółw", mini, *EXAMPLES] and games_folder() == tmp_path

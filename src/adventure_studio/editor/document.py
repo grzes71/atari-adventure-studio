@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from ..errors import ProjectError
 from ..logic import MAX_SHARED_TEXTS
-from ..model import MAX_FLAGS, MAX_ITEMS, MAX_VARS, Hero, Project, assemble, file_name, project_files, read_file, read_files
+from ..model import FONT, MAX_FLAGS, MAX_ITEMS, MAX_VARS, Hero, Project, assemble, file_name, project_files, read_file, read_files
 from ..problems import find_problems
 from ..sprite_edit import delete_animation, rename_animation
 from ..writer import save_file, to_json
@@ -145,6 +145,8 @@ class Document:
     def save(self) -> None:
         """Write the changed files; new ones first, so that an interrupted rename loses nothing."""
         self.finish_step()
+        if FONT not in self._files:  # an older game: from now on it has everything in its folder
+            self._files[FONT] = self.project.font
         for file in sorted(self.changed_files(), key=lambda file: (file not in self._files, file)):
             content = self._files.get(file)
             try:

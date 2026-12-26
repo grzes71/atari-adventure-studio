@@ -11,12 +11,12 @@ from PySide6.QtWidgets import (
 
 from .. import paths
 from ..errors import ProjectError
-from .games import EXAMPLES, create_game, example_copy, is_game, own_game, recent_games
+from .games import EXAMPLES, create_game, example_copy, games_folder, is_game, own_game, recent_games
 
 
 def ask_new_game(parent=None) -> Path | None:
     """Let the user make a new game; its folder."""
-    name, _ = QFileDialog.getSaveFileName(parent, "Nowa gra: podaj nazwę nowego katalogu", "", "Katalog gry (*)",
+    name, _ = QFileDialog.getSaveFileName(parent, "Nowa gra: podaj nazwę nowego katalogu", str(games_folder()), "Katalog gry (*)",
                                           options=QFileDialog.DontConfirmOverwrite)
     if not name:
         return None
@@ -29,7 +29,7 @@ def ask_new_game(parent=None) -> Path | None:
 
 
 def ask_open_game(parent=None) -> Path | None:
-    name = QFileDialog.getExistingDirectory(parent, "Otwórz katalog gry")
+    name = QFileDialog.getExistingDirectory(parent, "Otwórz katalog gry", str(games_folder()))
     if not name:
         return None
     if not is_game(Path(name)):

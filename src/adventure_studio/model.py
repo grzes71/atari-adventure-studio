@@ -9,8 +9,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Iterator, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError, field_validator, model_validator
 
+from . import paths
 from .abi import VERB_COUNT
 from .errors import ProjectError
 from .sprites import Animation, parse_sprites
@@ -36,6 +37,8 @@ NEW_VERBS = {  # added at the front to games made when there were 8 verbs; the s
 OLD_VERB_COUNT = 8
 
 CONFIG_FILES = ("project.json", "items.json", "texts.json")
+FONT = "font.fnt"  # of the panel; games made before version 1.4 may have none
+POLISH = "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ"  # screen codes 64-81 of engine/font.fnt
 FOLDERS = {"charsets": ".fnt", "prefabs": ".json", "sprites": ".sprite.json", "rooms": ".json", "dialogs": ".json",
            "sounds": ".json"}
 
@@ -278,6 +281,20 @@ class Config(Strict):
     vars: Annotated[dict[str, Byte], Field(max_length=MAX_VARS)] = {}
     verbs: Annotated[list[str], Field(min_length=VERB_COUNT, max_length=VERB_COUNT)]
     panel: Panel = Panel()
+    letters: dict[str, Annotated[int, Field(ge=0, le=127)]] = {}  # screen codes of Polish letters in the game's font
+
+    @field_validator("letters")
+    @classmethod
+    def _polish(cls, letters):
+        for letter in letters:
+            if letter not in POLISH or len(letter) != 1:
+                raise ValueError(f"{letter!r} nie jest polską literą")
+        return letters
+
+    @property
+    def letter_codes(self) -> dict[str, int]:
+        """All Polish letters; the ones not set are where the default font has them."""
+        return {letter: 64 + number for number, letter in enumerate(POLISH)} | self.letters
 
     @model_validator(mode="before")
     @classmethod
@@ -299,6 +316,7 @@ class Project:
     rooms: dict[str, Room]
     dialogs: dict[str, Dialog]
     sounds: dict[str, Sound]
+    font: bytes
 
 
 Files = dict[str, BaseModel | bytes]  # by relative path; sprites and charsets stay as bytes
@@ -328,6 +346,7 @@ def file_name(folder: str, name: str) -> str:
 def project_files(root: Path) -> list[Path]:
     """Every file the project is read from."""
     files = [Path(root, file) for file in CONFIG_FILES]
+    files += [path for path in [Path(root, FONT)] if path.is_file()]
     for folder, suffix in FOLDERS.items():
         found = [p for p in Path(root, folder).glob(f"*{suffix}") if not p.name.startswith(".")]
         files += sorted(found, key=lambda p: p.name.removesuffix(suffix))
@@ -353,13 +372,17 @@ def parse_file(file: str, data: bytes) -> BaseModel | bytes:
     if folder == "sprites":
         _animations(data, file)
     elif len(data) != 1024:
-        raise ProjectError(file, name.removesuffix(".fnt"), f"zestaw ma {len(data)} B zamiast 1024 B")
+        raise ProjectError(file, name.removesuffix(".fnt"), f"{'czcionka' if file == FONT else 'zestaw'} ma {len(data)} B zamiast 1024 B")
     return data
 
 
 @lru_cache(maxsize=256)
 def _animations(data: bytes, file: str) -> dict[str, Animation]:
     return parse_sprites(data, file)
+
+
+def default_font() -> bytes:
+    return (paths.ENGINE / FONT).read_bytes()
 
 
 def assemble(root: Path, files: Files) -> Project:
@@ -383,6 +406,7 @@ def assemble(root: Path, files: Files) -> Project:
         rooms={name: content for name, (_, content) in folder("rooms").items()},
         dialogs={name: content for name, (_, content) in folder("dialogs").items()},
         sounds={name: content for name, (_, content) in folder("sounds").items()},
+        font=files.get(FONT) or default_font(),
     )
 
 

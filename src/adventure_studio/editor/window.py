@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 
 from ..analysis import Analysis, summary, warnings
 from ..errors import ProjectError
-from ..model import FOLDERS, Prefab, Project, Room, file_name, parse_file
+from ..model import FOLDERS, FONT, Prefab, Project, Room, file_name, parse_file
 from ..preview.session import Session
 from ..preview.watcher import Watcher
 from ..preview.wheel import ignore_wheel
@@ -84,6 +84,7 @@ class EditorWindow(QMainWindow):
         self.prefab_view.hovered.connect(lambda x, y: self.place_label.setText(f"kolumna {x}, wiersz {y}"))
         self.sprite_view.act.connect(lambda change: self.attempt(change, self.document))
         self.game_view = GameView()
+        self.game_view.font.load_requested.connect(self.load_font)
         self.game_view.check.longer.connect(self.check_longer)
         self.game_view.check.opened.connect(self._open_step)
         self.game_view.act.connect(lambda change: self.attempt(change, self.document))
@@ -524,6 +525,16 @@ class EditorWindow(QMainWindow):
             self.apply(f"dodanie pliku {path.name}", {file: content})
             self.open_element(kind, name)
 
+    def load_font(self) -> None:
+        """The game's folder gets a copy of the font."""
+        for path in self.ask_files("Wczytaj czcionkę", "Czcionki (*.fnt)")[:1]:
+            try:
+                content = parse_file(FONT, path.read_bytes())
+            except (ProjectError, OSError) as error:
+                self.tell(f"{path.name}: {error.message if isinstance(error, ProjectError) else error}")
+                return
+            self.apply(f"czcionka {path.name}", {FONT: content})
+
     def create(self, kind: str, name: str, content) -> bool:
         if not self.attempt(self.document.create, kind, name, content):
             return False
@@ -624,7 +635,8 @@ class EditorWindow(QMainWindow):
             self.set_layer("actors")
             self.canvas.select(len(self.document.project.rooms[start].npcs))
             return
-        page = {"items.json": "Przedmioty", "texts.json": "Teksty", "project.json": "Ustawienia"}.get(file)
+        page = {"items.json": "Przedmioty", "texts.json": "Teksty", "project.json": "Ustawienia",
+                FONT: "Czcionka"}.get(file)
         if page:
             self.open_element("game", page)
             if page == "Przedmioty":
