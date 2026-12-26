@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator
@@ -168,6 +169,29 @@ class Document:
             for file in OLD_FILES.values():
                 self._write(file, None)
         self._paths, self._listed = self._paths | paths, paths
+
+    def save_as(self, folder: Path) -> None:
+        """Write the whole game to a new or empty folder and work there from now on; the old one stays as it is."""
+        folder = Path(folder).resolve()
+        if not is_free(folder):
+            raise ProjectError(folder.name, "", "ten folder nie jest pusty; wybierz albo utwórz pusty")
+        self.finish_step()
+        files = {FONT: self.project.font, **self._files}
+        paths = {file: self._paths.get(file, file) for file in files if file not in MODELS}
+        existed = folder.exists()
+        try:
+            for file, path in paths.items():
+                save_file(folder / path, _to_bytes(files[file]))
+            save_file(folder / PROJECT, project_yaml(files, paths))
+        except OSError as error:
+            shutil.rmtree(folder, ignore_errors=True)  # there was nothing in it
+            if existed:
+                folder.mkdir(exist_ok=True)
+            raise ProjectError(folder.name, "", f"nie można zapisać gry: {error.strerror or error}") from error
+        self.root, self._files, self._disk = folder, files, dict(files)
+        self._paths, self._listed = self._paths | paths, paths
+        self.broken.clear()
+        self.project = assemble(folder, files)
 
     def _write(self, path: str, data: bytes | None) -> None:
         try:
@@ -408,6 +432,11 @@ class Document:
         _replace(data, {"start", "next"}, old, new)
         data["nodes"] = _renamed(data["nodes"], old, new)
         self.change(f"zmiana nazwy węzła {old} na {new}", {file: type(content).model_validate(data)})
+
+
+def is_free(folder: Path) -> bool:
+    """Whether a new game can be put there."""
+    return not folder.exists() or folder.is_dir() and not any(folder.iterdir())
 
 
 def _check_name(file: str, name: str, names: list[str]) -> None:

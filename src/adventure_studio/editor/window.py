@@ -6,6 +6,7 @@ import re
 import sys
 import traceback
 import unicodedata
+from itertools import count
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
@@ -28,7 +29,7 @@ from .analyst import Analyst
 from .background import Background
 from .canvas import RoomCanvas
 from .dialog_view import DialogView, nodes_with
-from .document import Document
+from .document import Document, is_free
 from .game_view import GameView
 from .games import remember_game
 from .forms import FORMS, MapForm, ObjectForm, RoomForm
@@ -179,6 +180,7 @@ class EditorWindow(QMainWindow):
 
     def _add_actions(self) -> None:
         self.save_action = self._action("Zapisz", self.save, QKeySequence.Save)
+        self.save_as_action = self._action("Zapisz jako…", self.save_as, "Ctrl+Shift+S")
         self.run_action = self._action("Uruchom tu (F5)", self.run_game, "F5")
         self.run_action.setToolTip("Zapisz i uruchom grę od tej lokacji")
         self.export_action = self._action("Eksportuj .xex…", self.export)
@@ -205,7 +207,7 @@ class EditorWindow(QMainWindow):
         self.game_menu.addAction(self._action("Nowa gra…", lambda: self.open_other(ask_new_game(self))))
         self.game_menu.addAction(self._action("Otwórz…", lambda: self.open_other(ask_open_game(self)), QKeySequence.Open))
         self.game_menu.addSeparator()
-        self.game_menu.addActions([self.save_action, self.run_action, self.export_action])
+        self.game_menu.addActions([self.save_action, self.save_as_action, self.run_action, self.export_action])
         self.game_menu.addSeparator()
         self.game_menu.addAction(self._action("Zamknij", self.close))
         edit_menu = self.menuBar().addMenu("&Edycja")
@@ -259,6 +261,10 @@ class EditorWindow(QMainWindow):
     def ask_files(self, title: str, pattern: str) -> list[Path]:
         names, _ = QFileDialog.getOpenFileNames(self, title, "", pattern)
         return [Path(name) for name in names]
+
+    def ask_folder(self, title: str) -> Path | None:
+        name = QFileDialog.getExistingDirectory(self, title, str(self.document.root.parent))
+        return Path(name) if name else None
 
     def ask_export(self, name: str) -> Path | None:
         path, _ = QFileDialog.getSaveFileName(self, "Eksportuj grę", name, "Program Atari (*.xex)")
@@ -698,6 +704,33 @@ class EditorWindow(QMainWindow):
             self.refresh()
         self.statusBar().showMessage("Zapisano", 3000)
         return True
+
+    def save_as(self) -> None:
+        """Put the game with all its files in another folder and go on with that copy."""
+        if not self._finish_typing() or not self._load_disk_changes():
+            return
+        folder = self.ask_folder("Zapisz jako: wybierz lub utwórz folder")
+        if folder is None:
+            return
+        if folder.resolve() == self.document.root:
+            self.tell("To jest folder tej gry. Wybierz inny albo użyj polecenia „Zapisz”.")
+            return
+        if folder.exists() and not is_free(folder):
+            name = self.document.root.name
+            inside = next(place for number in count(1)
+                          if is_free(place := folder / (name if number == 1 else f"{name} {number}")))
+            if not self.ask_yes(f"Folder {folder.name} nie jest pusty. Zapisać grę w nowym folderze {inside}?"):
+                return
+            folder = inside
+        if not self.attempt(self.document.save_as, folder):
+            return
+        if self.preview:  # it shows the game in the old folder
+            self.preview.close()
+            self.preview = None
+        self.watcher = Watcher(self.document.root)
+        remember_game(self.document.root)
+        self.refresh()
+        self.statusBar().showMessage(f"Zapisano w {self.document.root}", 5000)
 
     def check_files(self) -> None:
         if self.watcher.changed() or self.document.broken:
