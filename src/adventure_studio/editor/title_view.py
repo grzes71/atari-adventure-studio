@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtWidgets import (
-    QButtonGroup, QCheckBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QPushButton, QRadioButton, QScrollArea, QVBoxLayout,
+    QButtonGroup, QCheckBox, QFormLayout, QFrame, QGroupBox, QHBoxLayout, QLabel, QPushButton, QRadioButton, QScrollArea, QToolButton, QVBoxLayout,
     QWidget,
 )
 
@@ -20,6 +20,8 @@ from .widgets import Choice, ColorButton
 INVERSE = 128
 SPACE = 0
 MOVES = {Qt.Key_Left: (-1, 0), Qt.Key_Right: (1, 0), Qt.Key_Up: (0, -1), Qt.Key_Down: (0, 1)}
+TURNS = {(-1, 0): (Qt.LeftArrow, "w lewo"), (1, 0): (Qt.RightArrow, "w prawo"),
+         (0, -1): (Qt.UpArrow, "w górę"), (0, 1): (Qt.DownArrow, "w dół")}
 TITLE_ROW, START_ROW = 10, 14
 START = "Naciśnij przycisk"
 
@@ -34,6 +36,12 @@ def new_title(title: str, letters: dict[str, int] | None = None) -> TitleScreen:
     return TitleScreen(back=0, text=14, border=0, tiles=tiles)
 
 
+def turned(tiles: list[list[int]], across: int, down: int) -> list[list[int]]:
+    """The screen moved by this many characters; what leaves it on one side comes back on the other."""
+    across, down = across % SCREEN_COLUMNS, down % TITLE_ROWS
+    return [row[-across:] + row[:-across] if across else list(row) for row in tiles[-down:] + tiles[:-down]]
+
+
 def describe_song(song: Song) -> str:
     text = f"{song.title or 'Bez tytułu'} ({song.seconds // 60}:{song.seconds % 60:02})"
     if song.low_notes:
@@ -45,6 +53,7 @@ class TitleGrid(PrefabGrid):
     """The screen; it takes the keyboard while `writing`."""
 
     key = Signal(int, str)
+    turn = Signal(int, int)
 
     def __init__(self, scale: int):
         super().__init__(scale)
@@ -80,7 +89,9 @@ class TitleGrid(PrefabGrid):
         return event.text() != "" and event.text().isprintable() or not held and event.key() in keys
 
     def keyPressEvent(self, event) -> None:
-        if self.writing and self._is_mine(event):
+        if event.key() in MOVES and event.modifiers() & ~Qt.KeypadModifier == Qt.ControlModifier:  # macOS marks arrows
+            self.turn.emit(*MOVES[event.key()])
+        elif self.writing and self._is_mine(event):
             self.key.emit(event.key(), event.text() if event.text().isprintable() else "")
         else:
             super().keyPressEvent(event)
@@ -99,6 +110,12 @@ class TitlePage(Page):
         self.grid.picked.connect(self._pick)
         self.grid.hovered.connect(self.hovered)
         self.grid.key.connect(self._key)
+        self.grid.turn.connect(self._turn)
+        self.turns = {}
+        for move, (arrow, way) in TURNS.items():
+            button = self.turns[move] = QToolButton(arrowType=arrow, autoRepeat=True, focusPolicy=Qt.NoFocus)
+            button.setToolTip(f"Przesuń cały ekran {way} (Ctrl+strzałka); co wyjdzie, wróci z drugiej strony")
+            button.clicked.connect(lambda _=False, move=move: self._turn(*move))
         self.table = FontTable(2)
         self.table.chosen.connect(self._choose)
         self.write, self.draw = QRadioButton("Pisanie z klawiatury"), QRadioButton("Rysowanie znakiem z tabeli")
@@ -122,13 +139,20 @@ class TitlePage(Page):
         self.remove_music.clicked.connect(
             lambda: self.act.emit(lambda document: document.change("usunięcie muzyki", {TITLE_MUSIC: None})))
 
+        self.letters.setToolTip("Atari daje literom w tym trybie odcień tła, wybiera się tylko ich jasność.")
+
         colors = QFormLayout()
         colors.addRow("Tło", self.back)
         colors.addRow("Jasność liter", self.letters)
         colors.addRow("Ramka", self.border)
-        side = QVBoxLayout()
+        column = QWidget()
+        side = QVBoxLayout(column)
+        turns = QHBoxLayout()
+        for button in self.turns.values():
+            turns.addWidget(button)
+        turns.addStretch()
+        colors.addRow("Przesuń ekran", turns)
         side.addLayout(colors)
-        side.addWidget(QLabel("Atari daje literom w tym trybie odcień tła,\nwybiera się tylko ich jasność."))
         for widget in (self.write, self.draw, self.inverse, self.table, self.tile_label):
             side.addWidget(widget)
         side.addWidget(QLabel("Pisanie: kliknij miejsce i pisz.\nRysowanie: lewy przycisk myszy maluje.\n"
@@ -150,7 +174,11 @@ class TitlePage(Page):
         inside = QHBoxLayout(self.editor)
         inside.setContentsMargins(0, 0, 0, 0)
         inside.addWidget(self.area, 1)
-        inside.addLayout(side)
+        self.side = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame,
+                                horizontalScrollBarPolicy=Qt.ScrollBarAlwaysOff)  # low windows do not squeeze it
+        self.side.setWidget(column)
+        self.side.setFixedWidth(column.sizeHint().width() + self.side.verticalScrollBar().sizeHint().width())
+        inside.addWidget(self.side)
 
         self.empty = QWidget()
         self.add = QPushButton("Dodaj ekran tytułowy")
@@ -217,6 +245,10 @@ class TitlePage(Page):
         tiles = [list(line) for line in self.screen_data.tiles]
         tiles[row][column] = code
         self._set(label, f"title-{self._step}", tiles=tiles)
+
+    def _turn(self, across: int, down: int) -> None:
+        """Moves in a row are undone together."""
+        self._set("przesunięcie ekranu tytułowego", "title-turn", tiles=turned(self.screen_data.tiles, across, down))
 
     def _press(self, column: int, row: int, starts: bool) -> None:
         self._step += starts
