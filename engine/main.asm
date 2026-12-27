@@ -43,6 +43,9 @@ new_game
         sta CUR_X
         lda #CURSOR_START_Y
         sta CUR_Y
+        .if TITLE_PACKED > 0
+        jsr show_title
+        .endif
         jsr reset_orders
         lda #NONE
         sta HOVER
@@ -179,6 +182,7 @@ done    rts
         icl 'memory.asm'
         icl 'sound.asm'
         icl 'screen.asm'
+        icl 'title.asm'
         icl 'input.asm'
         icl 'text.asm'
         icl 'hero.asm'

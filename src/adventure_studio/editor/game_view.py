@@ -24,9 +24,11 @@ from .font_view import FontPage
 from .layers import unique
 from .memory import MemoryPage
 from .page import Page
+from .title_view import TitlePage
 from .widgets import BAD_FIELD, Choice, ColorButton, NameField, TextField
 
 NOWHERE = "(nigdzie)"
+TITLE_PAGE = "Ekran tytułowy"
 ROLES = {GO_VERB: " (idź)", TALK_VERB: " (mów)", USE_VERB: " (użyj)", GIVE_VERB: " (daj)", LOOK_VERB: " (patrz)"}
 Act = Callable[[Document], None]
 
@@ -422,6 +424,7 @@ class GameView(QStackedWidget):
         super().__init__()
         self.pages: dict[str, Page] = {
             "Ustawienia": Settings(), "Czcionka": FontPage(), "Przedmioty": ItemPage(), "Flagi i zmienne": NamePage(), "Teksty": TextPage(),
+            TITLE_PAGE: TitlePage(),
             "Sprawdzenie gry": CheckPage(), "Pamięć": MemoryPage()}
         for page in self.pages.values():
             page.act.connect(self.act)
@@ -430,6 +433,10 @@ class GameView(QStackedWidget):
     @property
     def font(self) -> FontPage:
         return self.pages["Czcionka"]
+
+    @property
+    def title(self) -> TitlePage:
+        return self.pages[TITLE_PAGE]
 
     @property
     def check(self) -> CheckPage:

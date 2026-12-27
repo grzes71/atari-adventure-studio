@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 
 from ..analysis import Analysis, summary, warnings
 from ..errors import ProjectError
-from ..model import FOLDERS, FONT, ITEMS, PROJECT, TEXTS, Prefab, Project, Room, file_name, parse_file
+from ..model import FOLDERS, FONT, ITEMS, PROJECT, TEXTS, TITLE_SCREEN, Prefab, Project, Room, file_name, parse_file
 from ..preview.session import Session
 from ..preview.watcher import Watcher
 from ..preview.wheel import ignore_wheel
@@ -30,7 +30,7 @@ from .background import Background
 from .canvas import RoomCanvas
 from .dialog_view import DialogView, nodes_with
 from .document import Document, is_free
-from .game_view import GameView
+from .game_view import TITLE_PAGE, GameView
 from .games import remember_game
 from .forms import FORMS, MapForm, ObjectForm, RoomForm
 from .layers import LAYERS, NEW_COLORS, cut_prefab, unique
@@ -86,6 +86,7 @@ class EditorWindow(QMainWindow):
         self.sprite_view.act.connect(lambda change: self.attempt(change, self.document))
         self.game_view = GameView()
         self.game_view.font.load_requested.connect(self.load_font)
+        self.game_view.title.hovered.connect(lambda x, y: self.place_label.setText(f"kolumna {x}, wiersz {y}"))
         self.game_view.check.longer.connect(self.check_longer)
         self.game_view.check.opened.connect(self._open_step)
         self.game_view.act.connect(lambda change: self.attempt(change, self.document))
@@ -395,6 +396,7 @@ class EditorWindow(QMainWindow):
     def set_scale(self, scale: int) -> None:
         self.canvas.set_scale(scale)
         self.prefab_view.set_scale(scale)
+        self.game_view.title.set_scale(scale)
 
     def open_rules(self, place: str | None = None, rule: int | None = None) -> None:
         """Show the rules of the open room, of the selected hotspot if no place is given."""
@@ -417,6 +419,7 @@ class EditorWindow(QMainWindow):
     def _show_grid(self, shown: bool) -> None:
         self.canvas.show_grid = shown
         self.canvas.update()
+        self.game_view.title.show_grid(shown)
 
     def set_layer(self, layer: str) -> None:
         self.layer_actions[layer].setChecked(True)
@@ -642,7 +645,7 @@ class EditorWindow(QMainWindow):
             self.canvas.select(len(self.document.project.rooms[start].npcs))
             return
         page = {ITEMS: "Przedmioty", TEXTS: "Teksty", PROJECT: "Ustawienia",
-                FONT: "Czcionka"}.get(file)
+                FONT: "Czcionka", TITLE_SCREEN: TITLE_PAGE}.get(file)
         if page:
             self.open_element("game", page)
             if page == "Przedmioty":
@@ -756,10 +759,12 @@ class EditorWindow(QMainWindow):
     # --- running and closing -------------------------------------------------
 
     def run_game(self) -> None:
-        """Save and start the game in the open room; the preview then follows every save."""
+        """Save and start the game in the open room, or from the title screen when that is open; the preview then follows every save."""
         if not self.save():
             return
         room = self.canvas.room if self.canvas.room in self.document.project.rooms else None
+        if self.current == ("game", TITLE_PAGE) and self.document.project.title_screen:
+            room = None
         if self.preview is None or not self.preview.isVisible():
             self.preview = PreviewWindow(Session(self.document.root), room, start=False)
             self.preview.show()

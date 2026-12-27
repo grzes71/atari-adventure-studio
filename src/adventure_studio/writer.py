@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel
 
-from .model import FOLDERS, FONT, ITEMS, PROJECT, TEXTS, file_name
+from .model import FOLDERS, ITEMS, PROJECT, SINGLE, TEXTS, file_name
 
 LINE = 110
 
@@ -36,7 +36,7 @@ def dump(model: BaseModel):
 
 def project_yaml(files: dict[str, BaseModel | bytes], paths: dict[str, str]) -> bytes:
     """project.yaml of a game made of these files, which are at these paths in its folder."""
-    resources = {"font": paths[FONT]} if FONT in paths else {}
+    resources = {kind: paths[file] for kind, file in SINGLE.items() if file in paths}
     for folder, suffix in FOLDERS.items():
         names = sorted(file[len(folder) + 1 : -len(suffix)] for file in paths if file.startswith(f"{folder}/"))
         if names:

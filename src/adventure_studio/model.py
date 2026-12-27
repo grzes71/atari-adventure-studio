@@ -42,6 +42,8 @@ ITEMS, TEXTS = f"{PROJECT}/items", f"{PROJECT}/texts"  # its sections, which the
 OLD_FILES = {PROJECT: "project.json", ITEMS: "items.json", TEXTS: "texts.json"}  # up to version 1.4
 FONT = "font.fnt"  # of the panel; games made before version 1.4 may have none
 POLISH = "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ"  # screen codes 64-81 of engine/font.fnt
+TITLE_SCREEN, TITLE_ROWS = "title_screen.json", 24  # a game may have none
+SINGLE = {"font": FONT, "title_screen": TITLE_SCREEN}  # resources that are one file
 FOLDERS = {"charsets": ".fnt", "prefabs": ".json", "sprites": ".sprite.json", "rooms": ".json", "dialogs": ".json",
            "sounds": ".json"}
 
@@ -274,6 +276,21 @@ class Panel(Strict):
     text: Annotated[int, Field(ge=0, le=14, multiple_of=2)] = 12
 
 
+class TitleScreen(Strict):
+    """A screen of ANTIC 2, shown before the game. The letters have the hue of the background."""
+
+    back: Byte = 0
+    text: Annotated[int, Field(ge=0, le=14, multiple_of=2)] = 14
+    border: Byte = 0
+    tiles: list[list[Byte]]  # screen codes of the Atari's own characters; from 128 on in inverse
+
+    @model_validator(mode="after")
+    def _shape(self):
+        if len(self.tiles) != TITLE_ROWS or any(len(row) != SCREEN_COLUMNS for row in self.tiles):
+            raise ValueError(f"tiles musi mieć {TITLE_ROWS} wiersze po {SCREEN_COLUMNS} znaków")
+        return self
+
+
 class Config(Strict):
     version: Literal[1]
     target: Literal["xl64"]
@@ -320,6 +337,7 @@ class Project:
     dialogs: dict[str, Dialog]
     sounds: dict[str, Sound]
     font: bytes
+    title_screen: TitleScreen | None = None
 
 
 Files = dict[str, BaseModel | bytes]  # by relative path; sprites and charsets stay as bytes
@@ -390,10 +408,10 @@ def _resources(raw) -> dict[str, str]:
         fail("resources", "lista zasobów musi mieć postać „rodzaj: nazwa: ścieżka”")
     paths = {}
     for kind, entries in (raw or {}).items():
-        if kind == "font":
-            found = {FONT: entries}
+        if kind in SINGLE:
+            found = {SINGLE[kind]: entries}
         elif kind not in FOLDERS:
-            fail(kind, "nieznany rodzaj zasobów; są: font, " + ", ".join(FOLDERS))
+            fail(kind, "nieznany rodzaj zasobów; są: " + ", ".join([*SINGLE, *FOLDERS]))
         elif not isinstance(entries or {}, dict):
             fail(kind, "lista zasobów musi mieć postać „nazwa: ścieżka”")
         else:
@@ -490,6 +508,8 @@ def parse_file(file: str, data: bytes) -> BaseModel | bytes:
     folder, _, name = file.partition("/")
     if folder in FOLDER_MODELS:
         return _check(FOLDER_MODELS[folder], _read_json(data, file), file)
+    if file == TITLE_SCREEN:
+        return _check(TitleScreen, _read_json(data, file), file)
     if folder == "sprites":
         _animations(data, file)
     elif len(data) != 1024:
@@ -500,6 +520,11 @@ def parse_file(file: str, data: bytes) -> BaseModel | bytes:
 @lru_cache(maxsize=256)
 def _animations(data: bytes, file: str) -> dict[str, Animation]:
     return parse_sprites(data, file)
+
+
+def atari_font() -> bytes:
+    """The characters of the system ROM, as drawn by the emulator's own system."""
+    return (paths.ENGINE / "atari.fnt").read_bytes()
 
 
 def default_font() -> bytes:
@@ -528,6 +553,7 @@ def assemble(root: Path, files: Files) -> Project:
         dialogs={name: content for name, (_, content) in folder("dialogs").items()},
         sounds={name: content for name, (_, content) in folder("sounds").items()},
         font=files.get(FONT) or default_font(),
+        title_screen=files.get(TITLE_SCREEN),
     )
 
 

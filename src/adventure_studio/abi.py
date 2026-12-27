@@ -38,7 +38,7 @@ STATE = {
 }
 CURSOR_START_X, CURSOR_START_Y = 80, 72  # written when a game begins
 STATE_SIZE = STATE["TEXT_ID"] + 1 - STATE["FLAGS"]
-MODE = {"LOADING": 0, "IDLE": 1, "WALKING": 2, "TEXT": 3, "DIALOG": 4, "ENDED": 5}
+MODE = {"LOADING": 0, "IDLE": 1, "WALKING": 2, "TEXT": 3, "DIALOG": 4, "ENDED": 5, "TITLE": 6}
 
 NONE = 0xFF
 NOWHERE, INVENTORY = 0xFE, 0xFF

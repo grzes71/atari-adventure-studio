@@ -19,6 +19,8 @@ from .logic import (
 from .model import ITEMS, PROJECT, TEXTS, Place, Project, load_project
 from .paths import ENGINE
 
+TITLE_BLOCK = "ekran tytułowy"
+
 
 @dataclass(frozen=True)
 class MemoryReport:
@@ -29,6 +31,7 @@ class MemoryReport:
     rooms: dict[str, int]
     data_used: int
     free: dict[str, int]  # by abi.REGIONS
+    title: int = 0  # the title screen
 
     @property
     def data_free(self) -> int:
@@ -36,6 +39,8 @@ class MemoryReport:
 
     def __str__(self) -> str:
         lines = [f"Silnik: {self.engine} B z {abi.DATA - abi.ENGINE} B", f"Dane wspólne: {self.shared} B"]
+        if self.title:
+            lines.append(f"Ekran tytułowy: {self.title} B")
         lines += [f"Dźwięk {name}: {size} B" for name, size in self.sounds.items()]
         lines += [f"Zestaw znaków {name}: {size} B" for name, size in self.charsets.items()]
         lines += [f"Lokacja {name}: {size} B" for name, size in self.rooms.items()]
@@ -117,7 +122,7 @@ def place(blocks: dict[str, bytes], free: dict[str, int], hidden_first: bool = F
             total = sum(map(len, blocks.values()))
             largest = sorted(blocks.items(), key=lambda one: -len(one[1]))[:8]
             sizes = "; ".join(f"{name}: {len(block)} B" for name, block in largest)
-            raise ProjectError(PROJECT, "rooms", f"dane nie mieszczą się w pamięci: lokacje i zestawy znaków "
+            raise ProjectError(PROJECT, "rooms", f"dane nie mieszczą się w pamięci: lokacje, zestawy znaków i ekran tytułowy "
                                f"zajmują {total} B, a wolne jest {sum(free.values())} B w częściach po "
                                f"{', '.join(str(size) for size in free.values())} B. Największe: {sizes}")
         start, size = abi.REGIONS[region]
@@ -205,17 +210,23 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
         raise ProjectError(PROJECT, "rooms", f"dane wspólne zajmują {shared} B, a mieści się {free['main']} B")
     free["main"] -= shared
     blocks = {label.format(name): block for label, group in zip(labels, groups) for name, block in group.items()}
+    title = project.title_screen
+    if title:
+        blocks[TITLE_BLOCK] = pack(b"".join(map(bytes, title.tiles)))
     sound_sizes = {name: len(sound) for name, sound in sounds.items()}
     report = MemoryReport(0, shared - sum(sound_sizes.values()), sound_sizes,
                           {name: len(block) for name, block in charsets.items()},
                           {name: len(maps[name]) + len(logic[name]) for name in rooms},
-                          shared + sum(map(len, blocks.values())), free)
+                          shared + sum(map(len, blocks.values())), free, len(blocks.get(TITLE_BLOCK, b"")))
     try:
         places = place(blocks, free, hidden_first)
     except ProjectError as error:
         raise DoesNotFit(error.message, report) from error
     for symbol, label, group in zip(("CHARSET", "ROOM_MAP", "ROOM_LOGIC"), labels, groups):
         data.pointers(symbol, [places[label.format(name)] for name in group])
+    data.symbols["TITLE_PACKED"] = places.get(TITLE_BLOCK, 0)
+    if title:
+        data.symbols |= {"TITLE_BACK": title.back, "TITLE_TEXT": title.text, "TITLE_BORDER": title.border}
     for name, address in sorted(places.items(), key=lambda one: one[1]):  # as they lie in memory
         region = next(region for region, (start, size) in abi.REGIONS.items() if start <= address < start + size)
         data.parts[region] += blocks[name]
@@ -248,8 +259,10 @@ def assemble(source: str, out: Path) -> None:
 
 
 def build(root: Path, start_room: str | None = None, out: Path | None = None,
-          hidden_first: bool = False) -> BuildResult:
+          hidden_first: bool = False, title: bool = True) -> BuildResult:
     """Build the game; `start_room` replaces the room it starts in, for trying a room out.
+
+    The title screen is left out then, and also when `title` is false.
 
     `hidden_first` puts rooms under the system ROM even when there is room for them elsewhere.
     """
@@ -257,6 +270,8 @@ def build(root: Path, start_room: str | None = None, out: Path | None = None,
     project = load_project(root)
     if start_room is not None:
         project = _starting_in(start_room, project)
+    if start_room is not None or not title:
+        project = replace(project, title_screen=None)
     data, sizes = _pack(project, _Packer(root / "build/cache"), hidden_first)
     out = Path(out).resolve() if out else root / "build"
     labels = _assemble_game(data, out)
