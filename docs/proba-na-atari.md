@@ -18,6 +18,7 @@ Potrzebne jest Atari z serii XL lub XE z co najmniej 64 KB pamięci, joystick w 
 Najpierw `zamek.xex`:
 
 - [ ] Gra się wczytuje i pokazuje ekran tytułowy: białe litery na czarnym tle. Przycisk zaczyna wstęp.
+- [ ] Na ekranie tytułowym gra muzyka i po końcu melodii zaczyna się od nowa. Przycisk ją ucisza, a po powrocie do ekranu tytułowego gra znowu.
 - [ ] Obraz stoi nieruchomo, a panel z czasownikami nie miga i nie wchodzi na obraz lokacji.
 - [ ] Kursor porusza się płynnie, a krótkie wychylenie joysticka przeskakuje do najbliższego celu.
 - [ ] Bohater chodzi w obie strony, a postacie (strażnik na moście, kucharka, koza) są całe i mają dobre kolory.

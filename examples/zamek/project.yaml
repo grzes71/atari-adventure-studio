@@ -68,6 +68,7 @@ texts:
 resources:
   font: font.fnt
   title_screen: title_screen.json
+  title_music: title_music.dsl
   charsets:
     biblioteka_dol: charsets/biblioteka_dol.fnt
     biblioteka_gora: charsets/biblioteka_gora.fnt

@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 
 from ..analysis import Analysis, summary, warnings
 from ..errors import ProjectError
-from ..model import FOLDERS, FONT, ITEMS, PROJECT, TEXTS, TITLE_SCREEN, Prefab, Project, Room, file_name, parse_file
+from ..model import FOLDERS, FONT, ITEMS, PROJECT, TEXTS, TITLE_MUSIC, TITLE_SCREEN, Prefab, Project, Room, file_name, parse_file
 from ..preview.session import Session
 from ..preview.watcher import Watcher
 from ..preview.wheel import ignore_wheel
@@ -86,6 +86,7 @@ class EditorWindow(QMainWindow):
         self.sprite_view.act.connect(lambda change: self.attempt(change, self.document))
         self.game_view = GameView()
         self.game_view.font.load_requested.connect(self.load_font)
+        self.game_view.title.music_requested.connect(self.load_music)
         self.game_view.title.hovered.connect(lambda x, y: self.place_label.setText(f"kolumna {x}, wiersz {y}"))
         self.game_view.check.longer.connect(self.check_longer)
         self.game_view.check.opened.connect(self._open_step)
@@ -536,13 +537,20 @@ class EditorWindow(QMainWindow):
 
     def load_font(self) -> None:
         """The game's folder gets a copy of the font."""
-        for path in self.ask_files("Wczytaj czcionkę", "Czcionki (*.fnt)")[:1]:
+        self._load_single(FONT, "czcionka", "Wczytaj czcionkę", "Czcionki (*.fnt)")
+
+    def load_music(self) -> None:
+        """The game's folder gets a copy of the song."""
+        self._load_single(TITLE_MUSIC, "muzyka", "Wybierz muzykę", "Music DSL (*.dsl)")
+
+    def _load_single(self, file: str, label: str, title: str, pattern: str) -> None:
+        for path in self.ask_files(title, pattern)[:1]:
             try:
-                content = parse_file(FONT, path.read_bytes())
+                content = parse_file(file, path.read_bytes())
             except (ProjectError, OSError) as error:
                 self.tell(f"{path.name}: {error.message if isinstance(error, ProjectError) else error}")
                 return
-            self.apply(f"czcionka {path.name}", {FONT: content})
+            self.apply(f"{label} {path.name}", {file: content})
 
     def create(self, kind: str, name: str, content) -> bool:
         if not self.attempt(self.document.create, kind, name, content):
@@ -645,7 +653,7 @@ class EditorWindow(QMainWindow):
             self.canvas.select(len(self.document.project.rooms[start].npcs))
             return
         page = {ITEMS: "Przedmioty", TEXTS: "Teksty", PROJECT: "Ustawienia",
-                FONT: "Czcionka", TITLE_SCREEN: TITLE_PAGE}.get(file)
+                FONT: "Czcionka", TITLE_SCREEN: TITLE_PAGE, TITLE_MUSIC: TITLE_PAGE}.get(file)
         if page:
             self.open_element("game", page)
             if page == "Przedmioty":

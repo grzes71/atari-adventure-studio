@@ -82,13 +82,13 @@ class MemoryPage(Page):
             return
         report, text = self._built.report, self._built.problem
         if report:
-            size = sum(report.rooms.values()) + sum(report.charsets.values()) + report.title if text else 0
+            size = sum(report.rooms.values()) + sum(report.charsets.values()) + report.title + report.music if text else 0
             missing = size - report.data_free
             if not text:
                 text = (f"Wolne: {report.data_free} B, w tym pod ROM-em {report.data_free - report.free['main']} B. "
                         f"Zajęte: {report.data_used} B.")
             elif missing > 0:
-                text = f"Brakuje {missing} B. Lokacje, zestawy znaków i ekran tytułowy zajmują {size} B, a mieści się {report.data_free} B."
+                text = f"Brakuje {missing} B. Lokacje, zestawy znaków i ekran tytułowy z muzyką zajmują {size} B, a mieści się {report.data_free} B."
         else:
             text = f"Nie da się policzyć: {text}"
         if self.document and self.document.project != self._project:
@@ -106,6 +106,8 @@ class MemoryPage(Page):
                 QTreeWidgetItem(top, [name, str(size)])
         if report.title:
             QTreeWidgetItem(self.table, ["Ekran tytułowy", str(report.title)])
+        if report.music:
+            QTreeWidgetItem(self.table, ["Muzyka z odtwarzaczem", str(report.music)])
         QTreeWidgetItem(self.table, ["Dane wspólne", str(report.shared)])
         if report.engine:
             QTreeWidgetItem(self.table, ["Silnik", str(report.engine)])

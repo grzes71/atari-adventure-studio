@@ -23,6 +23,7 @@ SIZEM   = $D00C
 COLPF1  = $D017
 COLPF2  = $D018
 COLBK   = $D01A
+PAL     = $D014          ; read: bits 1-3 are 0 in PAL
 GRACTL  = $D01D
 PORTB   = $D301
 AUDF1   = $D200
