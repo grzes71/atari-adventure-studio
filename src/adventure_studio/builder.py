@@ -5,7 +5,9 @@ from __future__ import annotations
 import hashlib
 import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from pathlib import Path
 
 from . import abi
@@ -20,6 +22,11 @@ from .model import ITEMS, PROJECT, TEXTS, Place, Project, load_project
 from .paths import ENGINE
 
 TITLE_BLOCK = "ekran tytułowy"
+PLAYER_BLOCK, SONG_BLOCK = "odtwarzacz muzyki", "muzyka"
+PLAYER_LABELS = {  # what the engine uses, by its names
+    "MUSIC_INIT": "music_init", "MUSIC_START": "music_play", "MUSIC_STOP": "music_stop", "MUSIC_UPDATE": "music_update",
+    "MUSIC_STEP": "seq_step_idx", "MUSIC_LIST": "seq_ptr_lo",
+}
 
 
 @dataclass(frozen=True)
@@ -32,6 +39,7 @@ class MemoryReport:
     data_used: int
     free: dict[str, int]  # by abi.REGIONS
     title: int = 0  # the title screen
+    music: int = 0  # with its player
 
     @property
     def data_free(self) -> int:
@@ -41,6 +49,8 @@ class MemoryReport:
         lines = [f"Silnik: {self.engine} B z {abi.DATA - abi.ENGINE} B", f"Dane wspólne: {self.shared} B"]
         if self.title:
             lines.append(f"Ekran tytułowy: {self.title} B")
+        if self.music:
+            lines.append(f"Muzyka z odtwarzaczem: {self.music} B")
         lines += [f"Dźwięk {name}: {size} B" for name, size in self.sounds.items()]
         lines += [f"Zestaw znaków {name}: {size} B" for name, size in self.charsets.items()]
         lines += [f"Lokacja {name}: {size} B" for name, size in self.rooms.items()]
@@ -122,7 +132,7 @@ def place(blocks: dict[str, bytes], free: dict[str, int], hidden_first: bool = F
             total = sum(map(len, blocks.values()))
             largest = sorted(blocks.items(), key=lambda one: -len(one[1]))[:8]
             sizes = "; ".join(f"{name}: {len(block)} B" for name, block in largest)
-            raise ProjectError(PROJECT, "rooms", f"dane nie mieszczą się w pamięci: lokacje, zestawy znaków i ekran tytułowy "
+            raise ProjectError(PROJECT, "rooms", f"dane nie mieszczą się w pamięci: lokacje, zestawy znaków i ekran tytułowy z muzyką "
                                f"zajmują {total} B, a wolne jest {sum(free.values())} B w częściach po "
                                f"{', '.join(str(size) for size in free.values())} B. Największe: {sizes}")
         start, size = abi.REGIONS[region]
@@ -213,18 +223,25 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
     title = project.title_screen
     if title:
         blocks[TITLE_BLOCK] = pack(b"".join(map(bytes, title.tiles)))
+    song = project.title_music if title else None
+    if song:
+        player, labels_of_player = _music_player()
+        blocks[PLAYER_BLOCK], blocks[SONG_BLOCK] = pack(player), pack(song.data(abi.MUSIC_SONG))
+        data.symbols |= labels_of_player | {"SONG_LOOP": 2 * song.loop}
     sound_sizes = {name: len(sound) for name, sound in sounds.items()}
     report = MemoryReport(0, shared - sum(sound_sizes.values()), sound_sizes,
                           {name: len(block) for name, block in charsets.items()},
                           {name: len(maps[name]) + len(logic[name]) for name in rooms},
-                          shared + sum(map(len, blocks.values())), free, len(blocks.get(TITLE_BLOCK, b"")))
+                          shared + sum(map(len, blocks.values())), free, len(blocks.get(TITLE_BLOCK, b"")),
+                          sum(len(blocks.get(name, b"")) for name in (PLAYER_BLOCK, SONG_BLOCK)))
     try:
         places = place(blocks, free, hidden_first)
     except ProjectError as error:
         raise DoesNotFit(error.message, report) from error
     for symbol, label, group in zip(("CHARSET", "ROOM_MAP", "ROOM_LOGIC"), labels, groups):
         data.pointers(symbol, [places[label.format(name)] for name in group])
-    data.symbols["TITLE_PACKED"] = places.get(TITLE_BLOCK, 0)
+    for symbol, name in ("TITLE_PACKED", TITLE_BLOCK), ("PLAYER_PACKED", PLAYER_BLOCK), ("SONG_PACKED", SONG_BLOCK):
+        data.symbols[symbol] = places.get(name, 0)
     if title:
         data.symbols |= {"TITLE_BACK": title.back, "TITLE_TEXT": title.text, "TITLE_BORDER": title.border}
     for name, address in sorted(places.items(), key=lambda one: one[1]):  # as they lie in memory
@@ -256,6 +273,15 @@ def assemble(source: str, out: Path) -> None:
     )
     if run.returncode:
         raise RuntimeError(f"MADS zakończył się błędem:\n{run.stdout}{run.stderr}")
+
+
+@lru_cache(maxsize=1)
+def _music_player() -> tuple[bytes, dict[str, int]]:
+    with tempfile.TemporaryDirectory() as folder:
+        abi.write_inc(Path(folder, "abi.inc"))
+        assemble("music.asm", Path(folder))
+        labels = read_labels(Path(folder, "labels.txt"))
+        return Path(folder, "game.xex").read_bytes(), {name: labels[label] for name, label in PLAYER_LABELS.items()}
 
 
 def build(root: Path, start_room: str | None = None, out: Path | None = None,

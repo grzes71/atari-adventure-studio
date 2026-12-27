@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtWidgets import (
-    QButtonGroup, QCheckBox, QFormLayout, QHBoxLayout, QLabel, QPushButton, QRadioButton, QScrollArea, QVBoxLayout,
+    QButtonGroup, QCheckBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QPushButton, QRadioButton, QScrollArea, QVBoxLayout,
     QWidget,
 )
 
 from ..assets import PLAIN, screen_code
-from ..model import SCREEN_COLUMNS, TITLE_ROWS, TITLE_SCREEN, TitleScreen
+from ..model import SCREEN_COLUMNS, TITLE_MUSIC, TITLE_ROWS, TITLE_SCREEN, TitleScreen
+from ..music import Song
 from .font_view import FontTable, text_image
 from .images import color_of
 from .page import Page
@@ -31,6 +32,13 @@ def new_title(title: str, letters: dict[str, int] | None = None) -> TitleScreen:
         left = (SCREEN_COLUMNS - len(codes)) // 2
         tiles[row][left : left + len(codes)] = codes
     return TitleScreen(back=0, text=14, border=0, tiles=tiles)
+
+
+def describe_song(song: Song) -> str:
+    text = f"{song.title or 'Bez tytułu'} ({song.seconds // 60}:{song.seconds % 60:02})"
+    if song.low_notes:
+        text += f"\nNuty za niskie dla Atari: {song.low_notes}. Zabrzmią wyżej, niż są zapisane."
+    return text
 
 
 class TitleGrid(PrefabGrid):
@@ -80,6 +88,7 @@ class TitleGrid(PrefabGrid):
 
 class TitlePage(Page):
     hovered = Signal(int, int)
+    music_requested = Signal()
 
     def __init__(self):
         super().__init__()
@@ -105,7 +114,13 @@ class TitlePage(Page):
         self.border.chosen.connect(lambda color: self._set("kolor ramki tytułu", border=color))
         self.letters.chosen.connect(lambda text: self._set("jasność liter tytułu", text=int(text)))
         self.remove = QPushButton("Usuń ekran tytułowy")
-        self.remove.clicked.connect(lambda: self._replace("usunięcie ekranu tytułowego", None))
+        self.remove.clicked.connect(self._remove)
+        self.music = QLabel(wordWrap=True)
+        self.choose_music = QPushButton("Wybierz plik DSL…")
+        self.choose_music.clicked.connect(lambda: self.music_requested.emit())
+        self.remove_music = QPushButton("Usuń muzykę")
+        self.remove_music.clicked.connect(
+            lambda: self.act.emit(lambda document: document.change("usunięcie muzyki", {TITLE_MUSIC: None})))
 
         colors = QFormLayout()
         colors.addRow("Tło", self.back)
@@ -119,6 +134,14 @@ class TitlePage(Page):
         side.addWidget(QLabel("Pisanie: kliknij miejsce i pisz.\nRysowanie: lewy przycisk myszy maluje.\n"
                               "Prawy przycisk pobiera znak z ekranu.\n\nZnaki są z czcionki gry; zmienia się ją\n"
                               "na stronie „Czcionka”."))
+        music = QGroupBox("Muzyka")
+        inside_music = QVBoxLayout(music)
+        inside_music.addWidget(self.music)
+        music_buttons = QHBoxLayout()
+        music_buttons.addWidget(self.choose_music)
+        music_buttons.addWidget(self.remove_music)
+        inside_music.addLayout(music_buttons)
+        side.addWidget(music)
         side.addStretch()
         side.addWidget(self.remove)
         self.area = QScrollArea(alignment=Qt.AlignCenter)
@@ -160,6 +183,9 @@ class TitlePage(Page):
         self.back.show_color(screen.back)
         self.border.show_color(screen.border)
         self.letters.show_names([str(number) for number in range(0, 16, 2)], str(screen.text))
+        song = self.document.project.title_music
+        self.music.setText(describe_song(song) if song else "Ekran jest cichy. Muzyka to plik Music DSL\nz programu atari-music-composer.")
+        self.remove_music.setEnabled(song is not None)
 
     def set_scale(self, scale: int) -> None:
         self.grid.scale = scale
@@ -174,6 +200,10 @@ class TitlePage(Page):
 
     def _replace(self, label: str, screen: TitleScreen | None, merge: str = "") -> None:
         self.act.emit(lambda document: document.change(label, {TITLE_SCREEN: screen}, merge or None))
+
+    def _remove(self) -> None:
+        """The music goes too, because nothing else plays it."""
+        self.act.emit(lambda document: document.change("usunięcie ekranu tytułowego", {TITLE_SCREEN: None, TITLE_MUSIC: None}))
 
     def _set(self, label: str, merge: str = "", **fields) -> None:
         self._replace(label, self.screen_data.model_copy(update=fields), merge)

@@ -12,9 +12,10 @@ from typing import Annotated, Iterator, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError, field_validator, model_validator
 
-from . import paths
+from . import abi, paths
 from .abi import VERB_COUNT
 from .errors import ProjectError
+from .music import MusicError, Song, parse_music
 from .sprites import Animation, parse_sprites
 
 __all__ = ["Project", "ProjectError", "load_project"]
@@ -43,7 +44,8 @@ OLD_FILES = {PROJECT: "project.json", ITEMS: "items.json", TEXTS: "texts.json"} 
 FONT = "font.fnt"  # of the panel; games made before version 1.4 may have none
 POLISH = "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ"  # screen codes 64-81 of engine/font.fnt
 TITLE_SCREEN, TITLE_ROWS = "title_screen.json", 24  # a game may have none
-SINGLE = {"font": FONT, "title_screen": TITLE_SCREEN}  # resources that are one file
+TITLE_MUSIC = "title_music.dsl"  # played while the title screen is shown
+SINGLE = {"font": FONT, "title_screen": TITLE_SCREEN, "title_music": TITLE_MUSIC}  # resources that are one file
 FOLDERS = {"charsets": ".fnt", "prefabs": ".json", "sprites": ".sprite.json", "rooms": ".json", "dialogs": ".json",
            "sounds": ".json"}
 
@@ -338,9 +340,10 @@ class Project:
     sounds: dict[str, Sound]
     font: bytes
     title_screen: TitleScreen | None = None
+    title_music: Song | None = None
 
 
-Files = dict[str, BaseModel | bytes]  # by relative path; sprites and charsets stay as bytes
+Files = dict[str, BaseModel | bytes]  # by relative path; sprites, charsets and music stay as bytes
 MODELS = {PROJECT: Config, ITEMS: Items, TEXTS: Texts}
 FOLDER_MODELS = {"prefabs": Prefab, "rooms": Room, "dialogs": Dialog, "sounds": Sound}
 
@@ -512,6 +515,8 @@ def parse_file(file: str, data: bytes) -> BaseModel | bytes:
         return _check(TitleScreen, _read_json(data, file), file)
     if folder == "sprites":
         _animations(data, file)
+    elif file == TITLE_MUSIC:
+        _song(data)
     elif len(data) != 1024:
         raise ProjectError(file, name.removesuffix(".fnt"), f"{'czcionka' if file == FONT else 'zestaw'} ma {len(data)} B zamiast 1024 B")
     return data
@@ -520,6 +525,20 @@ def parse_file(file: str, data: bytes) -> BaseModel | bytes:
 @lru_cache(maxsize=256)
 def _animations(data: bytes, file: str) -> dict[str, Animation]:
     return parse_sprites(data, file)
+
+
+@lru_cache(maxsize=16)
+def _song(data: bytes) -> Song:
+    try:
+        song = parse_music(data.decode("utf-8-sig"))
+    except UnicodeDecodeError as error:
+        raise ProjectError(TITLE_MUSIC, "", "to nie jest plik tekstowy UTF-8") from error
+    except MusicError as error:
+        raise ProjectError(TITLE_MUSIC, "", str(error)) from error
+    size = len(song.data(abi.MUSIC_SONG))
+    if size > abi.MUSIC_SONG_SIZE:
+        raise ProjectError(TITLE_MUSIC, "", f"utwór zajmuje {size} B, a mieści się {abi.MUSIC_SONG_SIZE} B")
+    return song
 
 
 def default_font() -> bytes:
@@ -549,6 +568,7 @@ def assemble(root: Path, files: Files) -> Project:
         sounds={name: content for name, (_, content) in folder("sounds").items()},
         font=files.get(FONT) or default_font(),
         title_screen=files.get(TITLE_SCREEN),
+        title_music=_song(files[TITLE_MUSIC]) if TITLE_MUSIC in files else None,
     )
 
 

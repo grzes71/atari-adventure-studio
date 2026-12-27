@@ -51,7 +51,7 @@ def test_the_game_begins_with_the_title(mini, pal, hidden_first):
     with Player(result, project, pal=pal) as player:
         player.wait_mode("TITLE")
         player.emu.frame(3)
-        assert player.emu.peek(abi.SCREEN, 960) == b"".join(map(bytes, TILES))
+        assert player.emu.peek(abi.TITLE_SCREEN, 960) == b"".join(map(bytes, TILES))
         rows, border = picture(player)
         assert rows == drawn(TILES, 0x90, 0x9A) and border == 0x24
         player.emu.frame(200)

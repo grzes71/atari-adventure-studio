@@ -45,6 +45,7 @@ new_game
         sta CUR_Y
         .if TITLE_PACKED > 0
         jsr show_title
+        jsr init_screen
         .endif
         jsr reset_orders
         lda #NONE

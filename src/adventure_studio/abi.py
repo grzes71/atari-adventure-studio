@@ -18,6 +18,11 @@ CHARSET_A, CHARSET_B, PANEL_FONT = 0xA800, 0xAC00, 0xB000
 SCREEN = 0xB400
 PANEL = SCREEN + 720
 ROOM_BLOCK, ROOM_BLOCK_SIZE = 0xB800, 2048
+# While the title screen is shown, around the font of the panel:
+MUSIC_PLAYER = 0xA300  # up to TITLE_SCREEN
+TITLE_SCREEN = 0xAC00
+MUSIC_SONG, MUSIC_SONG_SIZE = 0xB400, 0x0C00
+MUSIC_ZP = 0xE0  # 10 bytes on page zero, where only the system's arithmetic would look
 
 # Game state; FLAGS..FACING is what a save file will hold
 STATE = {
