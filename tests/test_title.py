@@ -10,7 +10,7 @@ from adventure_studio import abi
 from adventure_studio.assets import zx0_pack
 from adventure_studio.builder import build
 from adventure_studio.editor.document import Document
-from adventure_studio.editor.title_view import new_title
+from adventure_studio.editor.title_view import new_title, turned
 from adventure_studio.errors import ProjectError
 from adventure_studio.model import FONT, PROJECT, TITLE_SCREEN, default_font, load_project
 from adventure_studio.picture import PALETTE
@@ -262,6 +262,34 @@ def test_drawing(window, page):  # noqa: F811
     assert page.table.tile == 84 and page.inverse.isChecked() and page.draw.isChecked()
     undo(window)
     assert title(window).tiles[1] == [0] * 40
+
+
+def test_turning_wraps_around():
+    assert turned(TILES, 1, 0)[0][:2] == [TILES[0][39], TILES[0][0]]
+    assert turned(TILES, -1, 0)[5] == TILES[5][1:] + TILES[5][:1]
+    assert turned(TILES, 0, 1) == TILES[-1:] + TILES[:-1] and turned(TILES, 0, -1) == TILES[1:] + TILES[:1]
+    assert turned(TILES, 40, 24) == TILES
+
+
+def test_turning_the_screen(window, page):  # noqa: F811
+    page.add.click()
+    drag(page.grid, (0, 0))
+    QTest.keyClicks(page.grid, "a")
+    before = title(window).tiles
+    for move, place in (((-1, 0), (39, 0)), ((0, -1), (39, 23)), ((1, 0), (0, 23)), ((0, 1), (0, 0))):
+        page.turns[move].click()
+        assert title(window).tiles[place[1]][place[0]] == 97
+    assert title(window).tiles == before
+    page.turns[1, 0].click()
+    QTest.keyClick(page.grid, Qt.Key_Down, Qt.ControlModifier)
+    assert title(window).tiles[1][1] == 97 and page.grid.place == (1, 0)
+    page.draw.setChecked(True)
+    QTest.keyClick(page.grid, Qt.Key_Right, Qt.ControlModifier)
+    assert title(window).tiles[1][2] == 97
+    undo(window)  # the whole move
+    assert title(window).tiles == before
+    undo(window)
+    assert title(window).tiles[0][0] == 0
 
 
 def test_colors(window, page):  # noqa: F811
