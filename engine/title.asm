@@ -1,9 +1,8 @@
-; The title screen: 24 lines of ANTIC 2 with the characters of the system ROM.
+; The title screen: 24 lines of ANTIC 2 in the font of the panel, which init_screen unpacks.
 ; Assembled only when the game has one.
 
         .if TITLE_PACKED > 0
 
-ROM_FONT    = $E000
 TITLE_DLIST = DLIST+display_list_size   ; both lists fit in what is left of the kilobyte
 TITLE_ROWS  = 24
 
@@ -38,7 +37,7 @@ title_list_size = *-title_list
         dex
         bpl @-
         mwa #TITLE_DLIST SDLSTL
-        lda #>ROM_FONT
+        lda #>PANEL_FONT
         sta CHBAS
         lda #TITLE_TEXT
         sta COLOR0+1

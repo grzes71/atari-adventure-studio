@@ -282,7 +282,7 @@ class TitleScreen(Strict):
     back: Byte = 0
     text: Annotated[int, Field(ge=0, le=14, multiple_of=2)] = 14
     border: Byte = 0
-    tiles: list[list[Byte]]  # screen codes of the Atari's own characters; from 128 on in inverse
+    tiles: list[list[Byte]]  # screen codes in the game's font; from 128 on in inverse
 
     @model_validator(mode="after")
     def _shape(self):
@@ -520,11 +520,6 @@ def parse_file(file: str, data: bytes) -> BaseModel | bytes:
 @lru_cache(maxsize=256)
 def _animations(data: bytes, file: str) -> dict[str, Animation]:
     return parse_sprites(data, file)
-
-
-def atari_font() -> bytes:
-    """The characters of the system ROM, as drawn by the emulator's own system."""
-    return (paths.ENGINE / "atari.fnt").read_bytes()
 
 
 def default_font() -> bytes:

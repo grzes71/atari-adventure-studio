@@ -10,9 +10,9 @@ from adventure_studio import abi
 from adventure_studio.assets import zx0_pack
 from adventure_studio.builder import build
 from adventure_studio.editor.document import Document
-from adventure_studio.editor.title_view import new_title, rom_code
+from adventure_studio.editor.title_view import new_title
 from adventure_studio.errors import ProjectError
-from adventure_studio.model import TITLE_SCREEN, atari_font, load_project
+from adventure_studio.model import FONT, PROJECT, TITLE_SCREEN, default_font, load_project
 from adventure_studio.picture import PALETTE
 from adventure_studio.player import Player
 from adventure_studio.preview.session import Session
@@ -35,8 +35,7 @@ def picture(player):
     return [pixels[(TOP + y) * WIDTH + LEFT :][:320] for y in range(192)], pixels[(TOP - 4) * WIDTH + LEFT]
 
 
-def drawn(tiles, back, front):
-    font = atari_font()
+def drawn(tiles, back, front, font=default_font()):
     return [bytes(front if (font[(code & 127) * 8 + line] ^ (255 if code & 128 else 0)) & 128 >> x else back
                   for code in row for x in range(8)) for row in tiles for line in range(8)]
 
@@ -107,8 +106,14 @@ def test_mistakes_in_the_file(mini, fields):
     assert caught.value.file == TITLE_SCREEN
 
 
-def test_the_font_is_the_one_of_the_system(play):
-    assert play().emu.peek(0xE000, 1024) == atari_font()
+def test_the_title_uses_the_font_of_the_game(mini):
+    font = bytes(range(256)) * 4
+    (mini / FONT).write_bytes(font)
+    add_title(mini)
+    with Player(build(mini), load_project(mini)) as player:
+        player.wait_mode("TITLE")
+        player.emu.frame(3)
+        assert picture(player)[0] == drawn(TILES, 0, 14, font)
 
 
 def test_the_copy_of_the_game_has_the_title(mini, tmp_path):
@@ -145,11 +150,6 @@ def test_the_preview_shows_the_title_only_at_the_beginning(app, mini):  # noqa: 
 
 
 # --- the page ----------------------------------------------------------------------
-
-
-def test_letters_without_polish_marks():
-    assert [rom_code(char) for char in "Aa ąŁ…"] == [33, 97, 0, 97, 44, 14]
-    assert [rom_code(char) for char in "{~`€"] == [None] * 4
 
 
 @pytest.fixture
@@ -205,6 +205,24 @@ def test_writing(window, page):  # noqa: F811
     assert title(window).tiles[3] == [0] * 40 and text(window, 2).strip() == "Gra g"
     undo(window)
     assert title(window).tiles[2] == [0] * 40
+
+
+def test_polish_letters(window, page):  # noqa: F811
+    config = window.document.project.config
+    window.document.change("gra", {PROJECT: config.model_copy(update={"title": "Żółw", "letters": {"ł": 91}})})
+    window.refresh()
+    page.add.click()
+    assert title(window).tiles[10][18:22] == [81, 69, 91, 119]
+    for letter in "łź`…":
+        page.grid.key.emit(0, letter)
+    assert title(window).tiles[0][:6] == [91, 71, 14, 14, 14, 0]
+
+
+def test_the_page_follows_the_font(window, page):  # noqa: F811
+    page.add.click()
+    grid, table = page.grid._image.copy(), page.table._image.copy()
+    window.apply("czcionka", {FONT: bytes(range(256)) * 4})
+    assert page.grid._image != grid and page.table._image != table
 
 
 def test_a_letter_is_not_the_shortcut_of_the_menu(window, page):  # noqa: F811

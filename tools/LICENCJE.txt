@@ -1,9 +1,6 @@
 Atari Adventure Studio: GNU GPL v3, https://github.com/grzes71/atari-adventure-studio
 atari800.dll, libatari800.so: emulator Atari800 5.2.0, GNU GPL v2 lub nowsza, https://github.com/atari800/atari800
     Wersja źródeł, zmiany i sposób kompilacji: tools/build_windows_tools.sh i tools/build_libatari800.sh w repozytorium.
-engine/atari.fnt: znaki z systemu AltirraOS 3.11 z emulatora Atari800, Copyright (C) 2008-2018 Avery Lee.
-    Copying and distribution of this file, with or without modification, are permitted in any medium without royalty
-    provided the copyright notice and this notice are preserved. This file is offered as-is, without any warranty.
 mads: MADS, licencja MIT, https://github.com/tebe6502/mad-assembler
 Qt i PySide6: GNU LGPL v3, https://www.qt.io
 PyYAML: licencja MIT, https://pyyaml.org

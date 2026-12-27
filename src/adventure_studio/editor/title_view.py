@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import unicodedata
-
 from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QFormLayout, QHBoxLayout, QLabel, QPushButton, QRadioButton, QScrollArea, QVBoxLayout,
@@ -11,7 +9,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..assets import PLAIN, screen_code
-from ..model import SCREEN_COLUMNS, TITLE_ROWS, TITLE_SCREEN, TitleScreen, atari_font
+from ..model import SCREEN_COLUMNS, TITLE_ROWS, TITLE_SCREEN, TitleScreen
 from .font_view import FontTable, text_image
 from .images import color_of
 from .page import Page
@@ -22,23 +20,14 @@ INVERSE = 128
 SPACE = 0
 MOVES = {Qt.Key_Left: (-1, 0), Qt.Key_Right: (1, 0), Qt.Key_Up: (0, -1), Qt.Key_Down: (0, 1)}
 TITLE_ROW, START_ROW = 10, 14
-START = "FIRE - START"
+START = "Naciśnij przycisk"
 
 
-def rom_code(char: str) -> int | None:
-    """The screen code of a character in the system ROM, which has no Polish letters: they lose their marks."""
-    char = char.translate(PLAIN)[:1].replace("ł", "l").replace("Ł", "L")
-    char = unicodedata.normalize("NFKD", char)[:1]
-    if not char or char in "`{}~":  # there are pictures in their places
-        return None
-    return screen_code(char)
-
-
-def new_title(title: str) -> TitleScreen:
+def new_title(title: str, letters: dict[str, int] | None = None) -> TitleScreen:
     """Black and white, with the title of the game in the middle."""
     tiles = [[SPACE] * SCREEN_COLUMNS for _ in range(TITLE_ROWS)]
     for row, text in ((TITLE_ROW, title), (START_ROW, START)):
-        codes = [code for code in map(rom_code, text.strip()) if code is not None][:SCREEN_COLUMNS]
+        codes = [code for char in text.strip().translate(PLAIN) if (code := screen_code(char, letters)) is not None][:SCREEN_COLUMNS]
         left = (SCREEN_COLUMNS - len(codes)) // 2
         tiles[row][left : left + len(codes)] = codes
     return TitleScreen(back=0, text=14, border=0, tiles=tiles)
@@ -94,7 +83,6 @@ class TitlePage(Page):
 
     def __init__(self):
         super().__init__()
-        self._font = atari_font()
         self._step = 0  # typing in one place and one stroke of the mouse are undone together
         self._line_start = 0  # where Enter goes back to
         self.grid = TitleGrid(3)
@@ -103,7 +91,6 @@ class TitlePage(Page):
         self.grid.hovered.connect(self.hovered)
         self.grid.key.connect(self._key)
         self.table = FontTable(2)
-        self.table.show_font(self._font, 0, 14)
         self.table.chosen.connect(self._choose)
         self.write, self.draw = QRadioButton("Pisanie z klawiatury"), QRadioButton("Rysowanie znakiem z tabeli")
         tools = QButtonGroup(self)
@@ -130,8 +117,8 @@ class TitlePage(Page):
         for widget in (self.write, self.draw, self.inverse, self.table, self.tile_label):
             side.addWidget(widget)
         side.addWidget(QLabel("Pisanie: kliknij miejsce i pisz.\nRysowanie: lewy przycisk myszy maluje.\n"
-                              "Prawy przycisk pobiera znak z ekranu.\n\nZnaki pochodzą z pamięci Atari, która\n"
-                              "nie ma polskich liter: „ł” zmieni się w „l”."))
+                              "Prawy przycisk pobiera znak z ekranu.\n\nZnaki są z czcionki gry; zmienia się ją\n"
+                              "na stronie „Czcionka”."))
         side.addStretch()
         side.addWidget(self.remove)
         self.area = QScrollArea(alignment=Qt.AlignCenter)
@@ -166,7 +153,9 @@ class TitlePage(Page):
         self.empty.setVisible(screen is None)
         if screen is None:
             return
-        self.grid.show_screen(screen, self._font)
+        font = self.document.project.font
+        self.grid.show_screen(screen, font)
+        self.table.show_font(font, 0, 14)
         self.area.setStyleSheet(f"QScrollArea {{ background: {color_of(screen.border).name()}; }}")
         self.back.show_color(screen.back)
         self.border.show_color(screen.border)
@@ -190,7 +179,8 @@ class TitlePage(Page):
         self._replace(label, self.screen_data.model_copy(update=fields), merge)
 
     def _add(self) -> None:
-        self._replace("dodanie ekranu tytułowego", new_title(self.document.project.config.title))
+        self._replace("dodanie ekranu tytułowego", new_title(self.document.project.config.title,
+                                                               self.document.project.config.letter_codes))
         self.grid.setFocus()
 
     def _put(self, label: str, column: int, row: int, code: int) -> None:
@@ -245,9 +235,10 @@ class TitlePage(Page):
     def _key(self, key: int, text: str) -> None:
         column, row = self.grid.place
         if text:
-            code = rom_code(text)
-            if code is not None:
-                self._write(code)
+            for char in text.translate(PLAIN):
+                code = screen_code(char, self.document.project.config.letter_codes)
+                if code is not None:
+                    self._write(code)
         elif key == Qt.Key_Backspace:
             if column:
                 self._put("pisanie na ekranie tytułowym", column - 1, row, SPACE)
