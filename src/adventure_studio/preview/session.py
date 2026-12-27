@@ -56,9 +56,10 @@ class Session:
     def restart(self, room: str | None = None, keep: GameState | None = None) -> None:
         """Build and start the game, in `room` if given, with the flags, variables and items of `keep`.
 
+        The title screen is shown only when the game starts from the beginning.
         When it fails, the old game goes on.
         """
-        result = build(self.root, start_room=room, out=self.root / "build/podglad")
+        result = build(self.root, start_room=room, out=self.root / "build/podglad", title=keep is None)
         emulator = Emulator(result.xex, pal=self.pal)
         _skip_boot(emulator)
         if keep:

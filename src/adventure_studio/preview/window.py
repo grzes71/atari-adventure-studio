@@ -236,6 +236,9 @@ class PreviewWindow(QMainWindow):
     def restart_here(self) -> None:
         """Start in the current room with the current flags, variables and items."""
         state = self.session.state
+        if state and state.mode == "TITLE":
+            self.restart(None)
+            return
         room = state.room if state else self.start_room
         if room and not has_room(self.session.root, room):
             room = None

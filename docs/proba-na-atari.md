@@ -17,14 +17,14 @@ Potrzebne jest Atari z serii XL lub XE z co najmniej 64 KB pamięci, joystick w 
 
 Najpierw `zamek.xex`:
 
-- [ ] Gra się wczytuje i pokazuje wstęp.
+- [ ] Gra się wczytuje i pokazuje ekran tytułowy: białe litery na czarnym tle. Przycisk zaczyna wstęp.
 - [ ] Obraz stoi nieruchomo, a panel z czasownikami nie miga i nie wchodzi na obraz lokacji.
 - [ ] Kursor porusza się płynnie, a krótkie wychylenie joysticka przeskakuje do najbliższego celu.
 - [ ] Bohater chodzi w obie strony, a postacie (strażnik na moście, kucharka, koza) są całe i mają dobre kolory.
 - [ ] Podniesienie listu na pierwszym ekranie daje krótki dźwięk, a sznur w kaplicy bije jak dzwon. Dźwięk nie zostaje po zmianie lokacji.
 - [ ] Zmiana lokacji trwa ułamek sekundy, a ekran w tym czasie jest tylko czarny.
 - [ ] Polskie litery w tekstach są czytelne.
-- [ ] Grę da się przejść do końca, a po zakończeniu przycisk zaczyna ją od nowa.
+- [ ] Grę da się przejść do końca, a po zakończeniu przycisk wraca do ekranu tytułowego.
 - [ ] Klawisz Reset zaczyna grę od nowa albo ponownie uruchamia komputer, a nie zostawia śmieci na ekranie.
 
 Potem `zamek-pod-rom.xex`:

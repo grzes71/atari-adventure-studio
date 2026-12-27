@@ -9,7 +9,7 @@ from adventure_studio.cli import main
 from adventure_studio.editor.document import Document
 from adventure_studio.editor.games import is_game
 from adventure_studio.errors import ProjectError
-from adventure_studio.model import FOLDERS, OLD_FILES, PROJECT, load_project
+from adventure_studio.model import FOLDERS, OLD_FILES, PROJECT, SINGLE, load_project
 from adventure_studio.preview.watcher import Watcher
 from conftest import FIXTURES, ROOM, edit_json, list_files, make_old, read_yaml
 from test_editor import app, make_window, window  # noqa: F401 (fixtures)
@@ -28,7 +28,7 @@ def files(root):
 @pytest.mark.parametrize("name", ["wieza", "zamek"])
 def test_every_file_of_an_example_is_listed(name):
     data = read_yaml(EXAMPLES / name / PROJECT)["resources"]
-    listed = [data.pop("font")] + [path for paths in data.values() for path in paths.values()]
+    listed = [data.pop(kind) for kind in SINGLE if kind in data] + [path for paths in data.values() for path in paths.values()]
     assert sorted([PROJECT, *listed]) == files(EXAMPLES / name)
 
 

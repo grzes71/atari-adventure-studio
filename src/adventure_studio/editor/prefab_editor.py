@@ -30,6 +30,7 @@ class TileWidget(QWidget):
         self.scale = scale
         self.columns, self.rows = 1, 1
         self._image = None
+        self.show_grid = True
 
     def show_tiles(self, tiles: list[list[int]], charset: bytes, colors: list[int]) -> None:
         self.columns, self.rows = len(tiles[0]), len(tiles)
@@ -60,6 +61,8 @@ class TileWidget(QWidget):
             return
         painter, side = QPainter(self), CELL * self.scale
         painter.drawImage(QRect(0, 0, self.columns * side, self.rows * side), self._image)
+        if not self.show_grid:
+            return
         painter.setPen(QColor(255, 255, 255, 60))
         for column in range(self.columns + 1):
             painter.drawLine(column * side, 0, column * side, self.rows * side)

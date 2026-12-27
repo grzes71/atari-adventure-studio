@@ -17,19 +17,14 @@ SAMPLE_SCALE = 2
 
 
 def text_image(codes: list[bytes], font: bytes, back: int, front: int) -> QImage:
-    """Lines of characters in the two colours of the panel."""
+    """Lines of characters of ANTIC 2 in two colours; codes from 128 on are in inverse."""
     width = max(map(len, codes))
-    image = QImage(width * CELL, len(codes) * CELL, QImage.Format_RGB32)
-    image.fill(color_of(back))
-    ink = color_of(front).rgb()
-    for row, line in enumerate(codes):
-        for column, code in enumerate(line):
-            for y in range(CELL):
-                pixels = font[code * CELL + y]
-                for x in range(CELL):
-                    if pixels & 128 >> x:
-                        image.setPixel(column * CELL + x, row * CELL + y, ink)
-    return image
+    pixels = b"".join(
+        bytes(font[(code & 127) * CELL + y] ^ (255 if code & 128 else 0) for code in line).ljust(width, b"\0")
+        for line in codes for y in range(CELL))
+    image = QImage(pixels, width * CELL, len(codes) * CELL, width, QImage.Format_Mono)
+    image.setColorTable([color_of(back).rgb(), color_of(front).rgb()])
+    return image.convertToFormat(QImage.Format_RGB32)  # a copy: the bytes above will not outlive this call
 
 
 class FontTable(CharsetTable):

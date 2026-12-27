@@ -85,6 +85,12 @@ class Player:
         self.wait_mode("IDLE", limit=limit)
         self.emu.frame(2)  # let the panel catch up
 
+    def start(self) -> None:
+        """Leave the title screen, if the game has one."""
+        if self.project.title_screen:
+            self.wait_mode("TITLE")
+            self.click()
+
     def move_to(self, x: int, y: int) -> None:
         """Hold the stick until the cursor is within one pixel of the point."""
         for name, target, axis in (("CUR_X", x, 0), ("CUR_Y", y, 1)):

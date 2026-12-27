@@ -12,7 +12,7 @@ Program do tworzenia przygodówek point-and-click dla 8-bitowych komputerów Ata
 **Z Pythonem.** Potrzebny jest 64-bitowy Python 3.11 lub nowszy. Na stronie [najnowszego wydania](https://github.com/grzes71/atari-adventure-studio/releases/latest) jest gotowe polecenie dla każdego systemu, na przykład dla Windows:
 
 ```
-pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.6.0/atari_adventure_studio-1.6.0-py3-none-win_amd64.whl
+pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.7.0/atari_adventure_studio-1.7.0-py3-none-win_amd64.whl
 ```
 
 Pakiet dla Linuksa kończy się na `linux_x86_64.whl`. Aktualizuje się tak samo, adresem nowszego wydania. Program uruchamia polecenie:
@@ -55,6 +55,7 @@ Daj  Użyj  Podnieś  Pociągnij  Zamknij
 - Postacie rysuje się w programie: „Projekt” → „Nowy sprite…”. Mają 8 pikseli szerokości, do 32 wysokości i jeden lub dwa kolory; piksel w obu naraz daje trzeci. Postać z drugim kolorem musi być w lokacji sama z bohaterem. Animacja może mieć jedną klatkę albo więcej.
 - Bohater potrzebuje chodu w prawo (w lewo gra go odbija). Chód w górę i w dół można dodać osobno; bez nich idzie bokiem.
 - Znaki (`.fnt`, 1024 B) rysuje się w osobnym programie, na przykład w Atari FontMaker. Dodaje je menu „Projekt”, tak jak gotowe pliki ze Sprite Editora. Gdy inny program zapisze plik gry, edytor od razu go wczyta.
+- Ekran tytułowy to strona „Gra” → „Ekran tytułowy”: 40 × 24 znaki w trybie ANTIC 2. Pisze się na nim z klawiatury albo rysuje znakami z tabeli, także w negatywie. Na początku jest czarny z białymi literami; można zmienić kolor tła i ramki oraz jasność liter (ich odcień jest w tym trybie zawsze taki jak tła). Znaki, także polskie litery, są z czcionki gry (strona „Czcionka”). W pliku `.xex` ekran jest spakowany. Gra czeka na nim na przycisk joysticka i wraca do niego po zakończeniu.
 - Polecenia, ekwipunek i teksty gra pisze czcionką z pliku `font.fnt` w swoim folderze. Na stronie „Gra” → „Czcionka” wczytuje się inną i wskazuje, którym znakiem pisać każdą polską literę, bo czcionki mają je w różnych miejscach.
 - Reguły hotspotów oraz skrypty wejścia i wyjścia są w lokacji, w zakładce „Reguły”. Działa pierwsza reguła od góry, która pasuje. Z przedmiotem z ekwipunku łączą się tylko czasowniki trzeci i dziewiąty („Użyj” i „Daj”). Przejście do innej lokacji daje się czasownikowi „Idź”, a rozmowę czasownikowi „Mów”. Na listach flag, zmiennych, przedmiotów i dialogów jest też pozycja, która dodaje nową nazwę.
 - Dialog to graf: przeciągnięcie od odpowiedzi do węzła łączy je, a na puste miejsce dodaje nowy węzeł.
@@ -63,7 +64,9 @@ Daj  Użyj  Podnieś  Pociągnij  Zamknij
 - Strona „Gra” → „Pamięć” pokazuje, ile zajmuje każda lokacja, zestaw znaków i dźwięk, ile zostało wolnego, a gdy gra się nie mieści, ile brakuje.
 - „Gra” → „Zapisz jako…” (Ctrl+Shift+S) zapisuje całą grę, czyli `project.yaml` i wszystkie zasoby z jego listy, w wybranym folderze. Dalej pracuje się na tej kopii, a poprzedni folder zostaje w stanie z ostatniego zapisu.
 - „Gra” → „Eksportuj .xex…” zapisuje gotową grę we wskazanym miejscu.
-- F5 zapisuje grę i uruchamia ją od otwartej lokacji. Każdy następny zapis odświeża podgląd.
+- F5 zapisuje grę i uruchamia ją od otwartej lokacji, a ze strony „Ekran tytułowy” od tego ekranu. Każdy następny zapis odświeża podgląd.
+
+![Ekran tytułowy](docs/images/tytul.png)
 
 ![Edytor reguł](docs/images/reguly.png)
 
@@ -84,6 +87,7 @@ Wszystko o grze jest w pliku `project.yaml` w jej folderze; ścieżkę folderu p
 ```yaml
 resources:
   font: font.fnt
+  title_screen: title_screen.json
   charsets:
     wieza_dol: charsets/wieza_dol.fnt
   rooms:

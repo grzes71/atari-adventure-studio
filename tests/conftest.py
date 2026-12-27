@@ -10,7 +10,7 @@ import yaml
 
 from adventure_studio.builder import build
 from adventure_studio.emulator import find_mads
-from adventure_studio.model import FOLDERS, FONT, OLD_FILES, file_name, load_project
+from adventure_studio.model import FOLDERS, OLD_FILES, SINGLE, file_name, load_project
 from adventure_studio.player import Player
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # windows without a screen
@@ -50,7 +50,7 @@ def write_yaml(path: Path, data) -> None:
 def list_files(root: Path) -> None:
     """List in project.yaml what is in the game's folders now."""
     data = read_yaml(root / "project.yaml")
-    data["resources"] = {"font": FONT} if (root / FONT).exists() else {}
+    data["resources"] = {kind: file for kind, file in SINGLE.items() if (root / file).exists()}
     for kind, suffix in FOLDERS.items():
         names = sorted(path.name.removesuffix(suffix) for path in (root / kind).glob(f"*{suffix}"))
         data["resources"][kind] = {name: file_name(kind, name) for name in names}

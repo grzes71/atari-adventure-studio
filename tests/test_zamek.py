@@ -39,6 +39,7 @@ def test_size():
 def test_walkthrough_in_the_engine(way, tmp_path, pal, hidden_first):
     result = build(GAME, out=tmp_path, hidden_first=hidden_first)
     with Player(result, PROJECT, pal=pal) as player:
+        player.start()
         settle(player)
         assert [make_move(player, move) for move in way] == ["IDLE"] * (len(way) - 1) + ["ENDED"]
 
