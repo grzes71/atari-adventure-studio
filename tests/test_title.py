@@ -264,6 +264,27 @@ def test_drawing(window, page):  # noqa: F811
     assert title(window).tiles[1] == [0] * 40
 
 
+@pytest.mark.parametrize("size", [5, 9, 14])
+def test_the_whole_table_of_characters_is_visible(app, make_window, mini, size):  # noqa: F811
+    """With any font of the system: labels narrower than the table must not cut its last column."""
+    before, font = app.font(), app.font()
+    font.setPointSize(size)
+    app.setFont(font)
+    try:
+        add_title(mini)
+        window = make_window(mini)
+        window.open_element("game", "Ekran tytułowy")
+        page = window.game_view.title
+        for height in (820, 500):  # without and with the scroll bar
+            window.resize(1480, height)
+            app.processEvents()
+            left = page.table.mapTo(page.side.viewport(), page.table.rect().topLeft()).x()
+            assert page.table.width() >= page.table.sizeHint().width()
+            assert 0 <= left and left + page.table.sizeHint().width() <= page.side.viewport().width()
+    finally:
+        app.setFont(before)
+
+
 def test_turning_wraps_around():
     assert turned(TILES, 1, 0)[0][:2] == [TILES[0][39], TILES[0][0]]
     assert turned(TILES, -1, 0)[5] == TILES[5][1:] + TILES[5][:1]
