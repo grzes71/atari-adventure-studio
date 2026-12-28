@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtWidgets import (
-    QButtonGroup, QCheckBox, QFormLayout, QFrame, QGroupBox, QHBoxLayout, QLabel, QPushButton, QRadioButton, QScrollArea, QToolButton, QVBoxLayout,
-    QWidget,
+    QButtonGroup, QCheckBox, QFormLayout, QFrame, QGroupBox, QHBoxLayout, QLabel, QPushButton, QRadioButton, QScrollArea, QSizePolicy,
+    QToolButton, QVBoxLayout, QWidget,
 )
 
 from ..assets import PLAIN, screen_code
@@ -97,6 +97,28 @@ class TitleGrid(PrefabGrid):
             super().keyPressEvent(event)
 
 
+class SideArea(QScrollArea):
+    """Scrolls up and down, but is always as wide as its content, also when that changes."""
+
+    def __init__(self, content: QWidget):
+        super().__init__(widgetResizable=True, frameShape=QFrame.NoFrame, horizontalScrollBarPolicy=Qt.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
+        self.setWidget(content)
+
+    def sizeHint(self) -> QSize:
+        content = self.widget()  # the least width: a long title of a song wraps
+        return QSize(content.minimumSizeHint().width() + self.verticalScrollBar().sizeHint().width(),
+                     content.sizeHint().height())
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(self.sizeHint().width(), super().minimumSizeHint().height())
+
+    def eventFilter(self, watched, event) -> bool:
+        if watched is self.widget() and event.type() == QEvent.LayoutRequest:
+            self.updateGeometry()
+        return super().eventFilter(watched, event)
+
+
 class TitlePage(Page):
     hovered = Signal(int, int)
     music_requested = Signal()
@@ -174,10 +196,7 @@ class TitlePage(Page):
         inside = QHBoxLayout(self.editor)
         inside.setContentsMargins(0, 0, 0, 0)
         inside.addWidget(self.area, 1)
-        self.side = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame,
-                                horizontalScrollBarPolicy=Qt.ScrollBarAlwaysOff)  # low windows do not squeeze it
-        self.side.setWidget(column)
-        self.side.setFixedWidth(column.sizeHint().width() + self.side.verticalScrollBar().sizeHint().width())
+        self.side = SideArea(column)  # low windows do not squeeze it
         inside.addWidget(self.side)
 
         self.empty = QWidget()
