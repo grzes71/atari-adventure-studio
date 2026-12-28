@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 from ..analysis import Analysis, summary, warnings
 from ..errors import ProjectError
 from ..model import FOLDERS, FONT, ITEMS, PROJECT, TEXTS, TITLE_MUSIC, TITLE_SCREEN, Prefab, Project, Room, file_name, parse_file
+from ..paths import PAGE, version
 from ..preview.session import Session
 from ..preview.watcher import Watcher
 from ..preview.wheel import ignore_wheel
@@ -236,6 +237,7 @@ class EditorWindow(QMainWindow):
             self.layer_actions[layer] = action
             view_menu.addAction(action)
             bar.addAction(action)
+        self.menuBar().addMenu("Pomo&c").addAction(self._action("About…", self.show_about))
         self.layer_actions["map"].setChecked(True)
         bar.addSeparator()
         self.zoom = QComboBox(focusPolicy=Qt.NoFocus)
@@ -252,6 +254,15 @@ class EditorWindow(QMainWindow):
 
     def tell(self, text: str) -> None:
         QMessageBox.warning(self, "Atari Adventure Studio", text)
+
+    def show_about(self) -> None:
+        box = QMessageBox(QMessageBox.Information, "Atari Adventure Studio", "", QMessageBox.Close, self)
+        box.setTextFormat(Qt.RichText)
+        box.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        box.setText(f'<div style="white-space: nowrap"><h3>Atari Adventure Studio</h3><p>Wersja {version()}</p>'
+                    f'<p>Projekt na GitHubie:<br><a href="{PAGE}">{PAGE}</a></p></div>')
+        box.button(QMessageBox.Close).setText("Zamknij")
+        box.exec()
 
     def ask_name(self, title: str, name: str = "") -> str | None:
         text, ok = QInputDialog.getText(self, title, "Nazwa (małe litery a–z, cyfry i _):", text=name)
