@@ -1,4 +1,5 @@
 import json
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -699,3 +700,15 @@ def test_the_program_remembers_in_its_own_folder(settings, app, mini, tmp_path):
     old.setValue("ostatnie", [])
     old.sync()
     assert recent_games() == [tmp_path / "żółw", mini, *EXAMPLES] and games_folder() == tmp_path
+
+
+def test_the_about_box_tells_the_version_and_links_to_the_project(window, monkeypatch):
+    shown = []
+    monkeypatch.setattr(editor_window.QMessageBox, "exec", lambda box: shown.append((box.text(), box.textFormat())))
+    help_menu = window.menuBar().actions()[-1].menu()
+    next(action for action in help_menu.actions() if action.text() == "About…").trigger()
+    [(text, text_format)] = shown
+    version = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    assert f"Wersja {version}" in text
+    assert '<a href="https://github.com/grzes71/atari-adventure-studio">' in text
+    assert text_format == Qt.RichText
