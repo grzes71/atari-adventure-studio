@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 
 from .errors import ProjectError
 from .sprites import MAX_FRAMES, parse_sprites
@@ -83,6 +83,60 @@ def delete_animation(content: bytes, name: str) -> bytes:
     if not left:
         raise ProjectError("", name, "to jedyna animacja w pliku")
     return _write(data | {"sprites": left})
+
+
+def _unique(name: str, taken: Collection[str]) -> str:
+    number, result = 2, name
+    while result in taken:
+        result, number = f"{name}{number}", number + 1
+    return result
+
+
+def import_animations(
+    content: bytes,
+    source: bytes,
+    names: list[str] | None = None,
+    replace: bool = False,
+) -> tuple[bytes, list[str]]:
+    """Copy animations from a Sprite Editor file into `content`; returns new bytes and imported names."""
+    parse_sprites(source, "")
+    src_data = _read(source)
+    src_by_name = {_name(raw): raw for raw in src_data["sprites"]}
+    wanted = list(src_by_name) if names is None else list(dict.fromkeys(names))
+    for name in wanted:
+        if name not in src_by_name:
+            raise ProjectError("", name, "brak takiej animacji w pliku źródłowym")
+    if not wanted:
+        return content, []
+
+    dst_data = _read(content)
+    dst_data.setdefault("version", 1)
+    sprites = dst_data["sprites"]
+    existing = [_name(raw) for raw in sprites]
+    next_id = 1 + max((raw["id"] for raw in sprites if isinstance(raw.get("id"), int)), default=0)
+    imported: list[str] = []
+
+    for name in wanted:
+        raw = copy.deepcopy(src_by_name[name])
+        if replace and name in existing:
+            index = next(i for i in range(len(sprites) - 1, -1, -1) if _name(sprites[i]) == name)
+            old_id = sprites[index].get("id")
+            raw["id"] = old_id if isinstance(old_id, int) else next_id
+            if not isinstance(old_id, int):
+                next_id += 1
+            raw["description"] = name
+            sprites[index] = raw
+            imported.append(name)
+        else:
+            target = _unique(name, existing)
+            raw["id"] = next_id
+            next_id += 1
+            raw["description"] = target
+            sprites.append(raw)
+            existing.append(target)
+            imported.append(target)
+
+    return _write(dst_data), imported
 
 
 def rename_animation(content: bytes, old: str, new: str) -> bytes:

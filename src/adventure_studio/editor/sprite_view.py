@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from pathlib import Path
+
 from PySide6.QtCore import QPoint, QRect, QSignalBlocker, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
-    QButtonGroup, QCheckBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem,
-    QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
+    QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QLabel,
+    QListView, QListWidget, QListWidgetItem, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
 )
 
 from .. import sprite_edit as edit
+from ..errors import ProjectError
 from ..picture import SPRITE_WIDTH, sprite_pixels
 from ..preview.wheel import ignore_wheel
-from ..sprites import MAX_HEIGHT, Animation
+from ..sprites import MAX_HEIGHT, Animation, parse_sprites
 from .document import Document
 from .images import color_of
 from .layers import unique
@@ -139,12 +143,120 @@ class PixelGrid(QWidget):
             self._last = None
 
 
+class ImportAnimationsDialog(QDialog):
+    """Choose which animations from a Sprite Editor file to import, with live preview."""
+
+    def __init__(self, animations: dict[str, Animation], existing: set[str], source_name: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(f"Importuj animacje — {source_name}")
+        self._animations = animations
+        self._existing = existing
+
+        self.list = QListWidget()
+        self.list.setIconSize(QSize(SPRITE_WIDTH * 2 * ICON, MAX_HEIGHT * ICON))
+        for name, anim in animations.items():
+            mark = "  [istnieje]" if name in existing else ""
+            item = QListWidgetItem(
+                SpriteView._icon(anim, 0),
+                f"{name}  ({len(anim.frames)} kl., 8×{anim.height}){mark}",
+            )
+            item.setData(Qt.UserRole, name)
+            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+            item.setCheckState(Qt.Checked)
+            self.list.addItem(item)
+        self.list.currentItemChanged.connect(lambda *_: self._show_preview())
+        self.list.itemChanged.connect(lambda *_: self._update_ok())
+
+        self.select_all = QPushButton("Zaznacz wszystkie")
+        self.select_none = QPushButton("Odznacz wszystkie")
+        self.select_all.clicked.connect(lambda: self._check_all(Qt.Checked))
+        self.select_none.clicked.connect(lambda: self._check_all(Qt.Unchecked))
+        select_row = QHBoxLayout()
+        select_row.addWidget(self.select_all)
+        select_row.addWidget(self.select_none)
+        select_row.addStretch()
+
+        self.replace = QCheckBox("Zastąp istniejące animacje o tej samej nazwie")
+        self.replace.setToolTip("Bez zaznaczenia powtarzające się nazwy dostaną nowy numer.")
+        self.replace.setVisible(bool(existing & animations.keys()))
+
+        left = QVBoxLayout()
+        left.addWidget(QLabel("Wybierz animacje do zaimportowania:"))
+        left.addWidget(self.list, 1)
+        left.addLayout(select_row)
+        left.addWidget(self.replace)
+
+        self.picture = AnimationWidget()
+        self.info = QLabel(wordWrap=True)
+        right = QVBoxLayout()
+        right.addWidget(QLabel("Podgląd"))
+        right.addWidget(self.picture)
+        right.addWidget(self.info)
+        right.addStretch()
+
+        body = QHBoxLayout()
+        body.addLayout(left, 1)
+        body.addLayout(right)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
+        self.ok_button = buttons.addButton("Importuj", QDialogButtonBox.AcceptRole)
+        buttons.button(QDialogButtonBox.Cancel).setText("Anuluj")
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        layout = QVBoxLayout(self)
+        layout.addLayout(body, 1)
+        layout.addWidget(buttons)
+        self.resize(560, 400)
+        if self.list.count():
+            self.list.setCurrentRow(0)
+        self._show_preview()
+        self._update_ok()
+
+    def _check_all(self, state: Qt.CheckState) -> None:
+        with QSignalBlocker(self.list):
+            for row in range(self.list.count()):
+                self.list.item(row).setCheckState(state)
+        self._update_ok()
+
+    def _show_preview(self) -> None:
+        item = self.list.currentItem()
+        anim = self._animations.get(item.data(Qt.UserRole)) if item else None
+        self.picture.play(anim)
+        if anim:
+            colors = "3 kolory" if anim.two_players else "1 kolor"
+            loop = "tak" if anim.loop else "nie"
+            self.info.setText(f"Klatek: {len(anim.frames)}\nCzas klatki: {anim.frame_duration}/50 s\n"
+                              f"Rozmiar: 8×{anim.height}\nKolory: {colors}\nPowtarzanie: {loop}")
+        else:
+            self.info.clear()
+
+    def _update_ok(self) -> None:
+        self.ok_button.setEnabled(bool(self.selected_names()))
+
+    def selected_names(self) -> list[str]:
+        return [
+            self.list.item(row).data(Qt.UserRole)
+            for row in range(self.list.count())
+            if self.list.item(row).checkState() == Qt.Checked
+        ]
+
+    def replace_existing(self) -> bool:
+        return self.replace.isChecked()
+
+    def done(self, result: int) -> None:
+        self.picture.clock.stop()
+        super().done(result)
+
+
 class SpriteView(QWidget):
     act = Signal(object)  # a change: a function of the document
+    refused = Signal(str)
 
-    def __init__(self, ask: Ask):
+    def __init__(self, ask: Ask, ask_files: Callable[[str, str], list[Path]] | None = None):
         super().__init__()
         self.ask = ask
+        self._ask_files = ask_files or self._pick_file
         self.document: Document | None = None
         self.name = ""
         self._animations: dict[str, Animation] = {}
@@ -170,9 +282,12 @@ class SpriteView(QWidget):
         self.rename = self._button("Zmień nazwę…", self._rename)
         self.delete = self._button("Usuń", lambda: self.act.emit(
             lambda document, name=self.current: document.delete_animation(self.name, name)))
+        self.import_button = self._button(
+            "Importuj z pliku…", self._import_from_file, "Importuj animacje z pliku Sprite Editora (*.json)")
         buttons = QGridLayout()
         for number, button in enumerate((self.add, self.copy, self.rename, self.delete)):
             buttons.addWidget(button, number // 2, number % 2)
+        buttons.addWidget(self.import_button, 2, 0, 1, 2)
         column = QVBoxLayout()
         column.addWidget(QLabel("Animacje"))
         column.addWidget(self.list, 1)
@@ -384,6 +499,46 @@ class SpriteView(QWidget):
         self.act.emit(lambda document: document.change(
             f"dodanie animacji {new}", {f"sprites/{self.name}.sprite.json":
                                         edit.add_animation(document.content("sprites", self.name), new, like)}))
+
+    def _pick_file(self, title: str, pattern: str) -> list[Path]:
+        name, _ = QFileDialog.getOpenFileName(self, title, "", pattern)
+        return [Path(name)] if name else []
+
+    def choose_import(self, animations: dict[str, Animation], path: Path) -> tuple[list[str], bool] | None:
+        dialog = ImportAnimationsDialog(animations, set(self._animations), path.name, self)
+        if dialog.exec() != QDialog.Accepted:
+            return None
+        return dialog.selected_names(), dialog.replace_existing()
+
+    def _import_from_file(self) -> None:
+        paths = self._ask_files("Importuj animacje", "Pliki Sprite Editora (*.json)")
+        if not paths:
+            return
+        path = paths[0]
+        try:
+            source = path.read_bytes()
+            animations = parse_sprites(source, path.name)
+        except (ProjectError, OSError) as error:
+            self.refused.emit(f"{path.name}: {error.message if isinstance(error, ProjectError) else error}")
+            return
+        if not animations:
+            self.refused.emit(f"{path.name}: plik nie zawiera żadnych animacji.")
+            return
+        chosen = self.choose_import(animations, path)
+        if not chosen:
+            return
+        names, replace = chosen
+        if not names:
+            return
+        file = f"sprites/{self.name}.sprite.json"
+
+        def apply(document: Document) -> None:
+            new_bytes, imported = edit.import_animations(
+                document.content("sprites", self.name), source, names, replace=replace)
+            self._wanted = imported[0] if imported else None
+            document.change(f"import animacji z {path.name}", {file: new_bytes})
+
+        self.act.emit(apply)
 
     def _rename(self) -> None:
         old = self.current

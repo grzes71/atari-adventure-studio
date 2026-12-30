@@ -6,8 +6,10 @@ from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication
 
 from adventure_studio import sprite_edit as edit
+from adventure_studio.editor.sprite_view import ImportAnimationsDialog
 from adventure_studio.model import load_project
-from conftest import ROOM, edit_json, list_files, read_yaml
+from adventure_studio.sprites import parse_sprites
+from conftest import FIXTURES, ROOM, edit_json, list_files, read_yaml
 from test_editor import app, make_window, window  # noqa: F401 (fixtures)
 
 FILE = "sprites/postac.sprite.json"
@@ -175,3 +177,62 @@ def test_only_the_changed_thumbnail_is_drawn_again(window, view):
     stroke(view, (1, 0))
     now = [view.frames.item(n).icon().cacheKey() for n in (0, 1)]
     assert now[0] == icons[0] and now[1] != icons[1]
+
+
+def test_import_animations_dialog(app):
+    sample = parse_sprites((FIXTURES / "project.sprite.json").read_bytes(), "project.sprite.json")
+    dialog = ImportAnimationsDialog(sample, {"walk-right"}, "project.sprite.json")
+    assert dialog.selected_names() == list(sample)
+    assert dialog.ok_button.isEnabled()
+    assert not dialog.replace.isHidden() and not dialog.replace_existing()
+    assert "[istnieje]" in dialog.list.item(list(sample).index("walk-right")).text()
+
+    dialog.select_none.click()
+    assert dialog.selected_names() == [] and not dialog.ok_button.isEnabled()
+    dialog.list.item(0).setCheckState(Qt.Checked)
+    assert dialog.selected_names() == [next(iter(sample))] and dialog.ok_button.isEnabled()
+    dialog.select_all.click()
+    assert dialog.selected_names() == list(sample)
+    dialog.close()
+
+    dialog_no_conflict = ImportAnimationsDialog(sample, {"inna"}, "project.sprite.json")
+    assert dialog_no_conflict.replace.isHidden()
+    dialog_no_conflict.close()
+
+
+def test_import_animations_into_sprite_and_undo(window, view, monkeypatch):
+    source = FIXTURES / "project.sprite.json"
+    window.ask_files = lambda title, pattern: [source]
+    monkeypatch.setattr(view, "choose_import", lambda animations, path: (["walk-right", "jump-right"], False))
+    view.import_button.click()
+    assert list(window.document.project.sprites["postac"]) == ["stoi", "walk-right", "jump-right"]
+    assert view.current == "walk-right" and view.frames.count() == 5
+
+    # Re-importing the same name with replace=True overwrites it cleanly
+    stroke(view, (0, 0))
+    assert pixels(window, "walk-right")[0][0] == "1"
+    monkeypatch.setattr(view, "choose_import", lambda animations, path: (["walk-right"], True))
+    view.import_button.click()
+    assert list(window.document.project.sprites["postac"]) == ["stoi", "walk-right", "jump-right"]
+    assert pixels(window, "walk-right")[0][0] == "0"
+
+    # Undo reverts replace, stroke, and initial import
+    window.undo_action.trigger()
+    assert pixels(window, "walk-right")[0][0] == "1"
+    window.undo_action.trigger()
+    window.undo_action.trigger()
+    assert list(window.document.project.sprites["postac"]) == ["stoi"]
+
+
+def test_import_animations_errors(window, view, tmp_path):
+    broken = tmp_path / "zepsuty.sprite.json"
+    broken.write_text("{", encoding="utf-8")
+    window.ask_files = lambda title, pattern: [broken]
+    view.import_button.click()
+    assert "zepsuty.sprite.json" in window.told[-1]
+
+    empty = tmp_path / "pusty.sprite.json"
+    empty.write_text('{"version": 1, "sprites": []}', encoding="utf-8")
+    window.ask_files = lambda title, pattern: [empty]
+    view.import_button.click()
+    assert "nie zawiera żadnych animacji" in window.told[-1]

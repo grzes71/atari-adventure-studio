@@ -137,3 +137,48 @@ def test_files_with_less_than_usual():
     assert list(parse_sprites(edit.add_animation(b'{"version": 1}', "stoi"), "x")) == ["stoi"]
     data = edit.set_pixels(edit.new_file(), "stoi", 0, {(0, 0): 1}).replace(b'"stoi"', b'""')
     assert pixels(edit.add_animation(data, "kopia", like=""), "kopia")[0] == "10000000"
+
+
+def test_import_animations_selected_and_all():
+    base = edit.new_file()
+    result, imported = edit.import_animations(base, SAMPLE, ["walk-right", "fall"])
+    assert imported == ["walk-right", "fall"]
+    anims = parse_sprites(result, "x")
+    assert list(anims) == ["stoi", "walk-right", "fall"]
+    sample_anims = parse_sprites(SAMPLE, "sample")
+    assert anims["walk-right"] == sample_anims["walk-right"]
+    assert anims["fall"] == sample_anims["fall"]
+    assert len({sprite["id"] for sprite in json.loads(result)["sprites"]}) == 3
+    assert raw(result, "walk-right")["frames"][0]["description"] == "Frame #0"
+
+    all_result, all_imported = edit.import_animations(base, SAMPLE)
+    assert all_imported == list(sample_anims)
+    assert len(parse_sprites(all_result, "x")) == 1 + len(sample_anims)
+
+
+def test_import_animations_collision_rename_and_replace():
+    base, _ = edit.import_animations(edit.new_file(), SAMPLE, ["walk-right"])
+    modified = edit.set_pixels(base, "walk-right", 0, {(0, 0): 3})
+    original_id = raw(modified, "walk-right")["id"]
+
+    renamed, names = edit.import_animations(modified, SAMPLE, ["walk-right"], replace=False)
+    assert names == ["walk-right2"]
+    assert list(parse_sprites(renamed, "x")) == ["stoi", "walk-right", "walk-right2"]
+    assert pixels(renamed, "walk-right")[0][0] == "3"
+    assert pixels(renamed, "walk-right2") == pixels(SAMPLE, "walk-right")
+
+    replaced, names = edit.import_animations(modified, SAMPLE, ["walk-right"], replace=True)
+    assert names == ["walk-right"]
+    assert list(parse_sprites(replaced, "x")) == ["stoi", "walk-right"]
+    assert raw(replaced, "walk-right")["id"] == original_id
+    assert pixels(replaced, "walk-right") == pixels(SAMPLE, "walk-right")
+
+
+def test_import_animations_edge_cases():
+    base = edit.new_file()
+    assert edit.import_animations(base, SAMPLE, []) == (base, [])
+    assert edit.import_animations(base, b'{"version": 1, "sprites": []}') == (base, [])
+    with pytest.raises(ProjectError):
+        edit.import_animations(base, b"{")
+    with pytest.raises(ProjectError, match="brak takiej animacji"):
+        edit.import_animations(base, SAMPLE, ["nie_ma"])

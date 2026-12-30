@@ -81,10 +81,12 @@ class EditorWindow(QMainWindow):
         self.room_tabs.addTab(self.rules_view, "Reguły")
         self.views.addWidget(self.room_tabs)
         self.prefab_view, self.charset_view, self.sprite_view = PrefabView(), CharsetView(), SpriteView(
-            lambda title, name: self.ask_name(title, name))
+            lambda title, name: self.ask_name(title, name),
+            lambda title, pattern: self.ask_files(title, pattern))
         self.prefab_view.edited.connect(self.apply)
         self.prefab_view.hovered.connect(lambda x, y: self.place_label.setText(f"kolumna {x}, wiersz {y}"))
         self.sprite_view.act.connect(lambda change: self.attempt(change, self.document))
+        self.sprite_view.refused.connect(self.tell)
         self.game_view = GameView()
         self.game_view.font.load_requested.connect(self.load_font)
         self.game_view.title.music_requested.connect(self.load_music)
