@@ -18,7 +18,7 @@ def test_names_the_state_of_a_game(play):
     assert state.vars == {"licznik": 0}
     assert state.items == {"klucz": "pokoj"}
 
-    for verb, spot in (("Otwórz", "drzwi"), ("Podnieś", "klucz")):
+    for verb, spot in (("Otwórz", "drzwi"), ("Weź", "klucz")):
         player.verb(verb)
         player.hotspot(spot)
         if player.wait_mode("IDLE", "TEXT") == "TEXT":

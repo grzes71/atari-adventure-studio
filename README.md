@@ -12,7 +12,7 @@ Program do tworzenia przygodówek point-and-click dla 8-bitowych komputerów Ata
 **Z Pythonem.** Potrzebny jest 64-bitowy Python 3.11 lub nowszy. Na stronie [najnowszego wydania](https://github.com/grzes71/atari-adventure-studio/releases/latest) jest gotowe polecenie dla każdego systemu, na przykład dla Windows:
 
 ```
-pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.10.1/atari_adventure_studio-1.10.1-py3-none-win_amd64.whl
+pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.11.0/atari_adventure_studio-1.11.0-py3-none-win_amd64.whl
 ```
 
 Pakiet dla Linuksa kończy się na `linux_x86_64.whl`. Aktualizuje się tak samo, adresem nowszego wydania. Program uruchamia polecenie:
@@ -39,8 +39,8 @@ Plik `.xex` uruchomisz na Atari z 64 KB pamięci (przez SIDE, SDrive, FujiNet i 
 Joystick w pierwszym porcie przesuwa kursor, a krótkie wychylenie przeskakuje do najbliższego celu w tym kierunku. Przycisk wybiera polecenie, przedmiot lub cel, a w rozmowie odpowiedź.
 
 ```
-Idź  Mów   Patrz    Popchnij   Otwórz
-Daj  Użyj  Podnieś  Pociągnij  Zamknij
+Idź  Mów  Użyj   Popchnij   Otwórz
+Daj  Weź  Patrz  Pociągnij  Zamknij
 ```
 
 „Idź” jest wybrane samo na początku i po każdym poleceniu: prowadzi bohatera i przenosi do innych lokacji. „Mów” zaczyna rozmowy. Kliknięcie przedmiotu z ekwipunku przy „Idź” wybiera „Użyj”. Gra może mieć 64 przedmioty (z własnymi opisami trochę mniej, bo nazwy, opisy i teksty wspólne mają razem limit 127). Gdy bohater niesie ich więcej niż 12, ostatnie pole ekwipunku („Dalej >”) pokazuje następne.

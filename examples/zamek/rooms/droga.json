@@ -22,7 +22,7 @@
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Ktoś zgubił list. Ma królewską pieczęć."}]},
         {
-          "verb": "Podnieś",
+          "verb": "Weź",
           "do": [{"take": "list"}, {"sound": "podnies"}, {"say": "Zapieczętowany. Straż na moście go pozna."}]
         },
         {"verb": "Użyj", "do": [{"say": "Najpierw to podniosę."}]}

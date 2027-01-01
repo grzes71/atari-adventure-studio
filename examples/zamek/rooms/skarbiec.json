@@ -33,7 +33,7 @@
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Korona królowej! Leży tu od lat."}]},
         {
-          "verb": "Podnieś",
+          "verb": "Weź",
           "do": [{"take": "korona"}, {"sound": "podnies"}, {"say": "Mam koronę. Teraz do królowej."}]
         },
         {"verb": "Użyj", "do": [{"say": "Najpierw to podniosę."}]}
@@ -55,7 +55,7 @@
       "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Złoto po brzegi."}]},
-        {"verb": "Podnieś", "do": [{"say": "Przyszedłem po koronę. Tylko po koronę."}]}
+        {"verb": "Weź", "do": [{"say": "Przyszedłem po koronę. Tylko po koronę."}]}
       ]
     }
   ]

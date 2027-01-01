@@ -60,7 +60,7 @@ def test_settings(window):
     choose(settings.walks["up"], "(jak w bok)")
     assert window.document.project.config.hero.walks == [other]
     rename(settings.verbs[3], "Zrób")
-    assert "już jest" in window.told[-1] and settings.verbs[3].text() == "Podnieś"
+    assert "już jest" in window.told[-1] and settings.verbs[3].text() == "Weź"
     for _ in range(5):
         undo(window)
     assert settings.title.text() == "Mini" and settings.verbs[2].text() == "Użyj"
@@ -70,8 +70,9 @@ def test_a_verb_must_fit_its_field(window):
     settings = page(window, "Ustawienia")
     rename(settings.verbs[2], "Wykorzystaj")
     assert "9" in window.told[-1] and window.document.project.config.verbs[2] == "Użyj"
+    rename(settings.verbs[3], "Podnieś")
     rename(settings.verbs[0], "Wędrujemy")
-    assert "razem o 2" in window.told[-1] and window.document.project.config.verbs[0] == "Idź"
+    assert "razem o 3" in window.told[-1] and window.document.project.config.verbs[0] == "Idź"
 
 
 def test_items(window):
@@ -181,11 +182,11 @@ def test_a_name_without_enter_is_saved(window):
 
 def test_a_name_without_enter_counts_when_closing(window):
     settings = page(window, "Ustawienia")
-    type_in(settings.verbs[3], "Weź")
+    type_in(settings.verbs[3], "Bierz")
     asked = []
     window.ask_save = lambda: asked.append(1) or "cancel"
     window.close()
-    assert asked and window.isVisible() and window.document.project.config.verbs[3] == "Weź"
+    assert asked and window.isVisible() and window.document.project.config.verbs[3] == "Bierz"
     window.ask_save = lambda: "discard"
 
 

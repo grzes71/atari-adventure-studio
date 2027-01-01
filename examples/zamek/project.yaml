@@ -13,7 +13,7 @@ flags: [po_wstepie, brama_otwarta, ma_klucz, spizarnia_otwarta, koza_syta, zna_z
   ma_zelazny, regal_otwarty, loch_otwarty, duch_wolny, zna_haslo, skarbiec_otwarty, szafa_odsunieta]
 vars:
   uderzenia: 0
-verbs: [Idź, Mów, Użyj, Podnieś, Otwórz, Zamknij, Popchnij, Pociągnij, Daj, Patrz]
+verbs: [Idź, Mów, Użyj, Weź, Otwórz, Zamknij, Popchnij, Pociągnij, Daj, Patrz]
 items:
   list:
     name: List
@@ -56,7 +56,7 @@ texts:
     Idź: Nie dojdę tam.
     Mów: Nie ma z kim rozmawiać.
     Użyj: To nic nie da.
-    Podnieś: Nie uniosę tego.
+    Weź: Nie uniosę tego.
     Otwórz: Tego nie da się otworzyć.
     Zamknij: Tego nie da się zamknąć.
     Popchnij: Ani drgnie.

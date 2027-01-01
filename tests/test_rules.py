@@ -172,7 +172,7 @@ def test_new_click_cancels_pending_rule(play):
 
 def test_click_on_the_floor_cancels_the_pending_rule(play):
     player = play()
-    player.verb("Podnieś")
+    player.verb("Weź")
     player.hotspot("klucz")
     player.move_to(100, 124)
     player.click()
@@ -248,7 +248,7 @@ def test_unreachable_hotspot_gives_the_default_answer(play):
         room["walk"] = [[2, 14, 20, 17], [26, 14, 37, 17]]
 
     player = play(far)
-    player.verb("Podnieś")
+    player.verb("Weź")
     player.hotspot("klucz")
     player.wait_mode("TEXT")
     assert player.state("TEXT_ID") == abi.SHARED_TEXT + 3 and not player.has("klucz")
@@ -259,7 +259,7 @@ def test_unreachable_hotspot_gives_the_default_answer(play):
 
 def test_picked_up_item_disappears(play):
     player = play()
-    player.verb("Podnieś")
+    player.verb("Weź")
     player.hotspot("klucz")
     player.wait_mode("TEXT")
     background = player.emu.peek(abi.SCREEN + 16 * 40 + 29)

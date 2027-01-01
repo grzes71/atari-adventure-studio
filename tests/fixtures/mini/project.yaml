@@ -10,7 +10,7 @@ hero:
 flags: [otwarte, ok]
 vars:
   licznik: 0
-verbs: [Idź, Mów, Użyj, Podnieś, Otwórz, Zamknij, Popchnij, Pociągnij, Daj, Patrz]
+verbs: [Idź, Mów, Użyj, Weź, Otwórz, Zamknij, Popchnij, Pociągnij, Daj, Patrz]
 items:
   klucz:
     name: Klucz
@@ -21,7 +21,7 @@ texts:
     Idź: To nie zadziała.
     Mów: To nie zadziała.
     Użyj: To nie zadziała.
-    Podnieś: To nie zadziała.
+    Weź: To nie zadziała.
     Otwórz: To nie zadziała.
     Zamknij: To nie zadziała.
     Popchnij: To nie zadziała.

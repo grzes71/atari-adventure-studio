@@ -17,7 +17,7 @@
       "if": [{"item_here": "lina"}],
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Zwój liny na haku."}]},
-        {"verb": "Podnieś", "do": [{"take": "lina"}, {"say": "Mam linę. Chyba nikt się nie obrazi."}]}
+        {"verb": "Weź", "do": [{"take": "lina"}, {"say": "Mam linę. Chyba nikt się nie obrazi."}]}
       ]
     },
     {
