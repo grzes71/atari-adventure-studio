@@ -6,9 +6,9 @@ start:
   at: [6, 16]
 hero:
   sprite: bohater
-  walk: walk-right
-  up: walk-up
-  down: walk-down
+  walk: right
+  up: up
+  down: down
 flags: [po_wstepie, brama_otwarta, ma_klucz, spizarnia_otwarta, koza_syta, zna_zlecenie, ma_pierscien, swieca_pali,
   ma_zelazny, regal_otwarty, loch_otwarty, duch_wolny, zna_haslo, skarbiec_otwarty, szafa_odsunieta]
 vars:
