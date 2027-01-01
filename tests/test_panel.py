@@ -19,8 +19,8 @@ def player(mini):
 
 def test_panel_shows_verbs_and_marks_the_selected_one(player):
     panel = player.read_panel()
-    assert panel[1].split() == ["Idź", "Mów", "Patrz", "Popchnij", "Otwórz"]
-    assert panel[2].split() == ["Daj", "Użyj", "Weź", "Pociągnij", "Zamknij"]
+    assert panel[1].split() == ["Idź", "Mów", "Użyj", "Popchnij", "Otwórz"]
+    assert panel[2].split() == ["Daj", "Patrz", "Weź", "Pociągnij", "Zamknij"]
     row = player.emu.peek(abi.PANEL + 40, 40)
     assert all(code & 0x80 for code in row[1:4]) and not any(code & 0x80 for code in row[4:])
 
@@ -227,7 +227,7 @@ def test_taps_walk_through_the_verbs(player):
         player.click()
         player.emu.frame(3)
         seen += player.read_panel()[0].split()
-    assert seen == ["Mów", "Patrz", "Popchnij", "Otwórz", "Zamknij", "Pociągnij", "Weź", "Użyj", "Daj"]
+    assert seen == ["Mów", "Użyj", "Popchnij", "Otwórz", "Zamknij", "Pociągnij", "Weź", "Patrz", "Daj"]
 
 
 def test_wide_verbs_are_refused(mini):
@@ -235,9 +235,9 @@ def test_wide_verbs_are_refused(mini):
     edit_json(mini / "project.yaml", lambda d: d.update(verbs=[wide.get(verb, verb) for verb in d["verbs"]]))
     edit_json(mini / "project.yaml/texts", lambda d: d.update(
         defaults={wide.get(verb, verb): text for verb, text in d["defaults"].items()}))
-    with pytest.raises(ProjectError, match="razem o 5"):
+    with pytest.raises(ProjectError, match="razem o 8"):
         build(mini)
-    assert any("razem o 5" in str(one) for one in find_problems(load_project(mini)))
+    assert any("razem o 8" in str(one) for one in find_problems(load_project(mini)))
 
 
 def test_twelve_items_fit_the_panel(mini):

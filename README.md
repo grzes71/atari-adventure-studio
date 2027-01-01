@@ -39,8 +39,8 @@ Plik `.xex` uruchomisz na Atari z 64 KB pamięci (przez SIDE, SDrive, FujiNet i 
 Joystick w pierwszym porcie przesuwa kursor, a krótkie wychylenie przeskakuje do najbliższego celu w tym kierunku. Przycisk wybiera polecenie, przedmiot lub cel, a w rozmowie odpowiedź.
 
 ```
-Idź  Mów   Patrz  Popchnij   Otwórz
-Daj  Użyj  Weź    Pociągnij  Zamknij
+Idź  Mów    Użyj  Popchnij   Otwórz
+Daj  Patrz  Weź   Pociągnij  Zamknij
 ```
 
 „Idź” jest wybrane samo na początku i po każdym poleceniu: prowadzi bohatera i przenosi do innych lokacji. „Mów” zaczyna rozmowy. Kliknięcie przedmiotu z ekwipunku przy „Idź” wybiera „Użyj”. Gra może mieć 64 przedmioty (z własnymi opisami trochę mniej, bo nazwy, opisy i teksty wspólne mają razem limit 127). Gdy bohater niesie ich więcej niż 12, ostatnie pole ekwipunku („Dalej >”) pokazuje następne.
