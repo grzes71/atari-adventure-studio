@@ -6,3 +6,11 @@ Qt i PySide6: GNU LGPL v3, https://www.qt.io
 PyYAML: licencja MIT, https://pyyaml.org
 sounddevice i PortAudio: licencja MIT, http://www.portaudio.com
 engine/player.asm: odtwarzacz muzyki z atari-music-composer, https://github.com/grzes71/atari-music-composer
+
+Tylko w paczce .zip dla Windows (pełne teksty licencji: python/LICENSE.txt i lib/*.dist-info/licenses):
+Python: licencja PSF, https://www.python.org
+zx0: licencja BSD z 3 klauzulami, https://github.com/orlof/zx0
+pydantic, pydantic-core, annotated-types, typing-inspection: licencja MIT, https://github.com/pydantic
+typing-extensions: licencja PSF, https://github.com/python/typing_extensions
+cffi: licencja MIT, https://github.com/python-cffi/cffi
+pycparser: licencja BSD z 3 klauzulami, https://github.com/eliben/pycparser

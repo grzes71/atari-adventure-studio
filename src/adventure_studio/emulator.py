@@ -20,6 +20,7 @@ from .paths import TOOLS
 
 SCREEN_WIDTH, SCREEN_HEIGHT = 384, 240
 SOUND_RATE = 44100  # 16-bit samples, one channel
+START_LIMIT, REPLY_LIMIT, FRAME_LIMIT = 60, 10, 0.1  # seconds; the last is added for each frame
 _JOY0, _TRIG0 = 8, 9  # byte offsets in input_template_t
 
 
@@ -144,29 +145,32 @@ class Emulator:
         )
         self._process.start()
         child.close()
-        if not self._reply():
+        if not self._reply(START_LIMIT):
             raise EmulatorError(f"Emulator nie uruchomił pliku {xex}")
         self.palette: list[int] = self._call("screen")[1]  # 256 colours, 0xRRGGBB
 
-    def _reply(self):
+    def _reply(self, limit: float):
         try:
+            if not self._pipe.poll(limit):
+                self._process.kill()
+                raise EmulatorError("Emulator przestał odpowiadać")
             return self._pipe.recv()
         except (EOFError, ConnectionError) as error:
             raise EmulatorError("Proces emulatora zakończył się nieoczekiwanie") from error
 
-    def _call(self, *message):
+    def _call(self, *message, frames: int = 1):
         try:
             self._pipe.send(message)
         except OSError as error:
             raise EmulatorError("Proces emulatora już nie działa") from error
-        return self._reply()
+        return self._reply(REPLY_LIMIT + frames * FRAME_LIMIT)
 
     def frame(self, n: int = 1) -> None:
-        self._call("frame", n)
+        self._call("frame", n, frames=n)
 
     def record(self, n: int) -> bytes:
         """Run n frames and return their sound."""
-        return self._call("record", n)
+        return self._call("record", n, frames=n)
 
     def joystick(self, dx: int, dy: int, fire: bool) -> None:
         """Hold the stick: dx and dy are -1, 0 or 1; positive is right and down."""
@@ -182,19 +186,12 @@ class Emulator:
     def poke(self, addr: int, data: bytes) -> None:
         self._call("poke", addr, data)
 
-    def screenshot(self, path: Path) -> None:
-        from PIL import Image
-
-        pixels, palette = self._call("screen")
-        image = Image.frombytes("P", (SCREEN_WIDTH, SCREEN_HEIGHT), pixels)
-        image.putpalette([c >> shift & 255 for c in palette for shift in (16, 8, 0)])
-        image.save(path)
-
     def close(self) -> None:
         self._pipe.close()
         self._process.join(timeout=2)
         if self._process.is_alive():
             self._process.terminate()
+            self._process.join(timeout=2)
 
     def __enter__(self) -> "Emulator":
         return self

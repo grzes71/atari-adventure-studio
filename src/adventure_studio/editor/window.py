@@ -82,7 +82,7 @@ class EditorWindow(QMainWindow):
         self.views.addWidget(self.room_tabs)
         self.prefab_view, self.charset_view, self.sprite_view = PrefabView(), CharsetView(), SpriteView(
             lambda title, name: self.ask_name(title, name),
-            lambda title, pattern: self.ask_files(title, pattern))
+            lambda title, pattern: self.ask_file(title, pattern))
         self.prefab_view.edited.connect(self.apply)
         self.prefab_view.hovered.connect(lambda x, y: self.place_label.setText(f"kolumna {x}, wiersz {y}"))
         self.sprite_view.act.connect(lambda change: self.attempt(change, self.document))
@@ -276,6 +276,10 @@ class EditorWindow(QMainWindow):
     def ask_files(self, title: str, pattern: str) -> list[Path]:
         names, _ = QFileDialog.getOpenFileNames(self, title, "", pattern)
         return [Path(name) for name in names]
+
+    def ask_file(self, title: str, pattern: str) -> Path | None:
+        name, _ = QFileDialog.getOpenFileName(self, title, "", pattern)
+        return Path(name) if name else None
 
     def ask_folder(self, title: str) -> Path | None:
         name = QFileDialog.getExistingDirectory(self, title, str(self.document.root.parent))
@@ -557,13 +561,15 @@ class EditorWindow(QMainWindow):
         self._load_single(TITLE_MUSIC, "muzyka", "Wybierz muzykę", "Music DSL (*.dsl)")
 
     def _load_single(self, file: str, label: str, title: str, pattern: str) -> None:
-        for path in self.ask_files(title, pattern)[:1]:
-            try:
-                content = parse_file(file, path.read_bytes())
-            except (ProjectError, OSError) as error:
-                self.tell(f"{path.name}: {error.message if isinstance(error, ProjectError) else error}")
-                return
-            self.apply(f"{label} {path.name}", {file: content})
+        path = self.ask_file(title, pattern)
+        if path is None:
+            return
+        try:
+            content = parse_file(file, path.read_bytes())
+        except (ProjectError, OSError) as error:
+            self.tell(f"{path.name}: {error.message if isinstance(error, ProjectError) else error}")
+            return
+        self.apply(f"{label} {path.name}", {file: content})
 
     def create(self, kind: str, name: str, content) -> bool:
         if not self.attempt(self.document.create, kind, name, content):
@@ -667,6 +673,8 @@ class EditorWindow(QMainWindow):
             return
         page = {ITEMS: "Przedmioty", TEXTS: "Teksty", PROJECT: "Ustawienia",
                 FONT: "Czcionka", TITLE_SCREEN: TITLE_PAGE, TITLE_MUSIC: TITLE_PAGE}.get(file)
+        if (file, element) == (PROJECT, "letters"):
+            page = "Czcionka"
         if page:
             self.open_element("game", page)
             if page == "Przedmioty":

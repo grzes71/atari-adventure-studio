@@ -134,10 +134,11 @@ def test_the_preview_shows_the_title_only_at_the_beginning(app, mini):  # noqa: 
 
         def mode():
             for _ in range(100):
-                session.step()
+                assert preview.advance()
+            preview.panel.show_state(session.state)
             return session.state.mode
 
-        assert mode() == "TITLE"
+        assert mode() == "TITLE" and preview.panel.mode.text() == "ekran tytułowy"
         preview.restart_here()  # a saved change while the title is shown
         assert mode() == "TITLE"
         preview.restart("sien")

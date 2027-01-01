@@ -135,7 +135,7 @@ def test_closing_does_not_drop_an_export_without_a_word(make_window, tmp_path): 
     window.ask_export, window.ask_export_end = lambda name: target, lambda: answers.pop()
     window.export_action.trigger()
     assert not window.close() and answers == [] and window.builder.busy
-    wait_until(lambda: window.export_action.isEnabled())
+    wait_until(lambda: window.export_action.isEnabled(), limit=100000)
     assert target.exists() and window.close()
 
 

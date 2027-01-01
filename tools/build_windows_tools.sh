@@ -2,7 +2,7 @@
 # Cross-compiles .tools/windows/{atari800.dll,mads.exe} on Linux. Needs git, autoconf, automake, make,
 # gcc-mingw-w64-x86-64, fp-compiler, fp-units-win-rtl-3.2.2 and fp-units-win-base-3.2.2.
 set -euo pipefail
-atari800=ATARI800_5_2_0                                 # as in build_libatari800.sh
+atari800=fefb7d4ae07d0662990ea4a26b0eecb407c7afaf       # as in build_libatari800.sh
 mads=b54b2f504b6c77962ea7cb2fc65ca291347500e3           # as in build_mads.sh
 root=$(cd "$(dirname "$0")/.." && pwd)
 out=$root/.tools/windows
@@ -10,8 +10,10 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out"
 
-git clone -q --depth 1 --branch "$atari800" https://github.com/atari800/atari800 "$work/atari800"
+git init -q "$work/atari800"
 cd "$work/atari800"
+git fetch -q --depth 1 https://github.com/atari800/atari800 "$atari800"
+git checkout -q FETCH_HEAD
 # The Windows headers already define ULONG.
 sed -i 's/^#ifndef ULONG/#if !defined(ULONG) \&\& !defined(HAVE_WINDOWS_H)/' src/libatari800/libatari800.h
 ./autogen.sh

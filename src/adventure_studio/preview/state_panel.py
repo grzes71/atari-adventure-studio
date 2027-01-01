@@ -16,7 +16,7 @@ from .wheel import ignore_wheel
 NOWHERE_NAME = "nigdzie"
 MODE_NAMES = {
     "LOADING": "gra pracuje", "IDLE": "czeka na ruch", "WALKING": "bohater idzie",
-    "TEXT": "tekst", "DIALOG": "rozmowa", "ENDED": "koniec gry",
+    "TEXT": "tekst", "DIALOG": "rozmowa", "ENDED": "koniec gry", "TITLE": "ekran tytułowy",
 }
 HIGHLIGHT_UPDATES = 8  # how long a change stays marked
 

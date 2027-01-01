@@ -2,7 +2,8 @@ import json
 
 import pytest
 
-from adventure_studio.model import ProjectError, load_project, read_project
+from adventure_studio.logic import used_animations
+from adventure_studio.model import Action, Anim, ProjectError, load_project, read_project
 from adventure_studio.problems import find_problems
 from conftest import edit_json, list_files
 
@@ -341,3 +342,22 @@ def test_wrong_colours_of_the_panel(mini, panel):
     with pytest.raises(ProjectError) as caught:
         load_project(mini)
     assert caught.value.file == CONFIG
+
+
+@pytest.mark.parametrize("count, fits", [(255, True), (256, False)])
+def test_limits_of_charsets_and_animations(mini, count, fits):
+    project = load_project(mini)
+    charset = next(iter(project.charsets.values()))
+    project.charsets |= {f"z{number}": charset for number in range(count - len(project.charsets))}
+    assert [problem.item for problem in find_problems(project)] == ([] if fits else ["charsets"])
+
+    project = load_project(mini)
+    hero = project.sprites[project.config.hero.sprite]
+    new = [f"a{number}" for number in range(count - len(used_animations(project)))]
+    hero |= dict.fromkeys(new, next(iter(hero.values())))
+    for room in project.rooms.values():
+        room.on_enter.extend(Action(anim=Anim(actor=0, anim=name)) for name in new)
+    if fits:
+        assert len(used_animations(project)) == count and find_problems(project) == []
+    else:
+        assert [problem.item for problem in find_problems(project)] == ["sprites"]

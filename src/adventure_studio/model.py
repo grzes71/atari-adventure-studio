@@ -31,6 +31,7 @@ MAX_OBJECTS = 32
 MAX_STATES = 62  # an object's record must fit in 255 bytes
 MAX_HOTSPOTS = 20
 MAX_ROOMS = 200
+MAX_CHARSETS = MAX_ANIMATIONS = 255  # the number 255 means none in the engine
 MAX_SOUNDS, MAX_SOUND_STEPS = 32, 64
 NEW_VERBS = {  # added at the front to games made when there were 8 verbs; the second name when the first is taken
     ("Idź", "Chodź"): "Nie dojdę tam.",
@@ -662,6 +663,13 @@ class _Checker:
             if len(p.rooms) > MAX_ROOMS:
                 self.fail("rooms", f"{len(p.rooms)} lokacji; limit to {MAX_ROOMS}")
         with self.element():
+            if len(p.charsets) > MAX_CHARSETS:
+                self.fail("charsets", f"{len(p.charsets)} zestawów znaków; limit to {MAX_CHARSETS}")
+        with self.element():
+            spaces = [letter for letter, code in p.config.letters.items() if code == 0]
+            if spaces:
+                self.fail("letters", f"litera {spaces[0]} ma miejsce 0, a to jest spacja; wybierz inny znak")
+        with self.element():
             if len(p.sounds) > MAX_SOUNDS:
                 self.fail("sounds", f"{len(p.sounds)} dźwięków; limit to {MAX_SOUNDS}")
         with self.element():
@@ -707,7 +715,7 @@ class _Checker:
 
     def text(self, text: str) -> None:
         if text.startswith("@") and text[1:] not in self.p.texts.shared:
-            self.fail(text, "brak takiego tekstu w texts.json")
+            self.fail(text, "brak takiego tekstu wspólnego w project.yaml")
 
     def animation(self, sprite: str, anim: str) -> Animation:
         self.known(sprite, self.p.sprites, "plik sprite'ów")
@@ -765,7 +773,7 @@ class _Checker:
         if spot.rules and not contains(room.walk, spot.stand):
             self.fail(spot.id, "punkt dojścia leży poza strefami ruchu")
         if spot.name.startswith("@") and spot.name[1:] not in self.p.texts.shared:
-            self.fail(spot.id, f"brak tekstu {spot.name} w texts.json")
+            self.fail(spot.id, f"brak tekstu wspólnego {spot.name} w project.yaml")
         self.conditions(spot.conditions)
         for rule in spot.rules:
             if rule.verb is not None:

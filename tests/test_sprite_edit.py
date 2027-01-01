@@ -182,3 +182,15 @@ def test_import_animations_edge_cases():
         edit.import_animations(base, b"{")
     with pytest.raises(ProjectError, match="brak takiej animacji"):
         edit.import_animations(base, SAMPLE, ["nie_ma"])
+
+
+def test_names_of_imported_animations_follow_the_rules():
+    long = "a" * edit.MAX_NAME
+    source = edit.rename_animation(SAMPLE, "walk-right", long)
+    once, _ = edit.import_animations(edit.new_file(), source, [long])
+    _, names = edit.import_animations(once, source, [long])
+    assert names == ["a" * (edit.MAX_NAME - 1) + "2"]
+    data = json.loads(SAMPLE)
+    data["sprites"] = data["sprites"][:1]
+    data["sprites"][0]["description"] = "   "
+    assert edit.import_animations(edit.new_file(), json.dumps(data).encode())[1] == ["animacja"]

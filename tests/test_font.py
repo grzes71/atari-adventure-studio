@@ -114,11 +114,11 @@ def test_placing_letters(window, page, mini):
 def test_loading_a_font(window, page, mini, tmp_path):
     before = page.sample.image.copy()
     (tmp_path / "zly.fnt").write_bytes(bytes(10))
-    window.ask_files = lambda *_: [tmp_path / "zly.fnt"]
+    window.ask_file = lambda *_: tmp_path / "zly.fnt"
     page.load_font.click()
     assert "10 B" in window.told[0] and window.document.project.font == default_font()
     (tmp_path / "Moja.fnt").write_bytes(OTHER)
-    window.ask_files = lambda *_: [tmp_path / "Moja.fnt"]
+    window.ask_file = lambda *_: tmp_path / "Moja.fnt"
     page.load_font.click()
     assert window.document.project.font == OTHER and page.sample.image != before
     click(page, 5)
@@ -134,3 +134,12 @@ def test_loading_a_font(window, page, mini, tmp_path):
 def test_the_folder_of_the_game_is_shown(window, mini):
     window.open_element("game", "Ustawienia")
     assert window.game_view.currentWidget().folder.text() == str(mini)
+
+
+def test_a_letter_cannot_stand_where_the_space_is(window, page, mini):
+    page.letters.setCurrentRow(0)
+    click(page, 0)
+    assert "spacja" in window.told[-1] and window.document.project.config.letters == {}
+    edit_json(mini / "project.yaml", lambda c: c.update(letters={"ź": 0}))
+    (problem,) = Document(mini).problems()  # the game still opens, so it can be mended
+    assert problem.item == "letters" and "ź" in problem.message
