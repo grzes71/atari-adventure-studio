@@ -20,7 +20,7 @@ def player(mini):
 def test_panel_shows_verbs_and_marks_the_selected_one(player):
     panel = player.read_panel()
     assert panel[1].split() == ["Idź", "Mów", "Użyj", "Popchnij", "Otwórz"]
-    assert panel[2].split() == ["Daj", "Patrz", "Weź", "Pociągnij", "Zamknij"]
+    assert panel[2].split() == ["Daj", "Weź", "Patrz", "Pociągnij", "Zamknij"]
     row = player.emu.peek(abi.PANEL + 40, 40)
     assert all(code & 0x80 for code in row[1:4]) and not any(code & 0x80 for code in row[4:])
 
@@ -67,7 +67,7 @@ def test_short_tap_jumps_to_the_nearest_target(player):
 def test_tap_down_reaches_the_verbs(player):
     player.move_to(100, 140)
     player.tap(0, 1)
-    assert (player.state("CUR_X"), player.state("CUR_Y")) == (94, 156)
+    assert (player.state("CUR_X"), player.state("CUR_Y")) == (90, 156)
 
 
 def test_tap_without_a_target_leaves_the_cursor(player):
@@ -227,7 +227,7 @@ def test_taps_walk_through_the_verbs(player):
         player.click()
         player.emu.frame(3)
         seen += player.read_panel()[0].split()
-    assert seen == ["Mów", "Użyj", "Popchnij", "Otwórz", "Zamknij", "Pociągnij", "Weź", "Patrz", "Daj"]
+    assert seen == ["Mów", "Użyj", "Popchnij", "Otwórz", "Zamknij", "Pociągnij", "Patrz", "Weź", "Daj"]
 
 
 def test_wide_verbs_are_refused(mini):
