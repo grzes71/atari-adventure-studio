@@ -85,7 +85,7 @@
           ]
         },
         {
-          "verb": "Podnieś",
+          "verb": "Weź",
           "if": [{"var_eq": ["uderzenia", 3]}],
           "do": [
             {"set_flag": "ma_zelazny"},
@@ -97,7 +97,7 @@
         },
         {"verb": "Mów", "if": [{"not_flag": "ma_zelazny"}], "do": [{"say": "Zimny kamień. Rycerz śpi."}]},
         {"verb": "Użyj", "if": [{"not_flag": "ma_zelazny"}], "do": [{"say": "Zimny kamień. Rycerz śpi."}]},
-        {"verb": "Podnieś", "if": [{"not_flag": "ma_zelazny"}], "do": [{"say": "Zimny kamień. Rycerz śpi."}]}
+        {"verb": "Weź", "if": [{"not_flag": "ma_zelazny"}], "do": [{"say": "Zimny kamień. Rycerz śpi."}]}
       ]
     }
   ]

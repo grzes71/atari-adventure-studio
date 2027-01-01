@@ -62,7 +62,7 @@ def go(player, spot, room):
 
 def test_whole_game(player):
     assert player.room == "karczma"
-    use(player, "Podnieś", "lina")
+    use(player, "Weź", "lina")
     assert player.has("lina")
     ask_about_the_key(player)
     go(player, "drzwi", "podworze")
@@ -78,7 +78,7 @@ def test_whole_game(player):
 
 
 def test_well_gives_nothing_before_the_talk(player):
-    use(player, "Podnieś", "lina")
+    use(player, "Weź", "lina")
     go(player, "drzwi", "podworze")
     player.verb("Użyj")
     player.item("lina")

@@ -36,7 +36,7 @@ Potem `zamek-pod-rom.xex`:
 
 ## Najkrótsza droga przez grę
 
-1. `droga`: Podnieś – List; Idź – Do zamku
+1. `droga`: Weź – List; Idź – Do zamku
 2. `most`: Użyj List – Strażnik; Idź – Brama
 3. `dziedziniec`: Idź – Drzwi wieży
 4. `sala`: Idź – Biblioteka
@@ -46,10 +46,10 @@ Potem `zamek-pod-rom.xex`:
 8. `sala`: Idź – Dziedziniec
 9. `dziedziniec`: Idź – Kuchnia
 10. `kuchnia`: Mów – Kucharka (odpowiedzi: 1, 1); Użyj Kluczyk – Spiżarnia; Idź – Spiżarnia
-11. `spizarnia`: Podnieś – Ser; Podnieś – Świeca; Idź – Kuchnia
+11. `spizarnia`: Weź – Ser; Weź – Świeca; Idź – Kuchnia
 12. `kuchnia`: Idź – Dziedziniec
 13. `dziedziniec`: Idź – Stajnia
-14. `stajnia`: Użyj Ser – Koza; Podnieś – Hak; Idź – Dziedziniec
+14. `stajnia`: Użyj Ser – Koza; Weź – Hak; Idź – Dziedziniec
 15. `dziedziniec`: Użyj Hak – Studnia; Idź – Drzwi wieży
 16. `sala`: Idź – Kaplica
 17. `kaplica`: Pociągnij – Sznur; Pociągnij – Sznur; Pociągnij – Sznur; Użyj Świeca – Ołtarz; Użyj – Posąg; Idź – Sala
@@ -61,7 +61,7 @@ Potem `zamek-pod-rom.xex`:
 23. `lochy`: Idź – Cela
 24. `cela`: Użyj Mikstura – Duch; Mów – Duch (odpowiedzi: 1, 1); Idź – Lochy
 25. `lochy`: Mów – Wrota (odpowiedzi: 3); Idź – Wrota
-26. `skarbiec`: Podnieś – Korona; Idź – Lochy
+26. `skarbiec`: Weź – Korona; Idź – Lochy
 27. `lochy`: Idź – Sala
 28. `sala`: Idź – Komnata
 29. `sypialnia`: Popchnij – Szafa; Idź – Szafa

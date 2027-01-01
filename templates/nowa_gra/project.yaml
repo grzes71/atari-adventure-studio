@@ -9,14 +9,14 @@ hero:
   walk: walk-right
 flags: []
 vars: {}
-verbs: [Idź, Mów, Użyj, Podnieś, Otwórz, Zamknij, Popchnij, Pociągnij, Daj, Patrz]
+verbs: [Idź, Mów, Użyj, Weź, Otwórz, Zamknij, Popchnij, Pociągnij, Daj, Patrz]
 items: {}
 texts:
   defaults:
     Idź: Nie dojdę tam.
     Mów: Nie ma z kim rozmawiać.
     Użyj: Nic z tego.
-    Podnieś: Nic z tego.
+    Weź: Nic z tego.
     Otwórz: Nic z tego.
     Zamknij: Nic z tego.
     Popchnij: Nic z tego.

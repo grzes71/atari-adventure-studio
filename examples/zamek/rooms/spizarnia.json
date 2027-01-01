@@ -37,7 +37,7 @@
       "if": [{"item_here": "ser"}],
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Kawał żółtego sera. Ktoś go podjadał."}]},
-        {"verb": "Podnieś", "do": [{"take": "ser"}, {"sound": "podnies"}, {"say": "Kucharka nie zauważy."}]},
+        {"verb": "Weź", "do": [{"take": "ser"}, {"sound": "podnies"}, {"say": "Kucharka nie zauważy."}]},
         {"verb": "Użyj", "do": [{"say": "Najpierw to podniosę."}]}
       ]
     },
@@ -51,7 +51,7 @@
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Gruba świeca. Szkoda, żeby się kurzyła."}]},
         {
-          "verb": "Podnieś",
+          "verb": "Weź",
           "do": [{"take": "swieca"}, {"sound": "podnies"}, {"say": "Przyda się w ciemności."}]
         },
         {"verb": "Użyj", "do": [{"say": "Najpierw to podniosę."}]}
@@ -65,7 +65,7 @@
       "facing": "up",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Kiełbasy. Policzone, co do jednej."}]},
-        {"verb": "Podnieś", "do": [{"say": "Kucharka by mnie znalazła."}]}
+        {"verb": "Weź", "do": [{"say": "Kucharka by mnie znalazła."}]}
       ]
     },
     {

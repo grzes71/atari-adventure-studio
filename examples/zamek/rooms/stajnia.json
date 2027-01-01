@@ -34,12 +34,12 @@
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Hak na długim sznurze. Wisi za kozą."}]},
         {
-          "verb": "Podnieś",
+          "verb": "Weź",
           "if": [{"not_flag": "koza_syta"}],
           "do": [{"say": "Koza nadstawia rogi. Nie dam rady."}]
         },
         {
-          "verb": "Podnieś",
+          "verb": "Weź",
           "do": [{"take": "hak"}, {"sound": "podnies"}, {"say": "Mam hak. Koza nawet nie spojrzała."}]
         },
         {"verb": "Użyj", "do": [{"say": "Najpierw to podniosę."}]}

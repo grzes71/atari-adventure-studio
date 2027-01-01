@@ -41,7 +41,7 @@
       "id": "kot", "name": "Kot", "rect": [11, 12, 13, 13], "stand": [14, 14], "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Czarny kot. Udaje, że mnie nie widzi."}]},
-        {"verb": "Podnieś", "do": [{"say": "Syczy. Wolę mieć obie ręce całe."}]}
+        {"verb": "Weź", "do": [{"say": "Syczy. Wolę mieć obie ręce całe."}]}
       ]
     },
     {
