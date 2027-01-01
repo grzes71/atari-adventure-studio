@@ -202,7 +202,7 @@ def test_import_animations_dialog(app):
 
 def test_import_animations_into_sprite_and_undo(window, view, monkeypatch):
     source = FIXTURES / "project.sprite.json"
-    window.ask_files = lambda title, pattern: [source]
+    window.ask_file = lambda title, pattern: source
     monkeypatch.setattr(view, "choose_import", lambda animations, path: (["walk-right", "jump-right"], False))
     view.import_button.click()
     assert list(window.document.project.sprites["postac"]) == ["stoi", "walk-right", "jump-right"]
@@ -227,12 +227,24 @@ def test_import_animations_into_sprite_and_undo(window, view, monkeypatch):
 def test_import_animations_errors(window, view, tmp_path):
     broken = tmp_path / "zepsuty.sprite.json"
     broken.write_text("{", encoding="utf-8")
-    window.ask_files = lambda title, pattern: [broken]
+    window.ask_file = lambda title, pattern: broken
     view.import_button.click()
     assert "zepsuty.sprite.json" in window.told[-1]
 
     empty = tmp_path / "pusty.sprite.json"
     empty.write_text('{"version": 1, "sprites": []}', encoding="utf-8")
-    window.ask_files = lambda title, pattern: [empty]
+    window.ask_file = lambda title, pattern: empty
     view.import_button.click()
     assert "nie zawiera żadnych animacji" in window.told[-1]
+
+
+def test_the_sprite_is_removed_during_the_import(window, view, monkeypatch):
+    window.ask_file = lambda title, pattern: FIXTURES / "project.sprite.json"
+
+    def choose(animations, path):
+        window.undo_action.trigger()  # as if another program had removed it
+        return ["walk-right"], False
+
+    monkeypatch.setattr(view, "choose_import", choose)
+    view.import_button.click()
+    assert "postac" in window.told[-1] and "postac" not in window.document.project.sprites

@@ -7,6 +7,7 @@ from PySide6.QtGui import QIcon, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
 from ..assets import encode_text
+from ..errors import ProjectError
 from ..model import FONT, POLISH, PROJECT, default_font
 from .images import color_of
 from .page import Page
@@ -128,8 +129,13 @@ class FontPage(Page):
 
     def _place_letter(self, code: int) -> None:
         letters = self.document.project.config.letters
-        if self.document.project.config.letter_codes[self.letter] != code:
+        if code == 0:
+            self.act.emit(self._refuse_space)
+        elif self.document.project.config.letter_codes[self.letter] != code:
             self._set_letters(f"miejsce litery {self.letter}", {**letters, self.letter: code})
+
+    def _refuse_space(self, _document) -> None:
+        raise ProjectError(PROJECT, "letters", "Pierwszy znak w tabeli to spacja. Wybierz inny.")
 
     def _restore(self) -> None:
         files = {FONT: default_font()}

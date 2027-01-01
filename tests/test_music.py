@@ -247,10 +247,10 @@ def test_choosing_and_removing(window, mini, tmp_path):  # noqa: F811
     wrong, right = tmp_path / "zla.dsl", tmp_path / "Moja muzyka.dsl"
     wrong.write_text("BPM 1", encoding="utf-8")
     right.write_text(SWITCH, encoding="utf-8")
-    window.ask_files = lambda *_: [wrong]
+    window.ask_file = lambda *_: wrong
     page.choose_music.click()
     assert window.told[0].startswith("zla.dsl: wiersz 1") and window.document.project.title_music is None
-    window.ask_files = lambda *_: [right]
+    window.ask_file = lambda *_: right
     page.choose_music.click()
     assert window.document.project.title_music.title == "Zmiana" and "Zmiana (0:05)" in page.music.text()
     window.save()
@@ -269,6 +269,6 @@ def test_choosing_and_removing(window, mini, tmp_path):  # noqa: F811
 def test_low_notes_are_mentioned(window, tmp_path):  # noqa: F811
     window.open_element("game", "Ekran tytułowy")
     window.game_view.title.add.click()
-    window.ask_files = lambda *_: [ZAMEK]
+    window.ask_file = lambda *_: ZAMEK
     window.game_view.title.choose_music.click()
     assert "za niskie dla Atari: 9" in window.game_view.title.music.text()

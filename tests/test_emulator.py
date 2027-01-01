@@ -1,4 +1,7 @@
+import os
+import signal
 import subprocess
+import sys
 
 import pytest
 
@@ -28,13 +31,15 @@ def test_two_emulators_are_independent(assemble):
     assert b.peek(0x0600) != b"\x2a"
 
 
-def test_screenshot_has_atari_frame_size(assemble, tmp_path):
-    from PIL import Image
-
-    emu = Emulator(assemble(FIXTURES / "hello.asm"), pal=False)
-    emu.frame(10)
-    emu.screenshot(tmp_path / "shot.png")
-    assert Image.open(tmp_path / "shot.png").size == (384, 240)
+@pytest.mark.skipif(sys.platform == "win32", reason="there is no signal that stops a process")
+def test_an_emulator_that_hangs_is_reported(assemble, monkeypatch):
+    emu = Emulator(assemble(FIXTURES / "hello.asm"))
+    monkeypatch.setattr(emulator, "REPLY_LIMIT", 0.2)
+    os.kill(emu._process.pid, signal.SIGSTOP)
+    with pytest.raises(EmulatorError, match="przestał odpowiadać"):
+        emu.frame()
+    emu.close()
+    assert not emu._process.is_alive()
 
 
 def test_missing_program_is_reported(tmp_path):

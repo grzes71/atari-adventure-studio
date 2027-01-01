@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .assets import check_overlaps, draw_prefab
 from .errors import ProjectError
-from .logic import compile_room, panel_label, shared_texts, verb_columns
+from .logic import compile_room, panel_label, shared_texts, used_animations, verb_columns
 from .model import ITEMS, PROJECT, SCREEN_COLUMNS, SCREEN_ROWS, PlacedPrefab, Project, reference_problems
 
 
@@ -15,6 +15,10 @@ def find_problems(project: Project) -> list[ProjectError]:
         if f"rooms/{name}.json" not in broken:
             problems += _placement_problems(name, project)
     if not problems:  # the compiler relies on correct references in all files
+        try:
+            used_animations(project)
+        except ProjectError as problem:  # every room would report it again
+            return [problem]
         labels = [(verb, PROJECT, verb) for verb in project.config.verbs]
         labels += [(item.name, ITEMS, name) for name, item in project.items.items()]
         for check in (*(lambda one=one: panel_label(*one) for one in labels), lambda: verb_columns(project.config.verbs), lambda: shared_texts(project),

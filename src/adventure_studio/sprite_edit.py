@@ -86,9 +86,10 @@ def delete_animation(content: bytes, name: str) -> bytes:
 
 
 def _unique(name: str, taken: Collection[str]) -> str:
+    name = name[:MAX_NAME] if name.strip() else "animacja"
     number, result = 2, name
     while result in taken:
-        result, number = f"{name}{number}", number + 1
+        result, number = f"{name[:MAX_NAME - len(str(number))]}{number}", number + 1
     return result
 
 

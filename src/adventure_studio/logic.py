@@ -7,7 +7,7 @@ from collections import deque
 from . import abi
 from .assets import NEWLINE, PAGE, TEXT_LINES, check_overlaps, encode_text, object_tiles
 from .errors import ProjectError
-from .model import PROJECT, TEXTS, Action, Condition, Project, walk_actions
+from .model import MAX_ANIMATIONS, PROJECT, TEXTS, Action, Condition, Project, walk_actions
 
 MAX_LOCAL_TEXTS = 128
 MAX_SHARED_TEXTS = 127
@@ -90,7 +90,10 @@ def used_animations(project: Project) -> list[tuple[str, str]]:
                     for node in dialog.nodes.values() for option in node.options]
         for script in scripts:
             used += [(sprites[a.anim.actor], a.anim.anim) for a in walk_actions(script) if a.anim]
-    return list(dict.fromkeys(used))
+    used = list(dict.fromkeys(used))
+    if len(used) > MAX_ANIMATIONS:
+        raise ProjectError(PROJECT, "sprites", f"gra używa {len(used)} animacji; limit to {MAX_ANIMATIONS}")
+    return used
 
 
 def _gate(a: Area, b: Area) -> tuple[tuple[int, int], tuple[int, int]] | None:

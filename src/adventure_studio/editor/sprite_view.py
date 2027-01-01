@@ -253,10 +253,10 @@ class SpriteView(QWidget):
     act = Signal(object)  # a change: a function of the document
     refused = Signal(str)
 
-    def __init__(self, ask: Ask, ask_files: Callable[[str, str], list[Path]] | None = None):
+    def __init__(self, ask: Ask, ask_file: Callable[[str, str], Path | None] | None = None):
         super().__init__()
         self.ask = ask
-        self._ask_files = ask_files or self._pick_file
+        self._ask_file = ask_file or self._pick_file
         self.document: Document | None = None
         self.name = ""
         self._animations: dict[str, Animation] = {}
@@ -500,9 +500,9 @@ class SpriteView(QWidget):
             f"dodanie animacji {new}", {f"sprites/{self.name}.sprite.json":
                                         edit.add_animation(document.content("sprites", self.name), new, like)}))
 
-    def _pick_file(self, title: str, pattern: str) -> list[Path]:
+    def _pick_file(self, title: str, pattern: str) -> Path | None:
         name, _ = QFileDialog.getOpenFileName(self, title, "", pattern)
-        return [Path(name)] if name else []
+        return Path(name) if name else None
 
     def choose_import(self, animations: dict[str, Animation], path: Path) -> tuple[list[str], bool] | None:
         dialog = ImportAnimationsDialog(animations, set(self._animations), path.name, self)
@@ -511,10 +511,10 @@ class SpriteView(QWidget):
         return dialog.selected_names(), dialog.replace_existing()
 
     def _import_from_file(self) -> None:
-        paths = self._ask_files("Importuj animacje", "Pliki Sprite Editora (*.json)")
-        if not paths:
+        path = self._ask_file("Importuj animacje", "Pliki Sprite Editora (*.json)")
+        if path is None:
             return
-        path = paths[0]
+        name = self.name
         try:
             source = path.read_bytes()
             animations = parse_sprites(source, path.name)
@@ -530,11 +530,13 @@ class SpriteView(QWidget):
         names, replace = chosen
         if not names:
             return
-        file = f"sprites/{self.name}.sprite.json"
+        file = f"sprites/{name}.sprite.json"
 
         def apply(document: Document) -> None:
+            if name not in document.project.sprites:  # another program may remove it while the window is open
+                raise ProjectError(file, "", f"Sprite'a {name} nie ma już w grze.")
             new_bytes, imported = edit.import_animations(
-                document.content("sprites", self.name), source, names, replace=replace)
+                document.content("sprites", name), source, names, replace=replace)
             self._wanted = imported[0] if imported else None
             document.change(f"import animacji z {path.name}", {file: new_bytes})
 
