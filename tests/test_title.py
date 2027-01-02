@@ -93,7 +93,7 @@ def test_the_title_is_packed_and_counted(mini):
     report = result.report
     assert report.title == len(zx0_pack(b"".join(map(bytes, result.project.title_screen.tiles)))) < 100
     assert report.data_used == before.report.data_used + report.title and "Ekran tytułowy" in str(report)
-    assert "Ekran tytułowy" not in str(before.report) and before.report.engine < report.engine
+    assert "Ekran tytułowy" not in str(before.report) and before.report.engine <= report.engine  # a table is aligned
     assert build(mini, start_room="sien").report.title == 0
 
 

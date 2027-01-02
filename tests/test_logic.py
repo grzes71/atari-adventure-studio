@@ -106,7 +106,9 @@ def word(block, at):
 
 def test_room_block(mini):
     block = compile_room("pokoj", load_project(mini))
-    assert block[:5] == bytes([0, 18, 22, 42, 14])
+    assert block[:6] == bytes([14, 2, 0, 0xFF, 0xFF, 0xFF])  # both bands use the same charset
+    assert block[6:14] == bytes([8, 17, 0, 0, 0xA8, 0xA8, 0, 0])
+    assert block[14:30] == bytes([0, 18, 22, 42] * 2 + [0] * 8)
     spots = word(block, abi.ROOM_HOTSPOTS)
     assert block[spots] == 3
     door = block[spots + 1 : spots + 13]

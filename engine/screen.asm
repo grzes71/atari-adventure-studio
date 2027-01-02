@@ -8,16 +8,18 @@ row_hi  :24 dta h(SCREEN+#*40)
 display_list
         dta $70,$70,$70
         dta $44,a(SCREEN)
-        :7 dta $04
-        dta $84                 ; row 9: switch to charset B
-        :8 dta $04
-        dta $84                 ; row 18: switch to the panel
+        :16 dta $04             ; load_room marks where the bands end
+        dta $84                 ; row 17: switch to the panel
         :6 dta $02
         dta $41,a(DLIST)
 display_list_size = *-display_list
 
-loaded_a    dta $ff             ; charset numbers now in memory
-loaded_b    dta $ff
+DL_ROWS = DLIST+6               ; the row 1; the row 0 has an address after it
+DL_ROW_0 = DLIST+3
+
+charset_pages dta h(CHARSET_0),h(CHARSET_1),h(CHARSET_2),h(CHARSET_3)
+loaded      :4 dta $ff          ; charset numbers now in memory
+band        dta 0               ; the one that the beam is in
 object_state :MAX_OBJECTS dta $ff
 
 .proc init_screen
@@ -45,7 +47,7 @@ object_state :MAX_OBJECTS dta $ff
         lda #$31                ; players in front, fifth player, mixed colours
         sta GPRIOR
         mwa #DLIST SDLSTL
-        mwa #dli VDSLST
+        mwa #panel_dli VDSLST
         lda #$c0
         sta NMIEN
         mwa #FONT_PACKED src
@@ -62,17 +64,88 @@ object_state :MAX_OBJECTS dta $ff
         rts
 .endp
 
-.proc dli
+; The interrupts are chained, one for the end of every band. Starting from the top once
+; a frame means that a lost one spoils that frame only.
+.proc first_band
+        lda #0
+        sta band
+        lda ROOM_BLOCK+ROOM_BAND_COUNT
+        cmp #2
+        bcs next_is_band
+.endp                           ; falls through
+
+.proc next_is_panel
+        mwa #panel_dli VDSLST
+        rts
+.endp
+
+.proc next_is_band
+        mwa #band_dli VDSLST
+        rts
+.endp
+
+; Called in the last line of a band's last row but one. There is no time for a charset and four
+; colours between two lines after an ordinary WSYNC, so it waits for the last line but one
+; of the band and counts cycles from there. Meanwhile it writes the values into its own code.
+BAND_DELAY = 40                 ; the picture is clean from 26 to 54, PAL and NTSC
+.proc band_dli
         pha
-        lda VCOUNT
-        cmp #70
-        bcs panel
-        lda #>CHARSET_B
+        txa
+        pha
+        sta WSYNC               ; the first line of the last row leaves the least time
+        inc band
+        ldx band
         sta WSYNC
+        tya
+        pha
+        lda ROOM_BLOCK+ROOM_BAND_PAGES,x
+        sta page+1
+        inx
+        cpx ROOM_BLOCK+ROOM_BAND_COUNT
+        sta WSYNC
+        bcs last
+        jsr next_is_band
+        jmp @+
+last    jsr next_is_panel
+@       lda band
+        asl
+        asl
+        tax
+        sta WSYNC
+        lda ROOM_BLOCK+ROOM_BAND_COLORS,x
+        sta back+1
+        lda ROOM_BLOCK+ROOM_BAND_COLORS+1,x
+        sta color1+1
+        sta WSYNC
+        lda ROOM_BLOCK+ROOM_BAND_COLORS+2,x
+        sta color2+1
+        lda ROOM_BLOCK+ROOM_BAND_COLORS+3,x
+        sta color3+1
+        sta WSYNC
+        sta WSYNC
+        sta WSYNC
+        :BAND_DELAY/2 nop
+page    lda #0
+color1  ldx #0
+color2  ldy #0
         sta CHBASE
+        stx COLPF0
+        sty COLPF1
+back    lda #0                  ; after the right border, before the left one
+        sta COLBK
+color3  lda #0
+        sta COLPF2
+        pla
+        tay
+        pla
+        tax
         pla
         rti
-panel   lda #>PANEL_FONT
+.endp
+
+.proc panel_dli
+        pha
+        lda #>PANEL_FONT
         sta WSYNC
         sta CHBASE
         lda #PANEL_BACK
@@ -110,26 +183,51 @@ panel   lda #>PANEL_FONT
         mwa #SCREEN dst
         jsr unzx0
 
-        ldx ROOM_BLOCK+ROOM_CHARSET_A
-        cpx loaded_a
+        ldy #3
+slot    ldx ROOM_BLOCK+ROOM_CHARSETS,y
+        cpx #NONE
         beq @+
-        stx loaded_a
-        lda #>CHARSET_A
-        jsr load_charset
-@       ldx ROOM_BLOCK+ROOM_CHARSET_B
-        cpx loaded_b
+        txa
+        cmp loaded,y
         beq @+
-        stx loaded_b
-        lda #>CHARSET_B
+        sta loaded,y
+        sty index
+        lda charset_pages,y
         jsr load_charset
-@       lda #$c0
+        ldy index
+@       dey
+        bpl slot
+        lda #$c0
         jsr rom_on
-        lda #>CHARSET_A
+
+        lda #$44                ; an interrupt in the last row but one of every band except the last
+        sta DL_ROW_0
+        ldx #15
+        lda #$04
+@       sta DL_ROWS,x
+        dex
+        bpl @-
+        ldy ROOM_BLOCK+ROOM_BAND_COUNT
+        dey
+        beq whole
+mark    ldx ROOM_BLOCK+ROOM_BAND_ENDS-1,y
+        dex
+        bne @+
+        lda #$c4
+        sta DL_ROW_0
+        bne marked
+@       lda #$84
+        sta DL_ROWS-1,x
+marked  dey
+        bne mark
+whole   lda ROOM_BLOCK+ROOM_BAND_PAGES
         sta CHBAS
-        lda ROOM_BLOCK
+        lda ROOM_BLOCK+ROOM_BAND_COLORS
         sta COLOR4
-        ldx #3
-@       lda ROOM_BLOCK+1,x
+        lda ROOM_BLOCK+ROOM_SHARED_COLOR
+        sta COLOR0+3
+        ldx #2
+@       lda ROOM_BLOCK+ROOM_BAND_COLORS+1,x
         sta COLOR0,x
         dex
         bpl @-

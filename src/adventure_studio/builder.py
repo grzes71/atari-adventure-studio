@@ -12,6 +12,7 @@ from pathlib import Path
 
 from . import abi
 from .assets import encode_sound, encode_text, render_map, zx0_pack, zx0_unpack
+from .bands import room_bands, room_charsets
 from .emulator import find_mads
 from .errors import ProjectError
 from .logic import (
@@ -118,8 +119,9 @@ class _Packer:
         return packed
 
 
-def place(blocks: dict[str, bytes], free: dict[str, int], hidden_first: bool = False) -> dict[str, int]:
-    """The address of every block, given the free bytes at the end of each region.
+def place(blocks: dict[str, bytes], free: dict[str, int], hidden_first: bool = False,
+          regions: dict[str, tuple[int, int]] = abi.REGIONS) -> dict[str, int]:
+    """The address of every block, given the free bytes at the end of each of the regions.
 
     The largest blocks go first. Small games stay out of the memory under the ROM, because
     some programs that load games live there.
@@ -135,7 +137,7 @@ def place(blocks: dict[str, bytes], free: dict[str, int], hidden_first: bool = F
             raise ProjectError(PROJECT, "rooms", f"dane nie mieszczą się w pamięci: lokacje, zestawy znaków i ekran tytułowy z muzyką "
                                f"zajmują {total} B, a wolne jest {sum(free.values())} B w częściach po "
                                f"{', '.join(str(size) for size in free.values())} B. Największe: {sizes}")
-        start, size = abi.REGIONS[region]
+        start, size = regions[region]
         places[name] = start + size - left[region]
         left[region] -= len(block)
     return places
@@ -215,7 +217,8 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
     labels = "zestaw znaków {}", "lokacja {}, obraz", "lokacja {}, reguły i teksty"
     groups = charsets, maps, logic
     shared = len(data.bytes) + 2 * sum(map(len, groups))  # with the tables of addresses
-    free = {region: size for region, (_, size) in abi.REGIONS.items()}
+    regions = abi.regions(max(len(room_charsets(room_bands(project, name))) for name in rooms))
+    free = {region: size for region, (_, size) in regions.items()}
     if shared > free["main"]:
         raise ProjectError(PROJECT, "rooms", f"dane wspólne zajmują {shared} B, a mieści się {free['main']} B")
     free["main"] -= shared
@@ -235,7 +238,7 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
                           shared + sum(map(len, blocks.values())), free, len(blocks.get(TITLE_BLOCK, b"")),
                           sum(len(blocks.get(name, b"")) for name in (PLAYER_BLOCK, SONG_BLOCK)))
     try:
-        places = place(blocks, free, hidden_first)
+        places = place(blocks, free, hidden_first, regions)
     except ProjectError as error:
         raise DoesNotFit(error.message, report) from error
     for symbol, label, group in zip(("CHARSET", "ROOM_MAP", "ROOM_LOGIC"), labels, groups):
@@ -245,7 +248,7 @@ def _pack(project: Project, pack: _Packer, hidden_first: bool) -> tuple[_Data, M
     if title:
         data.symbols |= {"TITLE_BACK": title.back, "TITLE_TEXT": title.text, "TITLE_BORDER": title.border}
     for name, address in sorted(places.items(), key=lambda one: one[1]):  # as they lie in memory
-        region = next(region for region, (start, size) in abi.REGIONS.items() if start <= address < start + size)
+        region = next(region for region, (start, size) in regions.items() if start <= address < start + size)
         data.parts[region] += blocks[name]
         free[region] -= len(blocks[name])
 

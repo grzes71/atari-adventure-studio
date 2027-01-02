@@ -21,8 +21,7 @@ def test_start_room_is_shown(mini, pal):
         assert state("MODE") == abi.MODE["IDLE"]
         assert state("ROOM") == 0
         assert (state("HERO_X"), state("HERO_Y")) == (10 * 4 + 2, 16 * 8 + 7)
-        assert emu.peek(abi.CHARSET_A, 1024) == project.charsets["a"]
-        assert emu.peek(abi.CHARSET_B, 1024) == project.charsets["a"]
+        assert emu.peek(abi.CHARSETS[0], 1024) == project.charsets["a"]
         screen = emu.peek(abi.SCREEN, 720)
         background = render_map("pokoj", project)
         assert screen[:400] == background[:400]

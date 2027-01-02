@@ -104,7 +104,7 @@ def test_22_rooms_of_noise(mini):
             player.emu.frame(5)
             assert player.read_panel()[0].strip() == name
             assert player.emu.peek(abi.SCREEN, 720) == render_map(name, project)
-            assert player.emu.peek(abi.CHARSET_A, 1024) == project.charsets[f"z{name[1:]}"]
+            assert player.emu.peek(abi.CHARSETS[0], 1024) == project.charsets[f"z{name[1:]}"]
             player.click()
 
 
