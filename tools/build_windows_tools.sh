@@ -17,7 +17,8 @@ git checkout -q FETCH_HEAD
 # The Windows headers already define ULONG.
 sed -i 's/^#ifndef ULONG/#if !defined(ULONG) \&\& !defined(HAVE_WINDOWS_H)/' src/libatari800/libatari800.h
 ./autogen.sh
-CFLAGS=-O2 ./configure --host=x86_64-w64-mingw32 --target=libatari800
+# Without NEW_CYCLE_EXACT, which configure forgets for this target, registers change between lines only.
+CPPFLAGS=-DNEW_CYCLE_EXACT CFLAGS=-O2 ./configure --host=x86_64-w64-mingw32 --target=libatari800
 make -j"$(nproc)"
 # sound.o is archived twice, hence allow-multiple-definition.
 x86_64-w64-mingw32-gcc -shared -static -s -o "$out/atari800.dll" \
