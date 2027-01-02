@@ -87,7 +87,7 @@ object_state :MAX_OBJECTS dta $ff
 ; Called in the last line of a band's last row but one. There is no time for a charset and four
 ; colours between two lines after an ordinary WSYNC, so it waits for the last line but one
 ; of the band and counts cycles from there. Meanwhile it writes the values into its own code.
-BAND_DELAY = 40                 ; the picture is clean from 26 to 54, PAL and NTSC
+BAND_DELAY = 50                 ; the picture is clean from 47 to 53, PAL and NTSC
 .proc band_dli
         pha
         txa

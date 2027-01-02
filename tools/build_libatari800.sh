@@ -11,7 +11,8 @@ cd "$work/src"
 git fetch -q --depth 1 https://github.com/atari800/atari800 "$commit"
 git checkout -q FETCH_HEAD
 ./autogen.sh
-CFLAGS="-O2 -fPIC" ./configure --target=libatari800
+# Without NEW_CYCLE_EXACT, which configure forgets for this target, registers change between lines only.
+CPPFLAGS=-DNEW_CYCLE_EXACT CFLAGS="-O2 -fPIC" ./configure --target=libatari800
 make -j"$(nproc)"
 # sound.o is archived twice, hence muldefs.
 gcc -shared -o "$root/.tools/libatari800.so" -Wl,-z,muldefs \

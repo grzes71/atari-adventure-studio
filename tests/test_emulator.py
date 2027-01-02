@@ -7,7 +7,7 @@ import pytest
 
 from adventure_studio import abi, emulator
 from adventure_studio.builder import build
-from adventure_studio.emulator import Emulator, EmulatorError, tool_names
+from adventure_studio.emulator import SCREEN_WIDTH, Emulator, EmulatorError, tool_names
 from conftest import FIXTURES
 
 
@@ -21,6 +21,17 @@ def test_program_runs_and_reads_joystick(assemble):
     emu.joystick(0, 0, False)
     emu.frame(3)
     assert emu.peek(0x0601, 2) == bytes([15, 1])
+
+
+def test_colours_change_inside_a_line(assemble, tmp_path):
+    """Otherwise the tests of the borders between bands would miss a change that comes too early."""
+    source = tmp_path / "stripes.asm"
+    source.write_text(" org $2000\nstart lda #0\n sta $d40e\n sta $d400\nloop inx\n stx $d01a\n jmp loop\n run start\n")
+    with Emulator(assemble(source)) as emu:
+        emu.frame(120)
+        pixels = emu.step(0, 0, False).pixels
+    line = pixels[100 * SCREEN_WIDTH : 101 * SCREEN_WIDTH]
+    assert len(set(line)) > 5
 
 
 def test_two_emulators_are_independent(assemble):
