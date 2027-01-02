@@ -12,7 +12,7 @@ Program do tworzenia przygodówek point-and-click dla 8-bitowych komputerów Ata
 **Z Pythonem.** Potrzebny jest 64-bitowy Python 3.11 lub nowszy. Na stronie [najnowszego wydania](https://github.com/grzes71/atari-adventure-studio/releases/latest) jest gotowe polecenie dla każdego systemu, na przykład dla Windows:
 
 ```
-pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.11.1/atari_adventure_studio-1.11.1-py3-none-win_amd64.whl
+pip install https://github.com/grzes71/atari-adventure-studio/releases/download/v1.12.0/atari_adventure_studio-1.12.0-py3-none-win_amd64.whl
 ```
 
 Pakiet dla Linuksa kończy się na `linux_x86_64.whl`. Aktualizuje się tak samo, adresem nowszego wydania. Program uruchamia polecenie:
@@ -51,7 +51,8 @@ Daj  Weź  Patrz  Pociągnij  Zamknij
 
 - Warstwy (Tło, Obiekty, Hotspoty, Strefy ruchu, Postacie) wybiera się na pasku. Zaznaczony element przesuwa się myszą lub strzałkami, a Delete go usuwa.
 - Hotspoty i strefy rysuje się, przeciągając myszą po pustym miejscu.
-- Prefab składa się ze znaków zestawu: lewy przycisk maluje, prawy pobiera znak.
+- Panel „Pasy i kolory” układa pasy lokacji (patrz niżej) i zmienia ich kolory. Pas przesuwa się razem z prefabami i obiektami, które na nim leżą. Nowy pas dodaje „Projekt” → „Nowy pas…”.
+- Prefab i pas składają się ze znaków zestawu: lewy przycisk maluje, prawy pobiera znak. Zaznaczenie „Pas z własnymi kolorami” zmienia prefab w pas.
 - Postacie rysuje się w programie: „Projekt” → „Nowy sprite…”. Mają 8 pikseli szerokości, do 32 wysokości i jeden lub dwa kolory; piksel w obu naraz daje trzeci. Postać z drugim kolorem musi być w lokacji sama z bohaterem. Animacja może mieć jedną klatkę albo więcej. „Importuj z pliku…” dodaje do sprite'a wybrane animacje z pliku Sprite Editora.
 - Bohater potrzebuje chodu w prawo (w lewo gra go odbija). Chód w górę i w dół można dodać osobno; bez nich idzie bokiem.
 - Znaki (`.fnt`, 1024 B) rysuje się w osobnym programie, na przykład w Atari FontMaker. Dodaje je menu „Projekt”, tak jak gotowe pliki ze Sprite Editora. Gdy inny program zapisze plik gry, edytor od razu go wczyta.
@@ -77,13 +78,17 @@ Daj  Weź  Patrz  Pociągnij  Zamknij
 
 ### Zasady obrazu lokacji
 
-Obraz lokacji ma 40 znaków szerokości i 18 wierszy wysokości. Dzieli się na dwie połowy: górną (9 wierszy) i dolną (9 wierszy). Każda połowa używa jednego zestawu 128 znaków, więc na ekranie mogą być najwyżej dwa zestawy.
+Obraz lokacji ma 40 znaków szerokości i 18 wierszy wysokości. Składa się z pasów ułożonych od góry do dołu: od jednego do czterech, każdy na całą szerokość i co najmniej 2 wiersze wysoki, razem dokładnie 18 wierszy. Na przykład niebo może mieć 7 wierszy, las 7, a droga 4.
 
-Obraz układa się z prefabów, czyli prostokątów złożonych ze znaków jednego zestawu. W każdej połowie może być dowolnie wiele prefabów, ale wszystkie muszą używać zestawu tej połowy. Prefab nie może przechodzić przez środek ekranu, więc ma najwyżej 40 × 9 znaków. Wyższe rzeczy dzieli się na część górną i dolną.
+![Lokacja z trzech pasów](docs/images/pasy.png)
 
-Wyjątek: jeśli obie połowy używają tego samego zestawu, prefab może leżeć w dowolnym miejscu i zająć nawet cały ekran.
+Każdy pas ma jeden zestaw 128 znaków i własne cztery kolory: tło i kolory od 1 do 3. Kolor 4 jest wspólny dla całej lokacji, bo ma go też kursor. Kolor tła pasa widać również na ramce po bokach ekranu.
 
-Każda lokacja może mieć własną parę zestawów, a jeden zestaw może służyć wielu lokacjom.
+Na pasach leżą mniejsze prefaby, czyli prostokąty ze znaków jednego zestawu. Nie mają własnych kolorów, tylko biorą je z pasa. Prefab może leżeć na każdym pasie, który używa jego zestawu, a także na kilku sąsiednich, jeśli wszystkie go używają.
+
+Ten sam pas może być w wielu lokacjach; zmiana jego znaków albo kolorów zmienia je wszystkie. Nowa lokacja dostaje własne, puste pasy, o takich wysokościach i kolorach jak w otwartej lokacji. Trzeci i czwarty zestaw znaków w jednej lokacji zajmują po 1 KB pamięci gry.
+
+Gry z wersji 1.11 i starszych otwierają się bez zmian w wyglądzie. Przy pierwszym zapisie program zamienia ich dwie połowy obrazu na pasy. Starsze wersje programu takiej gry już nie otworzą, więc jeśli są potrzebne, zrób wcześniej kopię folderu gry.
 
 ### Czy grę da się ukończyć?
 

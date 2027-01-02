@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 
 import pytest
@@ -21,8 +22,7 @@ def test_start_room_is_shown(mini, pal):
         assert state("MODE") == abi.MODE["IDLE"]
         assert state("ROOM") == 0
         assert (state("HERO_X"), state("HERO_Y")) == (10 * 4 + 2, 16 * 8 + 7)
-        assert emu.peek(abi.CHARSET_A, 1024) == project.charsets["a"]
-        assert emu.peek(abi.CHARSET_B, 1024) == project.charsets["a"]
+        assert emu.peek(abi.CHARSETS[0], 1024) == project.charsets["a"]
         screen = emu.peek(abi.SCREEN, 720)
         background = render_map("pokoj", project)
         assert screen[:400] == background[:400]
@@ -44,9 +44,11 @@ def test_data_that_does_not_fit_lists_room_sizes(mini):
     noise = random.Random(1)
     for n in range(40):
         (mini / f"charsets/z{n:02}.fnt").write_bytes(noise.randbytes(1024))
+        shutil.copyfile(mini / "prefabs/tlo_sien.json", mini / f"prefabs/t{n:02}.json")
+        edit_json(mini / f"prefabs/t{n:02}.json", lambda p, n=n: p.update(charset=f"z{n:02}"))
 
         def use(room, n=n):
-            room.update(charset_a=f"z{n:02}", charset_b=f"z{n:02}", map=[], objects=[])
+            room.update(bands=[f"t{n:02}"], map=[], objects=[])
 
         name = mini / f"rooms/r{n:02}.json"
         name.write_text((mini / "rooms/pokoj.json").read_text(encoding="utf-8"), encoding="utf-8")
@@ -76,7 +78,7 @@ def test_second_build_packs_only_what_changed(mini, monkeypatch):
     pack = builder.zx0_pack
     monkeypatch.setattr(builder, "zx0_pack", lambda data: packed.append(data) or pack(data))
     assert build(mini).xex.read_bytes() == first and packed == []
-    edit_json(mini / "rooms/pokoj.json", lambda r: r.update(colors=[2, 2, 2, 2, 2]))
+    edit_json(mini / "rooms/pokoj.json", lambda r: r.update(shared_color=2))
     build(mini, out=mini / "build/podglad")
     assert len(packed) == 1
 

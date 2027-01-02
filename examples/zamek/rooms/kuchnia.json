@@ -1,8 +1,7 @@
 {
-  "colors": [0, 20, 4, 40, 28],
-  "charset_a": "kuchnia_gora",
-  "charset_b": "kuchnia_dol",
-  "map": [{"prefab": "kuchnia_tlo_gora", "at": [0, 0]}, {"prefab": "kuchnia_tlo_dol", "at": [0, 9]}],
+  "bands": ["kuchnia_tlo_gora", "kuchnia_tlo_dol"],
+  "shared_color": 28,
+  "map": [],
   "objects": [
     {
       "id": "drzwi_gora",

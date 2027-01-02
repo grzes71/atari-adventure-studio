@@ -21,6 +21,7 @@ sound_left dta 0                ; frames left of this step; 0 = nothing plays
 .endp
 
 .proc sound_vbi
+        jsr first_band
         lda sound_left
         beq done
         dec sound_left

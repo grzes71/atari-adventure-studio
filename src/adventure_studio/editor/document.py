@@ -13,10 +13,12 @@ from pydantic import BaseModel
 from ..errors import ProjectError
 from ..logic import MAX_SHARED_TEXTS
 from ..model import (
-    FONT, ITEMS, MAX_FLAGS, MAX_ITEMS, MAX_VARS, MODELS, OLD_FILES, PROJECT, TEXTS, Hero, Layout, Project, assemble, file_name,
+    FONT, ITEMS, MAX_FLAGS, MAX_ITEMS, MAX_VARS, MODELS, OLD_FILES, PROJECT, TEXTS, Hero, Layout, OldRoom, Project, Room,
+    assemble, file_name,
 )
 from ..problems import find_problems
 from ..sprite_edit import delete_animation, rename_animation
+from ..upgrade import upgrade
 from ..writer import dump as _dump, project_yaml, save_file, to_json
 
 Content = BaseModel | bytes | None  # None: there is no such file
@@ -24,8 +26,8 @@ Content = BaseModel | bytes | None  # None: there is no such file
 # The fields that hold names of each kind, wherever they are in a file.
 NAME_FIELDS = {
     "rooms": {"room"},
-    "prefabs": {"prefab"},
-    "charsets": {"charset", "charset_a", "charset_b"},
+    "prefabs": {"prefab", "bands"},
+    "charsets": {"charset"},
     "sprites": {"sprite"},
     "dialogs": {"dialog"},
     "sounds": {"sound"},
@@ -68,10 +70,13 @@ class Document:
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
         layout = Layout(self.root)
-        self._files = {file: layout.read(file) for file in layout.files}
+        # As on the disk, where rooms may be in the old format, and the same with new rooms: what the editor starts with.
+        self._disk: dict[str, Content] = {file: layout.read(file) for file in layout.files}
+        self._base: dict[str, Content] = upgrade(self._disk, layout.unlisted)
+        self._seen: dict[str, Content] = {}  # the contents of files that other programs changed, not accepted yet
+        self._files = dict(self._base)
         self._paths = layout.paths  # where the resources are, also the ones deleted here
         self._listed = None if layout.old else layout.paths  # in project.yaml on the disk
-        self._disk: dict[str, Content] = dict(self._files)
         self._undo: list[_Step] = []
         self._redo: list[_Step] = []
         self._selection: tuple = ()
@@ -142,11 +147,11 @@ class Document:
 
     def _edited(self) -> set[str]:
         """Files changed here since they were last read or written."""
-        return {f for f in self._files.keys() | self._disk.keys() if self._files.get(f) != self._disk.get(f)}
+        return _different(self._files, self._base)
 
     def changed_files(self) -> set[str]:
         """Files whose newest good version is not on the disk."""
-        return self._edited() | self.broken.keys()
+        return _different(self._files, self._disk) | self.broken.keys()
 
     def save(self) -> None:
         """Write the changed files; new ones first, so that an interrupted rename loses nothing."""
@@ -155,13 +160,18 @@ class Document:
             self._files[FONT] = self.project.font
         changed = self.changed_files()
         paths = {file: self._paths.get(file, file) for file in self._files if file not in MODELS}
-        for file in sorted((changed & self._files.keys()) - MODELS.keys()):
+        # An old room has to wait until project.yaml lists its bands; after an error it is still an old one.
+        last = {file for file in changed & self._files.keys() if isinstance(self._disk.get(file), OldRoom)}
+        for file in sorted((changed & self._files.keys()) - MODELS.keys() - last):
             self._write(paths[file], _to_bytes(self._files[file]))
             self._saved(file)
         if changed & MODELS.keys() or paths != self._listed:
             self._write(PROJECT, project_yaml(self._files, paths))
             for file in MODELS:
                 self._saved(file)
+        for file in sorted(last):
+            self._write(paths[file], _to_bytes(self._files[file]))
+            self._saved(file)
         for file in sorted(changed - self._files.keys()):
             self._write(self._paths.get(file, file), None)
             self._saved(file)
@@ -188,7 +198,7 @@ class Document:
             if existed:
                 folder.mkdir(exist_ok=True)
             raise ProjectError(folder.name, "", f"nie można zapisać gry: {error.strerror or error}") from error
-        self.root, self._files, self._disk = folder, files, dict(files)
+        self.root, self._files, self._disk, self._base = folder, files, dict(files), dict(files)
         self._paths, self._listed = self._paths | paths, paths
         self.broken.clear()
         self.project = assemble(folder, files)
@@ -203,7 +213,7 @@ class Document:
             raise ProjectError(path, "", f"nie można zapisać pliku: {error.strerror or error}") from error
 
     def _saved(self, file: str) -> None:
-        self._disk[file] = self._files.get(file)
+        self._disk[file] = self._base[file] = self._files.get(file)
         self.broken.pop(file, None)
 
     def check_disk(self) -> DiskChange:
@@ -211,7 +221,7 @@ class Document:
 
         Files that cannot be read land in `broken` until they can; the last good version stays.
         """
-        result, loaded = DiskChange(), {}
+        result, loaded, seen = DiskChange(), {}, {}
         try:
             layout = Layout(self.root)
         except ProjectError as error:
@@ -227,16 +237,28 @@ class Document:
                 self.broken[file] = error
                 continue
             self.broken.pop(file, None)
-            if content == self._disk.get(file):
-                continue
+            if content != self._disk.get(file):
+                seen[file] = content
+        # Together, because a room in the old format changes prefabs too.
+        disk = self._disk | seen
+        base = upgrade({file: content for file, content in disk.items() if content is not None}, layout.unlisted) \
+            if seen else self._base
+        for file in _different(base, self._base):
+            content = base.get(file)
             if file in edited and content != self._files.get(file):
                 result.conflicts[file] = content
             else:
                 loaded[file] = content
+        self._seen = {file: disk.get(file) for file in result.conflicts}
         for file in self.broken.keys() - on_disk - self._disk.keys():
             del self.broken[file]  # it was never a part of the project and it is gone
-        self._disk |= loaded
-        self._load({file: content for file, content in loaded.items() if content != self._files.get(file)})
+        self._disk |= {file: content for file, content in seen.items() if file not in result.conflicts}
+        self._base = self._base | loaded
+        # A band made of an old room was never a file, so nobody deleted it: a room that waits for an answer may use it.
+        used = {file_name("prefabs", band) for file in result.conflicts
+                if isinstance(room := self._files.get(file), Room) for band in room.bands}
+        self._load({file: content for file, content in loaded.items()
+                    if content != self._files.get(file) and not (content is None and file in used and file not in seen)})
         return result
 
     def _load(self, files: dict[str, Content]) -> None:
@@ -254,10 +276,14 @@ class Document:
 
     def keep_mine(self, conflicts: dict[str, Content]) -> None:
         """The versions in the editor will replace the ones on the disk."""
-        self._disk |= conflicts
+        self._accept(conflicts)
+
+    def _accept(self, conflicts: dict[str, Content]) -> None:
+        self._disk |= {file: self._seen.get(file, content) for file, content in conflicts.items()}
+        self._base = self._base | conflicts
 
     def take_disk_version(self, conflicts: dict[str, Content]) -> None:
-        self._disk |= conflicts
+        self._accept(conflicts)
         self.finish_step()
         self.change("wczytanie plików z dysku", conflicts)
 
@@ -309,8 +335,12 @@ class Document:
         change(data.setdefault(place, [] if kind == "flags" else {}) if place else data)
         return {file: type(self._files[file]).model_validate(data)}
 
-    def create(self, kind: str, name: str, content) -> None:
-        self.change(f"dodanie: {KIND_NAMES[kind]} {name}", self.with_new(kind, name, content))
+    def create(self, kind: str, name: str, content, files: dict[str, Content] | None = None) -> None:
+        """`files` are new ones that it needs."""
+        for file in files or {}:
+            folder, _, other = file.partition("/")
+            self.check_name(folder, other.partition(".")[0])
+        self.change(f"dodanie: {KIND_NAMES[kind]} {name}", self.with_new(kind, name, content) | (files or {}))
 
     def set_entry(self, kind: str, name: str, content, merge: str | None = None) -> None:
         self.change(f"zmiana: {KIND_NAMES[kind]} {name}",
@@ -434,6 +464,10 @@ class Document:
         self.change(f"zmiana nazwy węzła {old} na {new}", {file: type(content).model_validate(data)})
 
 
+def _different(one: dict[str, Content], other: dict[str, Content]) -> set[str]:
+    return {file for file in one.keys() | other.keys() if one.get(file) != other.get(file)}
+
+
 def is_free(folder: Path) -> bool:
     """Whether a new game can be put there."""
     return not folder.exists() or folder.is_dir() and not any(folder.iterdir())
@@ -494,7 +528,7 @@ def _uses(data, fields: set[str], name: str, element: str, named: bool = False) 
     if isinstance(data, dict):
         element = data.get("id", element)
         for key, value in data.items():
-            if not named and key in fields and _first(value) == name:
+            if not named and key in fields and name in _names(key, value):
                 yield element
             inside = key if named or key in ("on_enter", "on_exit") else element
             yield from _uses(value, fields, name, inside, key == "nodes" and not named)
@@ -503,17 +537,19 @@ def _uses(data, fields: set[str], name: str, element: str, named: bool = False) 
             yield from _uses(value, fields, name, element)
 
 
-def _first(value):
-    """The name in a field: a pair has a number after it."""
-    return value[0] if isinstance(value, list) and len(value) == 2 else value
+def _names(key: str, value) -> list:
+    """The names in a field: a pair has a number after the name, and only the bands are a list of names."""
+    if not isinstance(value, list):
+        return [value]
+    return value if key == "bands" else value[:1] if len(value) == 2 else []
 
 
 def _replace(data, fields: set[str], old: str, new: str) -> bool:
     found = False
     if isinstance(data, dict):
         for key, value in data.items():
-            if key in fields and _first(value) == old:
-                data[key], found = [new, value[1]] if isinstance(value, list) else new, True
+            if key in fields and old in _names(key, value):
+                data[key], found = _renamed(value, old, new) if isinstance(value, list) else new, True
             else:
                 found |= _replace(value, fields, old, new)
     elif isinstance(data, list):

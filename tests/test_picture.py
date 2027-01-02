@@ -53,7 +53,7 @@ def test_a_room_with_problems_is_still_drawn(mini):
     def spoil(room):
         room["map"][0].update(prefab="duch")
         room["map"][1].update(at=[30, 17])
-        room["charset_a"] = "brak"
+        room["bands"] = ["brak", "klucz", "tlo_pokoj", "tlo_pokoj"]
         room["objects"][0]["states"][0]["prefab"] = "duch"
 
     edit_json(mini / ROOM, spoil)

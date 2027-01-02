@@ -1,0 +1,19 @@
+{
+  "room": "cela",
+  "start": "jek",
+  "nodes": {
+    "jek": {
+      "text": "Uuu... Kto mnie budzi?",
+      "options": [
+        {"text": "Jakie jest hasło do skarbca?", "if": [{"flag": "duch_wolny"}], "next": "haslo"},
+        {"text": "Co ci jest?", "if": [{"not_flag": "duch_wolny"}], "next": "sen"},
+        {"text": "Przepraszam. Już idę."}
+      ]
+    },
+    "sen": {"text": "Sto lat bez snu! Alchemik miał na to miksturę...", "options": [{"text": "Poszukam."}]},
+    "haslo": {
+      "text": "Hasło? RZEPA. Nikt by na to nie wpadł.",
+      "options": [{"text": "Śpij dobrze.", "do": [{"set_flag": "zna_haslo"}]}]
+    }
+  }
+}

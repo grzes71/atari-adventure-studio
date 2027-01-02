@@ -9,12 +9,24 @@ from pathlib import Path
 # Memory map
 ENGINE = 0x2000
 DATA, DATA_END = 0x4000, 0x9FFF
-REGIONS = {  # where rooms can be stored: address and size; the last two are under the system ROM
-    "main": (DATA, DATA_END + 1 - DATA),
-    "rom_high": (0xD800, 0x27FA),  # up to the processor's vectors
-    "rom_low": (0xC000, 0x1000),
-}
-CHARSET_A, CHARSET_B, PANEL_FONT = 0xA800, 0xAC00, 0xB000
+CHARSETS = (0xA800, 0xAC00, 0x9C00, 0x9800)  # the last two take memory for data, in games that need them
+PANEL_FONT = 0xB000
+MAX_BANDS = 4
+
+
+def regions(slots: int = 2) -> dict[str, tuple[int, int]]:
+    """Where rooms can be stored: address and size; the last two are under the system ROM.
+
+    `slots` is how many charsets a room of the game has at most.
+    """
+    return {
+        "main": (DATA, DATA_END + 1 - DATA - 1024 * max(0, slots - 2)),
+        "rom_high": (0xD800, 0x27FA),  # up to the processor's vectors
+        "rom_low": (0xC000, 0x1000),
+    }
+
+
+REGIONS = regions()
 SCREEN = 0xB400
 PANEL = SCREEN + 720
 ROOM_BLOCK, ROOM_BLOCK_SIZE = 0xB800, 2048
@@ -76,17 +88,20 @@ OP = {
 }
 
 # Offsets in the room block header
-ROOM_CHARSET_A, ROOM_CHARSET_B = 5, 6
-ROOM_OBJECTS, ROOM_HOTSPOTS, ROOM_WALK, ROOM_NPCS = 8, 10, 12, 14
-ROOM_ENTER, ROOM_EXIT, ROOM_DIALOGS, ROOM_TEXTS = 16, 18, 20, 22
-ROOM_HEADER = 24
+ROOM_SHARED_COLOR, ROOM_BAND_COUNT = 0, 1
+ROOM_CHARSETS = 2  # the charset in each slot, NONE when it is not used
+ROOM_BAND_ENDS, ROOM_BAND_PAGES, ROOM_BAND_COLORS = 6, 10, 14  # the last row, the charset's address, 4 colours
+ROOM_OBJECTS, ROOM_HOTSPOTS, ROOM_WALK, ROOM_NPCS = 30, 32, 34, 36
+ROOM_ENTER, ROOM_EXIT, ROOM_DIALOGS, ROOM_TEXTS = 38, 40, 42, 44
+ROOM_HEADER = 46
 
 
 def constants() -> dict[str, int]:
     plain = {k: v for k, v in globals().items() if k.isupper() and isinstance(v, int)}
     groups = {f"{prefix}_{k}": v for prefix, table in (("MODE", MODE), ("COND", COND), ("OP", OP))
               for k, v in table.items()}
-    return {**{k: v for k, v in plain.items() if k != "NONE"}, "NONE": NONE, **STATE, **groups}
+    charsets = {f"CHARSET_{slot}": address for slot, address in enumerate(CHARSETS)}
+    return {**{k: v for k, v in plain.items() if k != "NONE"}, "NONE": NONE, **charsets, **STATE, **groups}
 
 
 def write_inc(path: Path) -> None:

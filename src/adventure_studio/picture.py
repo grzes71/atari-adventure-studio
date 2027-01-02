@@ -6,7 +6,8 @@ pixel, which is twice as wide as high.
 
 from __future__ import annotations
 
-from .model import SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS, Cell, Prefab, Project
+from .bands import band_at, band_rows, room_bands, shared_color
+from .model import SCREEN_COLUMNS, SCREEN_ROWS, Cell, Prefab, Project
 from .sprites import Animation
 
 TILE_WIDTH, TILE_HEIGHT = 4, 8
@@ -34,10 +35,10 @@ PALETTE = tuple(int(color, 16) for color in """
 """.split())
 
 
-def _tiles_picture(rows: list[list[tuple[int, bytes]]], colors: list[int]) -> bytes:
-    """Rows of (tile, charset it comes from)."""
+def _tiles_picture(rows: list[list[tuple[int, bytes]]], colors_of_rows: list[list[int]]) -> bytes:
+    """Rows of (tile, charset it comes from), and the five colours of each row."""
     out = bytearray()
-    for row in rows:
+    for row, colors in zip(rows, colors_of_rows, strict=True):
         for line in range(TILE_HEIGHT):
             for tile, charset in row:
                 pixels = charset[(tile & 127) * 8 + line]
@@ -51,7 +52,7 @@ def _tiles_picture(rows: list[list[tuple[int, bytes]]], colors: list[int]) -> by
 
 def prefab_picture(prefab: Prefab, charset: bytes, colors: list[int]) -> bytes:
     """width * 4 by height * 8 pixels."""
-    return _tiles_picture([[(tile, charset) for tile in row] for row in prefab.tiles], colors)
+    return _tiles_picture([[(tile, charset) for tile in row] for row in prefab.tiles], [colors] * len(prefab.tiles))
 
 
 def room_picture(project: Project, name: str, states: dict[str, int]) -> bytes:
@@ -61,8 +62,11 @@ def room_picture(project: Project, name: str, states: dict[str, int]) -> bytes:
     in the wrong zone has its own characters.
     """
     room, empty = project.rooms[name], bytes(1024)
-    zones = [project.charsets.get(charset, empty) for charset in (room.charset_a, room.charset_b)]
-    rows = [[(0, zones[row >= ZONE_ROWS])] * SCREEN_COLUMNS for row in range(SCREEN_ROWS)]
+    bands = room_bands(project, name)
+    zones = [band_at(bands, row) for row in range(SCREEN_ROWS)]
+    rows = [[(tile, project.charsets.get(charset, empty)) for tile in line]
+            for charset, line in band_rows(project, name)]
+    rows += [[(0, empty)] * SCREEN_COLUMNS for _ in range(SCREEN_ROWS - len(rows))]
     placed = [(one.prefab, one.at) for one in room.map]
     for obj in room.objects:
         number = states.get(obj.id, len(obj.states) - 1)
@@ -75,7 +79,8 @@ def room_picture(project: Project, name: str, states: dict[str, int]) -> bytes:
             for y, line in enumerate(prefab.tiles[: SCREEN_ROWS - row], start=row):
                 for x, tile in enumerate(line[: SCREEN_COLUMNS - column], start=column):
                     rows[y][x] = tile, charset
-    return _tiles_picture(rows, room.colors)
+    colors = [[*(band.colors if band else (0, 0, 0, 0)), shared_color(room)] for band in zones]
+    return _tiles_picture(rows, colors)
 
 
 def sprite_place(animation: Animation, at: Cell) -> tuple[int, int]:

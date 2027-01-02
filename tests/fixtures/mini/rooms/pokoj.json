@@ -1,13 +1,8 @@
 {
-  "colors": [
-    0,
-    18,
-    22,
-    42,
-    14
+  "bands": [
+    "tlo_pokoj"
   ],
-  "charset_a": "a",
-  "charset_b": "a",
+  "shared_color": 14,
   "map": [
     {
       "prefab": "sciana",

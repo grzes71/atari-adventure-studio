@@ -40,6 +40,8 @@ resources:
     klucz: prefabs/klucz.json
     podloga: prefabs/podloga.json
     sciana: prefabs/sciana.json
+    tlo_pokoj: prefabs/tlo_pokoj.json
+    tlo_sien: prefabs/tlo_sien.json
   sprites:
     bohater: sprites/bohater.sprite.json
   rooms:

@@ -1,6 +1,5 @@
 """The bigger example: it can be finished, and the engine agrees with the analyser and with the editor's pictures."""
 
-import shutil
 from pathlib import Path
 
 import pytest

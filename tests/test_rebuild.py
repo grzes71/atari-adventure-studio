@@ -24,8 +24,8 @@ from test_editor import app, center, click, drag, make_window, mouse, room  # no
 from test_game_rules import make_move, settle
 from test_game_view import choose, rename, type_in
 
-NOTHING = {"map": [], "objects": [], "npcs": [], "hotspots": [], "walk": [[20, 2, 21, 3]], "colors": [0] * 5,
-           "charset_a": "wieza_gora", "charset_b": "wieza_dol"}
+NOTHING = {"map": [], "objects": [], "npcs": [], "hotspots": [], "walk": [[20, 2, 21, 3]], "shared_color": 0,
+           "bands": ["wieza_tlo_gora", "wieza_tlo_gora"]}
 
 
 def without_logic(content):
@@ -52,10 +52,16 @@ def draw_room(window, name, goal):
     window.open_element("rooms", name)
     window.room_tabs.setCurrentWidget(window.room_view)
 
-    for button, color in zip(window.room_form.colors, goal.colors):
-        button.chosen.emit(color)
-    choose(window.room_form.charset_a, goal.charset_a)
-    choose(window.room_form.charset_b, goal.charset_b)
+    form = window.room_form
+    form.colors[4].chosen.emit(goal.shared_color)
+    first = len(room(window, name).bands)
+    for band in goal.bands:
+        form.bands.setCurrentRow(form.bands.count() - 1)
+        choose(form.add_name, band)
+        form.add.click()
+    for _ in range(first):
+        form.bands.setCurrentRow(0)
+        form.remove.click()
 
     window.set_layer("map")
     for placed in goal.map:
@@ -171,7 +177,12 @@ def paint_prefab(window, name, goal):
     window.new_prefab_action.trigger()
     view = window.prefab_view
     choose(view.charset, goal.charset)
-    view.width_box.setValue(goal.width)
+    if goal.colors is None:
+        view.width_box.setValue(goal.width)
+    else:
+        view.band.setChecked(True)
+        for button, color in zip(view.own_colors, goal.colors):
+            button.chosen.emit(color)
     view.height_box.setValue(goal.height)
     for y, row in enumerate(goal.tiles):
         for x, tile in enumerate(row):
@@ -267,8 +278,10 @@ def test_make_the_whole_example_game(make_window, tmp_path):
     window.set_layer("actors")
     window.forms["actors"].start.click()
     drag(window.canvas, window.document.project.config.start.at, goal.config.start.at)
-    for kind, name in (("rooms", "pokoj"), ("prefabs", "podloga"), ("prefabs", "sciana"), ("charsets", "podstawowy")):
-        remove(window, kind, name)
+    remove(window, "rooms", "pokoj")
+    for name in set(window.document.project.prefabs) - set(goal.prefabs):  # the empty bands of the new rooms
+        remove(window, "prefabs", name)
+    remove(window, "charsets", "podstawowy")
     for name, dialog in goal.dialogs.items():
         write_dialog(window, name, dialog)
     for name, one in goal.rooms.items():

@@ -8,8 +8,9 @@ import textwrap
 
 from zx0.zx0 import zx0_compress
 
+from .bands import band_at, band_rows, room_bands
 from .errors import ProjectError
-from .model import POLISH, SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS, PlacedPrefab, Project, RoomObject, Sound
+from .model import POLISH, SCREEN_COLUMNS, SCREEN_ROWS, PlacedPrefab, Project, RoomObject, Sound
 
 TEXT_WIDTH, TEXT_LINES = 38, 6
 PAGE, NEWLINE, END = 0xFD, 0xFE, 0xFF
@@ -119,13 +120,16 @@ def encode_sound(sound: Sound) -> bytes:
 
 
 def draw_prefab(tiles: bytearray, placed: PlacedPrefab, room_name: str, project: Project) -> None:
-    room, prefab = project.rooms[room_name], project.prefabs[placed.prefab]
+    bands, prefab = room_bands(project, room_name), project.prefabs[placed.prefab]
     file = f"rooms/{room_name}.json"
     column, row = placed.at
     if column + prefab.width > SCREEN_COLUMNS or row + prefab.height > SCREEN_ROWS:
         raise ProjectError(file, placed.prefab, f"prefab na pozycji {[column, row]} wystaje poza ekran")
     for y, line in enumerate(prefab.tiles, start=row):
-        charset = room.charset_a if y < ZONE_ROWS else room.charset_b
+        band = band_at(bands, y)
+        if band is None:
+            raise ProjectError(file, placed.prefab, f"w wierszu {y} nie ma pasa, na którym prefab mógłby leżeć")
+        charset = band.charset
         if prefab.charset != charset:
             raise ProjectError(
                 file, placed.prefab,
@@ -136,7 +140,8 @@ def draw_prefab(tiles: bytearray, placed: PlacedPrefab, room_name: str, project:
 
 def render_map(room_name: str, project: Project) -> bytes:
     """The 40 × 18 background without objects."""
-    tiles = bytearray(SCREEN_COLUMNS * SCREEN_ROWS)
+    tiles = bytearray(b"".join(bytes(line) for _, line in band_rows(project, room_name)))
+    tiles = tiles.ljust(SCREEN_COLUMNS * SCREEN_ROWS, b"\0")
     for placed in project.rooms[room_name].map:
         draw_prefab(tiles, placed, room_name, project)
     return bytes(tiles)

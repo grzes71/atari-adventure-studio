@@ -8,12 +8,12 @@ from PySide6.QtWidgets import (
     QCheckBox, QFormLayout, QHBoxLayout, QLabel, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
 )
 
-from ..model import SCREEN_COLUMNS, SCREEN_ROWS, Prefab, Project
+from ..model import BAND_COLORS, MIN_BAND_ROWS, SCREEN_COLUMNS, SCREEN_ROWS, Prefab, Project
 from ..picture import TILE_HEIGHT, TILE_WIDTH, prefab_picture
 from ..preview.wheel import ignore_wheel
 from .images import to_image
 from .layers import NEW_COLORS
-from .widgets import Choice
+from .widgets import Choice, ColorButton
 
 CELL = 8
 TABLE_COLUMNS, TABLE_ROWS = 16, 8
@@ -125,29 +125,38 @@ class PrefabGrid(TileWidget):
 
 
 class ColorSource(Choice):
-    """Which room lends its colours: neither prefabs nor charsets have their own."""
+    """Which band of which room lends its colours: neither ordinary prefabs nor charsets have their own."""
 
     _element = None
 
+    @staticmethod
+    def _bands(project: Project) -> dict[str, tuple[str, str]]:
+        """Rooms and bands by what the list shows."""
+        return {f"{room}: {band}": (room, band) for room, one in project.rooms.items() for band in one.bands
+                if band in project.prefabs and project.prefabs[band].colors is not None}
+
     def start_with(self, element: str, project: Project, charset: str, room: str) -> None:
-        """For another element: this room if it uses the charset, else the first that does."""
+        """For another element: a band of this room if it uses the charset, else the first that does."""
         if element != self._element:
             self._element = element
-            fitting = [name for name, one in project.rooms.items() if charset in (one.charset_a, one.charset_b)]
-            names = [room] if room in fitting else fitting or list(project.rooms)
+            known = self._bands(project)
+            fitting = [text for text, (_, band) in known.items() if project.prefabs[band].charset == charset]
+            names = [text for text in fitting if known[text][0] == room] or fitting or list(known)
             if names:
-                self.show_names(list(project.rooms), names[0])
+                self.show_names(list(known), names[0])
 
-    def show_rooms(self, project: Project) -> list[int]:
-        names, current = list(project.rooms), self.currentText()
-        if not names:
+    def show_bands(self, project: Project) -> list[int]:
+        known, current = self._bands(project), self.currentText()
+        if not known:
             return NEW_COLORS
-        self.show_names(names, current if current in names else names[0])
-        return project.rooms[self.currentText()].colors
+        self.show_names(list(known), current if current in known else next(iter(known)))
+        room, band = known[self.currentText()]
+        return [*project.prefabs[band].colors, project.rooms[room].shared_color]
 
 
 class PrefabView(QWidget):
     edited = Signal(str, object, str)
+    refused = Signal(str)
     hovered = Signal(int, int)
 
     def __init__(self):
@@ -173,12 +182,22 @@ class PrefabView(QWidget):
             box.valueChanged.connect(self._resize)
         self.colors = ColorSource()
         self.colors.chosen.connect(self._draw)
+        self.band = QCheckBox("Pas z własnymi kolorami")
+        self.band.toggled.connect(self._set_band)
+        self.own_colors = []
+        for number in range(BAND_COLORS):
+            button = ColorButton()
+            button.chosen.connect(lambda color, number=number: self._set_color(number, color))
+            self.own_colors.append(button)
 
-        fields = QFormLayout()
+        self.fields = fields = QFormLayout()
         fields.addRow("Zestaw znaków", self.charset)
         fields.addRow("Szerokość", self.width_box)
         fields.addRow("Wysokość", self.height_box)
-        fields.addRow("Kolory z lokacji", self.colors)
+        fields.addRow(self.band)
+        fields.addRow("Kolory z pasa", self.colors)
+        for text, button in zip(("Tło pasa", "Kolor 1", "Kolor 2", "Kolor 3"), self.own_colors):
+            fields.addRow(text, button)
         side = QVBoxLayout()
         side.addLayout(fields)
         side.addWidget(self.table)
@@ -204,11 +223,25 @@ class PrefabView(QWidget):
         self.charset.show_names(list(project.charsets), self.prefab.charset)
         for box, value in ((self.width_box, self.prefab.width), (self.height_box, self.prefab.height)):
             with QSignalBlocker(box):
+                box.setMinimum(1)
                 box.setValue(value)
+        own = self.prefab.colors
+        with QSignalBlocker(self.band):
+            self.band.setChecked(own is not None)
+        with QSignalBlocker(self.height_box):
+            self.height_box.setMinimum(MIN_BAND_ROWS if own else 1)
+        self.width_box.setEnabled(own is None)
+        self.fields.setRowVisible(self.colors, own is None)
+        for button, color in zip(self.own_colors, own or [0] * BAND_COLORS):
+            self.fields.setRowVisible(button, own is not None)
+            button.show_color(color)
         self._draw()
 
     def _draw(self) -> None:
-        colors = self.colors.show_rooms(self.project)
+        colors = self.colors.show_bands(self.project)
+        if self.prefab.colors is not None:
+            rooms = [room for room in self.project.rooms.values() if self.name in room.bands]
+            colors = [*self.prefab.colors, rooms[0].shared_color if rooms else colors[BAND_COLORS]]
         charset = self.project.charsets.get(self.prefab.charset, bytes(1024))
         self.grid.show_tiles(self.prefab.tiles, charset, colors)
         self.table.show_charset(charset, colors)
@@ -228,6 +261,27 @@ class PrefabView(QWidget):
     def _set(self, label: str, merge: str = "", **fields) -> None:
         self.edited.emit(label, {f"prefabs/{self.name}.json": self.prefab.model_copy(update=fields)}, merge)
 
+    def _set_color(self, number: int, color: int) -> None:
+        self._set("zmiana koloru pasa", colors=[color if n == number else old for n, old in enumerate(self.prefab.colors)])
+
+    def _set_band(self, on: bool) -> None:
+        """Bands and other prefabs are not used in the same places."""
+        rooms = [name for name, room in self.project.rooms.items()
+                 if (any(one.prefab == self.name for one in room.map)
+                     or any(state.prefab == self.name for one in room.objects for state in one.states) if on
+                     else self.name in room.bands)]
+        if rooms:
+            with QSignalBlocker(self.band):
+                self.band.setChecked(not on)
+            place = "na mapie lub w obiekcie" if on else "jako pas"
+            self.refused.emit(f"nie można zmienić, bo ten prefab jest używany {place} w: {', '.join(rooms)}")
+        elif on:
+            height = max(MIN_BAND_ROWS, self.prefab.height)
+            self._set("zmiana prefabu w pas", width=SCREEN_COLUMNS, height=height, tiles=self._tiles(SCREEN_COLUMNS, height),
+                      colors=self.colors.show_bands(self.project)[:BAND_COLORS])
+        else:
+            self._set("zmiana pasa w prefab", colors=None)
+
     def _paint(self, column: int, row: int, starts: bool) -> None:
         self._strokes += starts
         tiles = [list(line) for line in self.prefab.tiles]
@@ -239,9 +293,11 @@ class PrefabView(QWidget):
 
     def _resize(self) -> None:
         width, height = self.width_box.value(), self.height_box.value()
+        self._set("zmiana rozmiaru", width=width, height=height, tiles=self._tiles(width, height))
+
+    def _tiles(self, width: int, height: int) -> list[list[int]]:
         tiles = [(line + [0] * width)[:width] for line in self.prefab.tiles[:height]]
-        tiles += [[0] * width for _ in range(height - len(tiles))]
-        self._set("zmiana rozmiaru", width=width, height=height, tiles=tiles)
+        return tiles + [[0] * width for _ in range(height - len(tiles))]
 
 
 class CharsetView(QWidget):
@@ -255,7 +311,7 @@ class CharsetView(QWidget):
         self.colors.chosen.connect(self._draw)
         self.text = QLabel()
         fields = QFormLayout()
-        fields.addRow("Kolory z lokacji", self.colors)
+        fields.addRow("Kolory z pasa", self.colors)
         layout = QVBoxLayout(self)
         layout.addLayout(fields)
         layout.addWidget(self.table)
@@ -274,6 +330,6 @@ class CharsetView(QWidget):
 
     def _draw(self) -> None:
         charset = self.project.charsets[self.name]
-        self.table.show_charset(charset, self.colors.show_rooms(self.project))
+        self.table.show_charset(charset, self.colors.show_bands(self.project))
         used = len({bytes(charset[n : n + 8]) for n in range(0, 1024, 8)})
         self.text.setText(f"Znak {self.table.tile}. Różnych znaków w zestawie: {used}.")

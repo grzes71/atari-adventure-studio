@@ -8,9 +8,10 @@ from dataclasses import dataclass, field
 
 from .abi import VISIBLE_OPTIONS
 from .assets import object_tiles, render_map
+from .bands import band_at, room_bands, shared_color
 from .errors import ProjectError
 from .logic import areas_apart
-from .model import ITEMS, PROJECT, SCREEN_COLUMNS, ZONE_ROWS, Project, Rule, contains
+from .model import ITEMS, PROJECT, SCREEN_COLUMNS, Project, Rule, contains
 from .rules import ITEM_VERBS, Game, Move, OutOfTime, State, Step
 
 SECONDS, MAX_STATES = 10.0, 300_000
@@ -215,11 +216,12 @@ def _static_warnings(project: Project, cut_off: set[str] | None = None) -> list[
     for name, room in project.rooms.items():
         file = f"rooms/{name}.json"
         if _uses_cursor_color(project, name):
-            found.append(ProjectError(file, "colors", "tło lub obiekt używa koloru 4, który jest też kolorem kursora"))
-        if room.colors[4] & 0xFE == room.colors[0] & 0xFE:  # the lowest bit of a colour does not count
-            found.append(ProjectError(file, "colors", "kolor 4 jest taki sam jak tło, więc kursora nie widać"))
-        if room.colors[4] & 0xFE == panel.back & 0xFE:
-            found.append(ProjectError(file, "colors", "kolor 4 jest taki sam jak tło panelu, więc nie widać na nim kursora"))
+            found.append(ProjectError(file, "shared_color", "tło lub obiekt używa koloru 4, który jest też kolorem kursora"))
+        cursor = shared_color(room) & 0xFE  # the lowest bit of a colour does not count
+        if any(cursor == band.colors[0] & 0xFE for band in room_bands(project, name)):
+            found.append(ProjectError(file, "shared_color", "kolor 4 jest taki sam jak tło, więc kursora nie widać"))
+        if cursor == panel.back & 0xFE:
+            found.append(ProjectError(file, "shared_color", "kolor 4 jest taki sam jak tło panelu, więc nie widać na nim kursora"))
         if name in cut_off if cut_off is not None else len(set(areas_apart(room.walk))) > 1:
             found.append(ProjectError(file, "walk", "strefy ruchu nie łączą się ze sobą; bohater może nie dojść do celu"))
         for spot in room.hotspots:
@@ -240,9 +242,10 @@ def _uses_cursor_color(project: Project, name: str) -> bool:
         (column, row, width, _), states = object_tiles(obj, name, project)
         tiles |= {((row + number // width) * SCREEN_COLUMNS + column + number % width, tile)
                   for state in states for number, tile in enumerate(state)}
+    bands = room_bands(project, name)
     for place, tile in tiles:
         if tile & 128:
-            charset = room.charset_a if place < ZONE_ROWS * SCREEN_COLUMNS else room.charset_b
+            charset = band_at(bands, place // SCREEN_COLUMNS).charset
             start = (tile & 127) * 8
             if any(line & line >> 1 & 0b01010101 for line in project.charsets[charset][start : start + 8]):
                 return True

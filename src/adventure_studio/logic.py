@@ -6,6 +6,7 @@ from collections import deque
 
 from . import abi
 from .assets import NEWLINE, PAGE, TEXT_LINES, check_overlaps, encode_text, object_tiles
+from .bands import Band, room_bands, room_charsets, shared_color
 from .errors import ProjectError
 from .model import MAX_ANIMATIONS, PROJECT, TEXTS, Action, Condition, Project, walk_actions
 
@@ -292,10 +293,7 @@ class RoomCompiler:
         header[abi.ROOM_EXIT] = self.script(room.on_exit)
         header[abi.ROOM_DIALOGS] = self._dialogs()
         header[abi.ROOM_TEXTS] = self._text_table()  # last: everything above adds texts
-        charsets = list(self.project.charsets)
-        self.data[: abi.ROOM_OBJECTS] = bytes(
-            [*room.colors, charsets.index(room.charset_a), charsets.index(room.charset_b), 0]
-        )
+        self.data[: abi.ROOM_OBJECTS] = self._bands(room_bands(self.project, self.name))
         for offset, value in header.items():
             self.data[offset : offset + 2] = _word(value)
         if len(self.data) > abi.ROOM_BLOCK_SIZE:
@@ -304,6 +302,20 @@ class RoomCompiler:
                 f"teksty i logika lokacji zajmują {len(self.data)} B; limit to {abi.ROOM_BLOCK_SIZE} B",
             )
         return bytes(self.data)
+
+    def _bands(self, bands: list[Band]) -> bytes:
+        charsets, used = list(self.project.charsets), room_charsets(bands)
+
+        def table(values, empty=0) -> bytes:
+            return bytes(values).ljust(abi.MAX_BANDS, bytes([empty]))
+
+        return (
+            bytes([shared_color(self.room), len(bands)])
+            + table((charsets.index(charset) for charset in used), abi.NONE)
+            + table(band.end - 1 for band in bands)
+            + table(abi.CHARSETS[used.index(band.charset)] >> 8 for band in bands)
+            + b"".join(bytes(band.colors) for band in bands).ljust(4 * abi.MAX_BANDS, b"\0")
+        )
 
     def _objects(self) -> int:
         out = bytearray([len(self.room.objects)])

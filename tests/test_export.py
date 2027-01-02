@@ -62,7 +62,10 @@ def test_memory_page_when_the_game_does_not_fit(window, mini):  # noqa: F811
     for number in range(40):
         (mini / f"charsets/z{number:02}.fnt").write_bytes(noise.randbytes(1024))
         (mini / f"rooms/r{number:02}.json").write_text(json.dumps(
-            like | {"charset_a": f"z{number:02}", "charset_b": f"z{number:02}"}), encoding="utf-8")
+            like | {"bands": [f"t{number:02}"]}), encoding="utf-8")
+        (mini / f"prefabs/t{number:02}.json").write_text(json.dumps(
+            {"charset": f"z{number:02}", "colors": [0, 2, 4, 6], "width": 40, "height": 18, "tiles": [[0] * 40] * 18}),
+            encoding="utf-8")
     list_files(mini)
     window._load_disk_changes()
     window.open_element("game", "Pamięć")
@@ -73,9 +76,9 @@ def test_memory_page_when_the_game_does_not_fit(window, mini):  # noqa: F811
 
 
 def test_memory_page_with_errors(window, mini):  # noqa: F811
-    edit_json(mini / ROOM, lambda r: r.update(charset_a="brak"))
+    edit_json(mini / ROOM, lambda r: r.update(bands=["brak"]))
     window._load_disk_changes()
-    assert "Nie da się policzyć" in memory(window).summary.text() and "'brak'" in window.game_view.memory.summary.text()
+    assert "Nie da się policzyć" in memory(window).summary.text() and "brak" in window.game_view.memory.summary.text()
 
 
 def test_export(window, mini, tmp_path):  # noqa: F811
@@ -98,7 +101,7 @@ def test_export_can_be_given_up(window):  # noqa: F811
 
 def test_export_with_errors(window, mini, tmp_path):  # noqa: F811
     window.ask_export = lambda name: tmp_path / "gra.xex"
-    edit_json(mini / ROOM, lambda r: r.update(charset_a="brak"))
+    edit_json(mini / ROOM, lambda r: r.update(bands=["brak"]))
     window._load_disk_changes()
     window.export_action.trigger()
     assert "brak" in window.told[-1] and not (tmp_path / "gra.xex").exists()

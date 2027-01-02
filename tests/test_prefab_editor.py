@@ -121,14 +121,14 @@ def test_plain_names(text, name):
 
 
 def test_colours_come_from_a_room_that_uses_the_charset(window):
-    project = window.document.project
     window.document.create("charsets", "b", bytes(1024))
-    window.document.change("x", {"rooms/sien.json": project.rooms["sien"].model_copy(update={"charset_b": "b"})})
+    window.document.change("x", {"prefabs/tlo_sien.json":
+                                 window.document.project.prefabs["tlo_sien"].model_copy(update={"charset": "b"})})
     window.refresh()
     window.open_element("charsets", "b")
-    assert window.charset_view.colors.currentText() == "sien"
+    assert window.charset_view.colors.currentText() == "sien: tlo_sien"
     window.open_element("charsets", "a")
-    assert window.charset_view.colors.currentText() == "pokoj"
+    assert window.charset_view.colors.currentText() == "pokoj: tlo_pokoj"
 
 
 def test_an_unknown_room_does_not_matter(window):
@@ -136,4 +136,4 @@ def test_an_unknown_room_does_not_matter(window):
     window.names = ["parter"]
     window.document.rename("rooms", "pokoj", "parter")
     window.refresh()
-    assert window.prefab_view.colors.currentText() == "parter"
+    assert window.prefab_view.colors.currentText() == "parter: tlo_pokoj"

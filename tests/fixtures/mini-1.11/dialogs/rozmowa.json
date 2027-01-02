@@ -1,0 +1,37 @@
+{
+  "room": "pokoj",
+  "start": "a",
+  "nodes": {
+    "a": {
+      "text": "Czego tu?",
+      "options": [
+        {
+          "text": "Nic.",
+          "next": null
+        },
+        {
+          "text": "Otwarte?",
+          "if": [
+            {
+              "flag": "otwarte"
+            }
+          ],
+          "do": [
+            {
+              "set_flag": "ok"
+            }
+          ],
+          "next": "b"
+        }
+      ]
+    },
+    "b": {
+      "text": "Tak.",
+      "options": [
+        {
+          "text": "Dzięki."
+        }
+      ]
+    }
+  }
+}

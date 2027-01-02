@@ -118,7 +118,7 @@ def test_opening_a_room_shows_its_picture(window):
     window._show_grid(False)
     image = window.canvas.grab().toImage()
     shown = {image.pixelColor(center(window.canvas, (x, 1))).rgb() & 0xFFFFFF for x in range(40)}
-    assert shown <= {PALETTE[color & 254] for color in room(window).colors}
+    assert shown <= {PALETTE[color] for color in (0, 18, 22, 42, 14)}
 
 
 def test_problems_are_listed_and_open_their_place(window, mini):
@@ -136,13 +136,13 @@ def test_problems_are_listed_and_open_their_place(window, mini):
 
 def test_undo_and_save_follow_the_document(window, mini):
     assert not window.undo_action.isEnabled() and not window.windowTitle().startswith("*")
-    window.room_form.colors[0].chosen.emit(6)
+    window.room_form.colors[4].chosen.emit(6)
     assert window.windowTitle().startswith("*") and window.undo_action.isEnabled()
     window.save_action.trigger()
-    assert not window.windowTitle().startswith("*") and load_project(mini).rooms["pokoj"].colors[0] == 6
+    assert not window.windowTitle().startswith("*") and load_project(mini).rooms["pokoj"].shared_color == 6
     undo(window)
     window.redo_action.trigger()
-    assert room(window).colors[0] == 6
+    assert room(window).shared_color == 6
 
 
 def test_new_duplicate_rename_delete_room(window, mini):
@@ -280,24 +280,24 @@ def test_conditions_form(window, condition):
 
 
 def test_disk_conflict_asks(window, mini):
-    edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 6))
+    edit_json(mini / ROOM, lambda r: r.update(shared_color=6))
     window._load_disk_changes()  # nothing to lose, no question
-    assert room(window).colors[0] == 6
-    window.room_form.colors[0].chosen.emit(2)
-    edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 8))
+    assert room(window).shared_color == 6
+    window.room_form.colors[4].chosen.emit(2)
+    edit_json(mini / ROOM, lambda r: r.update(shared_color=8))
     window.answers = ["mine"]
-    assert window.save() and load_project(mini).rooms["pokoj"].colors[0] == 2
-    window.room_form.colors[0].chosen.emit(4)
-    edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 8))
+    assert window.save() and load_project(mini).rooms["pokoj"].shared_color == 2
+    window.room_form.colors[4].chosen.emit(4)
+    edit_json(mini / ROOM, lambda r: r.update(shared_color=8))
     window.answers = ["disk"]
-    assert window.save() and room(window).colors[0] == load_project(mini).rooms["pokoj"].colors[0] == 8
+    assert window.save() and room(window).shared_color == load_project(mini).rooms["pokoj"].shared_color == 8
 
 
 def test_failed_save_is_shown(window, monkeypatch):
     def broken(*_):
         raise OSError(28, "Brak miejsca")
 
-    window.room_form.colors[0].chosen.emit(2)
+    window.room_form.colors[4].chosen.emit(2)
     monkeypatch.setattr("os.replace", broken)
     assert not window.save()
     assert "Brak miejsca" in window.told[0] and window.windowTitle().startswith("*")
@@ -394,12 +394,7 @@ def test_npcs_and_the_hero(window):
     assert window.document.project.config.start.room == "sien" and not form.start.isEnabled()
 
 
-def test_room_charsets_and_the_colour_grid(window, app):
-    window.document.create("charsets", "b", bytes(1024))
-    window.refresh()
-    window.room_form.charset_b.chosen.emit("b")
-    window.check_problems()
-    assert room(window).charset_b == "b" and "sciana" in window.problem_list.item(0).text()
+def test_the_colour_grid(window, app):
     grid, chosen = ColorGrid(0), []
     grid.chosen.connect(chosen.append)
     QTest.mouseClick(grid, Qt.LeftButton, pos=QPoint(3 * grid.SIDE + 5, 9 * grid.SIDE + 5))
@@ -411,18 +406,18 @@ def test_room_charsets_and_the_colour_grid(window, app):
 
 def test_run_saves_and_follows_later_saves(window, mini):
     window.open_element("rooms", "sien")
-    window.room_form.colors[0].chosen.emit(6)
+    window.room_form.colors[4].chosen.emit(6)
     window.run_action.trigger()
     preview = window.preview
     preview.clock.stop()
     preview.watch_clock.stop()
-    assert load_project(mini).rooms["sien"].colors[0] == 6
+    assert load_project(mini).rooms["sien"].shared_color == 6
     assert preview.session.state.room == "sien" and not preview.error.isVisible()
-    window.room_form.colors[0].chosen.emit(8)
+    window.room_form.colors[4].chosen.emit(8)
     window.save()
     preview.check_files()
     preview.check_files()
-    assert preview.session.project.rooms["sien"].colors[0] == 8
+    assert preview.session.project.rooms["sien"].shared_color == 8
     process = preview.session.emulator._process
     window.close()
     assert not preview.isVisible() and not process.is_alive()
@@ -431,24 +426,24 @@ def test_run_saves_and_follows_later_saves(window, mini):
 def test_running_a_game_with_a_mistake_shows_it(window):
     window.open_element("rooms", "pokoj")
     window.canvas.select(0)
-    window.document.change("x", {ROOM: room(window).model_copy(update={"charset_a": "brak"})})
+    window.document.change("x", {ROOM: room(window).model_copy(update={"bands": ["brak"]})})
     window.run_action.trigger()
     assert "brak" in window.preview.error.text()
 
 
-@pytest.mark.parametrize("answer, closed, color", [("save", True, 6), ("discard", True, 0), ("cancel", False, 0)])
+@pytest.mark.parametrize("answer, closed, color", [("save", True, 6), ("discard", True, 14), ("cancel", False, 14)])
 def test_closing_with_changes_asks(window, mini, answer, closed, color):
-    window.room_form.colors[0].chosen.emit(6)
+    window.room_form.colors[4].chosen.emit(6)
     window.ask_save = lambda: answer
     assert window.close() == closed
-    assert load_project(mini).rooms["pokoj"].colors[0] == color
+    assert load_project(mini).rooms["pokoj"].shared_color == color
 
 
 def test_closing_after_a_failed_save_is_refused(window, monkeypatch):
     def broken(*_):
         raise OSError(28, "Brak miejsca")
 
-    window.room_form.colors[0].chosen.emit(6)
+    window.room_form.colors[4].chosen.emit(6)
     window.ask_save = lambda: "save"
     monkeypatch.setattr("os.replace", broken)
     assert not window.close()
@@ -496,11 +491,11 @@ def test_open_another_game(window, settings, tmp_path):
 
 
 def test_opening_the_same_game_again_shows_what_was_saved(window, settings, mini):
-    window.room_form.colors[0].chosen.emit(6)
+    window.room_form.colors[4].chosen.emit(6)
     window.ask_save = lambda: "save"
     window.open_other(mini)
     other = editor_window._open[0]
-    assert other is not window and room(other).colors[0] == 6
+    assert other is not window and room(other).shared_color == 6
     other.close()
 
 
@@ -517,7 +512,7 @@ def test_a_broken_file_is_not_forgotten(window, mini):
 
 
 def test_a_file_that_was_locked_is_read_again(window, mini, monkeypatch):
-    edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 6))
+    edit_json(mini / ROOM, lambda r: r.update(shared_color=6))
     real = type(mini).read_bytes
 
     def locked(path):
@@ -528,10 +523,10 @@ def test_a_file_that_was_locked_is_read_again(window, mini, monkeypatch):
     monkeypatch.setattr(type(mini), "read_bytes", locked)
     window.check_files()
     window.check_files()
-    assert room(window).colors[0] == 0
+    assert room(window).shared_color == 14
     monkeypatch.undo()
     window.check_files()
-    assert room(window).colors[0] == 6 and not window.windowTitle().startswith("*")
+    assert room(window).shared_color == 6 and not window.windowTitle().startswith("*")
 
 
 def test_a_game_without_rooms(make_window, mini):

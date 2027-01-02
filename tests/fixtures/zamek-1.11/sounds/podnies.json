@@ -1,0 +1,6 @@
+{
+  "steps": [
+    {"tone": "pure", "pitch": 96, "volume": 10, "frames": 3},
+    {"tone": "pure", "pitch": 60, "volume": 10, "frames": 5}
+  ]
+}

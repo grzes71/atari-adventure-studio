@@ -40,11 +40,10 @@ def noisy(root, count, seed=1):
         (root / f"charsets/z{number:02}.fnt").write_bytes(noise.randbytes(950) + bytes(74))
         tiles = [[noise.randrange(128) for _ in range(40)] for _ in range(12)]
         (root / f"prefabs/t{number:02}.json").write_text(json.dumps(
-            {"charset": f"z{number:02}", "width": 40, "height": 12, "tiles": tiles}))
+            {"charset": f"z{number:02}", "colors": [0, 18, 22, 42], "width": 40, "height": 18, "tiles": tiles + [[0] * 40] * 6}))
         follow = names[(number + 1) % count]
         (root / f"rooms/{name}.json").write_text(json.dumps(like | {
-            "charset_a": f"z{number:02}", "charset_b": f"z{number:02}", "objects": [], "hotspots": [],
-            "map": [{"prefab": f"t{number:02}", "at": [0, 0]}],
+            "bands": [f"t{number:02}"], "map": [], "objects": [], "hotspots": [],
             "on_enter": [{"say": name}, {"goto_room": {"room": follow, "at": [20, 16]}}]}))
     list_files(root)
     edit_json(root / "project.yaml", lambda config: config["start"].update(room=names[0]))
@@ -104,7 +103,7 @@ def test_22_rooms_of_noise(mini):
             player.emu.frame(5)
             assert player.read_panel()[0].strip() == name
             assert player.emu.peek(abi.SCREEN, 720) == render_map(name, project)
-            assert player.emu.peek(abi.CHARSET_A, 1024) == project.charsets[f"z{name[1:]}"]
+            assert player.emu.peek(abi.CHARSETS[0], 1024) == project.charsets[f"z{name[1:]}"]
             player.click()
 
 

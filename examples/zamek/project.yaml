@@ -74,8 +74,9 @@ resources:
     biblioteka_gora: charsets/biblioteka_gora.fnt
     cela_dol: charsets/cela_dol.fnt
     cela_gora: charsets/cela_gora.fnt
-    droga_dol: charsets/droga_dol.fnt
-    droga_gora: charsets/droga_gora.fnt
+    droga_las: charsets/droga_las.fnt
+    droga_niebo: charsets/droga_niebo.fnt
+    droga_trawa: charsets/droga_trawa.fnt
     dziedziniec_dol: charsets/dziedziniec_dol.fnt
     dziedziniec_gora: charsets/dziedziniec_gora.fnt
     kaplica_dol: charsets/kaplica_dol.fnt
@@ -105,8 +106,9 @@ resources:
     biblioteka_tlo_gora: prefabs/biblioteka_tlo_gora.json
     cela_tlo_dol: prefabs/cela_tlo_dol.json
     cela_tlo_gora: prefabs/cela_tlo_gora.json
-    droga_tlo_dol: prefabs/droga_tlo_dol.json
-    droga_tlo_gora: prefabs/droga_tlo_gora.json
+    droga_tlo_las: prefabs/droga_tlo_las.json
+    droga_tlo_niebo: prefabs/droga_tlo_niebo.json
+    droga_tlo_trawa: prefabs/droga_tlo_trawa.json
     drzwi_dol: prefabs/drzwi_dol.json
     drzwi_gora: prefabs/drzwi_gora.json
     drzwi_otwarte_dol: prefabs/drzwi_otwarte_dol.json

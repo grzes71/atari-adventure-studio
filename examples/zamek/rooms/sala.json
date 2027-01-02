@@ -1,8 +1,7 @@
 {
-  "colors": [0, 4, 20, 54, 28],
-  "charset_a": "sala_gora",
-  "charset_b": "sala_dol",
-  "map": [{"prefab": "sala_tlo_gora", "at": [0, 0]}, {"prefab": "sala_tlo_dol", "at": [0, 9]}],
+  "bands": ["sala_tlo_gora", "sala_tlo_dol"],
+  "shared_color": 28,
+  "map": [],
   "objects": [
     {
       "id": "loch_gora",

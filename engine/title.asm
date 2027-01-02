@@ -78,8 +78,8 @@ title_list_size = *-title_list
         sta COLOR4              ; black until the first room is ready
         jsr wait_vbl
         lda #NONE               ; the character sets are gone
-        sta loaded_a
-        sta loaded_b
+        sta loaded              ; the slots that share memory with the title screen
+        sta loaded+1
         rts
 .endp
 
