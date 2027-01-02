@@ -75,6 +75,16 @@ Daj  Weź  Patrz  Pociągnij  Zamknij
 
 ![Strona „Pamięć”](docs/images/pamiec.png)
 
+### Zasady obrazu lokacji
+
+Obraz lokacji ma 40 znaków szerokości i 18 wierszy wysokości. Dzieli się na dwie połowy: górną (9 wierszy) i dolną (9 wierszy). Każda połowa używa jednego zestawu 128 znaków, więc na ekranie mogą być najwyżej dwa zestawy.
+
+Obraz układa się z prefabów, czyli prostokątów złożonych ze znaków jednego zestawu. W każdej połowie może być dowolnie wiele prefabów, ale wszystkie muszą używać zestawu tej połowy. Prefab nie może przechodzić przez środek ekranu, więc ma najwyżej 40 × 9 znaków. Wyższe rzeczy dzieli się na część górną i dolną.
+
+Wyjątek: jeśli obie połowy używają tego samego zestawu, prefab może leżeć w dowolnym miejscu i zająć nawet cały ekran.
+
+Każda lokacja może mieć własną parę zestawów, a jeden zestaw może służyć wielu lokacjom.
+
 ### Czy grę da się ukończyć?
 
 Edytor sam przegląda wszystko, co może zrobić gracz, i pokazuje wynik na liście problemów oraz na stronie „Gra” → „Sprawdzenie gry”: przejście gry krok po kroku i ruchy, po których jest już za późno. To samo robi polecenie `aas check`.
