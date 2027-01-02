@@ -534,14 +534,16 @@ class RoomForm(QWidget):
 
     def _move(self, step: int) -> None:
         row = self.bands.currentRow()
-        self._change("przesunięcie pasa", lambda: move_band(self.project, self.room, row, step))
-        self.bands.setCurrentRow(row + step)
+        if self._change("przesunięcie pasa", lambda: move_band(self.project, self.room, row, step)):
+            self.bands.setCurrentRow(row + step)
 
-    def _change(self, label: str, change: Callable[[], Changes]) -> None:
+    def _change(self, label: str, change: Callable[[], Changes]) -> bool:
         try:
             self.edited.emit(label, change(), "")
         except ProjectError as error:
             self.refused.emit(error.message)
+            return False
+        return True
 
     def _set_color(self, number: int, color: int) -> None:
         if number == BAND_COLORS:

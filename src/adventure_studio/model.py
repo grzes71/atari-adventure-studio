@@ -488,6 +488,15 @@ class Layout:
             raw = self._raw.get(file.partition("/")[2]) or {}
         return _check(MODELS[file], raw, file)
 
+    def unlisted(self, file: str) -> BaseModel | bytes | None:
+        """What lies where this file would be written, although the project does not have such a file."""
+        if file in self.paths or not (self.root / file).exists():
+            return None
+        try:
+            return read_file(self.root, file, file)
+        except ProjectError:
+            return b"?"  # anything that is not equal to a file of the project
+
 
 def is_old(root: Path) -> bool:
     """A game last saved by version 1.4 or older."""
@@ -594,7 +603,7 @@ def read_files(root: Path) -> Files:
     from .upgrade import upgrade  # it needs this module
 
     layout = Layout(root)
-    return upgrade({file: layout.read(file) for file in layout.files})
+    return upgrade({file: layout.read(file) for file in layout.files}, layout.unlisted)
 
 
 def read_project(root: Path) -> Project:

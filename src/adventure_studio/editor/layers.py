@@ -325,6 +325,9 @@ def move_band(project: Project, room: str, index: int, step: int) -> Changes:
         for item, one in zip(LAYERS[layer].items(project, room), LAYERS[layer].content(project, room)):
             top, bottom = item.rect[1], item.rect[3] + 1
             shift = end - middle if start <= top and bottom <= middle else start - middle if middle <= top and bottom <= end else 0
+            if bottom + shift > SCREEN_ROWS:
+                raise ProjectError(_band_file(room), item.label, f"element „{item.label}” wyszedłby poza ekran; "
+                                   f"najpierw skróć albo usuń pasy, żeby miały razem {SCREEN_ROWS} wierszy")
             result.append(one.model_copy(update={"at": (one.at[0], top + shift)}) if shift else one)
         return result
 

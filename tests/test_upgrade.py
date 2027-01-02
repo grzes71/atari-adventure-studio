@@ -196,3 +196,28 @@ def test_the_old_game_runs(old):
     with Player(build(old), load_project(old)) as player:
         player.wait_idle()
         assert player.emu.peek(abi.SCREEN, 40) != bytes(40)
+
+
+def test_a_band_still_used_by_an_unsaved_room_stays(old):
+    document = Document(old)
+    document.change("moje", {ROOM: document.project.rooms["pokoj"].model_copy(update={"shared_color": 90})})
+    shutil.copyfile(old / "charsets/a.fnt", old / "charsets/b2.fnt")
+    list_files(old)
+    edit_json(old / ROOM, lambda r: r.update(charset_b="b2", map=[], objects=[]))
+    conflicts = document.check_disk().conflicts
+    assert list(conflicts) == [ROOM]
+    document.keep_mine(conflicts)
+    assert document.project.rooms["pokoj"].bands == ["pokoj_tlo"] and document.problems() == []
+    assert document.check_disk().conflicts == {}
+    document.save()
+    assert Document(old).problems() == [] and Document(old).project.rooms["pokoj"].shared_color == 90
+
+
+@pytest.mark.parametrize("content", ["czyjeś", None])
+def test_files_outside_the_project_are_not_replaced(old, content):
+    file = old / "prefabs/pokoj_tlo.json"
+    content = content or (old / "prefabs/klucz.json").read_text(encoding="utf-8")
+    file.write_text(content, encoding="utf-8")
+    assert load_project(old).rooms["pokoj"].bands == ["pokoj_tlo2"]
+    Document(old).save()
+    assert file.read_text(encoding="utf-8") == content and load_project(old).rooms["pokoj"].bands == ["pokoj_tlo2"]

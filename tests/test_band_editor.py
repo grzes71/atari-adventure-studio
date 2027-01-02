@@ -5,7 +5,7 @@ import pytest
 from adventure_studio.builder import build
 from adventure_studio.editor.layers import LAYERS, add_band, empty_band, move_band, usable_prefabs
 from adventure_studio.errors import ProjectError
-from adventure_studio.model import ObjectState, PlacedPrefab, Prefab, RoomObject, load_project
+from adventure_studio.model import ObjectState, PlacedPrefab, Prefab, RoomObject, load_project, read_project
 from test_editor import app, make_window, room  # noqa: F401
 from test_game_view import choose
 
@@ -194,3 +194,22 @@ def test_renaming_and_deleting_a_band(window):
     window.open_element("prefabs", "bor")
     window.delete_action.trigger()
     assert "pokoj" in window.told[-1] and "bor" in window.document.project.prefabs
+
+
+def test_a_band_does_not_push_things_off_the_screen(window, mini):
+    change(window, bands=["droga", "niebo", "las", "droga"], map=[PlacedPrefab(prefab="klucz", at=(3, 8))])
+    window.document.create("prefabs", "wysoki", empty_band(18, "a", [0, 2, 4, 6]))
+    change(window, bands=["droga", "wysoki"])
+    window.room_form.bands.setCurrentRow(1)
+    window.room_form.up.click()
+    assert "skróć" in window.told[-1] and room(window).bands == ["droga", "wysoki"] and room(window).map[0].at == (3, 8)
+    assert window.room_form.current == "wysoki"
+    window.canvas.grab()
+    assert window.save() and read_project(mini).rooms["pokoj"] == room(window)
+
+
+def test_bands_of_a_new_room_do_not_replace_other_files(window, mini):
+    (mini / "prefabs/ogrod_pas2.json").write_text("czyjeś", encoding="utf-8")
+    window.names = ["ogrod"]
+    window.new_room_action.trigger()
+    assert "ogrod_pas2.json" in window.told[-1] and "ogrod" not in window.document.project.rooms

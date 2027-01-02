@@ -13,8 +13,8 @@ from pydantic import BaseModel
 from ..errors import ProjectError
 from ..logic import MAX_SHARED_TEXTS
 from ..model import (
-    FONT, ITEMS, MAX_FLAGS, MAX_ITEMS, MAX_VARS, MODELS, OLD_FILES, PROJECT, TEXTS, Hero, Layout, OldRoom, Project, assemble,
-    file_name,
+    FONT, ITEMS, MAX_FLAGS, MAX_ITEMS, MAX_VARS, MODELS, OLD_FILES, PROJECT, TEXTS, Hero, Layout, OldRoom, Project, Room,
+    assemble, file_name,
 )
 from ..problems import find_problems
 from ..sprite_edit import delete_animation, rename_animation
@@ -72,7 +72,7 @@ class Document:
         layout = Layout(self.root)
         # As on the disk, where rooms may be in the old format, and the same with new rooms: what the editor starts with.
         self._disk: dict[str, Content] = {file: layout.read(file) for file in layout.files}
-        self._base: dict[str, Content] = upgrade(self._disk)
+        self._base: dict[str, Content] = upgrade(self._disk, layout.unlisted)
         self._seen: dict[str, Content] = {}  # the contents of files that other programs changed, not accepted yet
         self._files = dict(self._base)
         self._paths = layout.paths  # where the resources are, also the ones deleted here
@@ -241,7 +241,8 @@ class Document:
                 seen[file] = content
         # Together, because a room in the old format changes prefabs too.
         disk = self._disk | seen
-        base = upgrade({file: content for file, content in disk.items() if content is not None}) if seen else self._base
+        base = upgrade({file: content for file, content in disk.items() if content is not None}, layout.unlisted) \
+            if seen else self._base
         for file in _different(base, self._base):
             content = base.get(file)
             if file in edited and content != self._files.get(file):
@@ -253,7 +254,11 @@ class Document:
             del self.broken[file]  # it was never a part of the project and it is gone
         self._disk |= {file: content for file, content in seen.items() if file not in result.conflicts}
         self._base = self._base | loaded
-        self._load({file: content for file, content in loaded.items() if content != self._files.get(file)})
+        # A band made of an old room was never a file, so nobody deleted it: a room that waits for an answer may use it.
+        used = {file_name("prefabs", band) for file in result.conflicts
+                if isinstance(room := self._files.get(file), Room) for band in room.bands}
+        self._load({file: content for file, content in loaded.items()
+                    if content != self._files.get(file) and not (content is None and file in used and file not in seen)})
         return result
 
     def _load(self, files: dict[str, Content]) -> None:
@@ -332,6 +337,9 @@ class Document:
 
     def create(self, kind: str, name: str, content, files: dict[str, Content] | None = None) -> None:
         """`files` are new ones that it needs."""
+        for file in files or {}:
+            folder, _, other = file.partition("/")
+            self.check_name(folder, other.partition(".")[0])
         self.change(f"dodanie: {KIND_NAMES[kind]} {name}", self.with_new(kind, name, content) | (files or {}))
 
     def set_entry(self, kind: str, name: str, content, merge: str | None = None) -> None:

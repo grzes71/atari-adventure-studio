@@ -6,14 +6,17 @@ when only a part of it has reached the disk: saving may be interrupted.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from .model import BAND_COLORS, SCREEN_COLUMNS, SCREEN_ROWS, Files, OldRoom, Prefab, Room, file_name
 
 HALF = SCREEN_ROWS // 2
 NAME_LENGTH = 40
 
 
-def upgrade(files: Files) -> Files:
-    """The files without old rooms; the given ones do not change."""
+def upgrade(files: Files, unlisted: Callable = lambda file: None) -> Files:
+    """The files without old rooms; the given ones do not change. `unlisted` reads what is in the game's
+    folder under the name of a file that the project does not have: a new band must not replace it."""
     old = sorted(file for file, content in files.items() if isinstance(content, OldRoom))
     if not old:
         return files
@@ -31,7 +34,7 @@ def upgrade(files: Files) -> Files:
             if number is None:
                 empty = Prefab(charset=charset, colors=room.colors[:BAND_COLORS], width=SCREEN_COLUMNS, height=rows,
                                tiles=[[0] * SCREEN_COLUMNS for _ in range(rows)])
-                bands.append(_add(files, f"{name}_{suffix}", empty))
+                bands.append(_add(files, f"{name}_{suffix}", empty, unlisted))
                 continue
             used.add(number)
             own = room.map[number].prefab
@@ -41,7 +44,7 @@ def upgrade(files: Files) -> Files:
                 files[file_name("prefabs", own)] = colored
                 bands.append(own)
             else:
-                bands.append(_add(files, f"{own}_{name}", colored))
+                bands.append(_add(files, f"{own}_{name}", colored, unlisted))
         data = room.model_dump(mode="json", by_alias=True, exclude_unset=True)
         for field in ("colors", "charset_a", "charset_b"):
             del data[field]
@@ -84,10 +87,10 @@ def _ordinary_uses(files: Files) -> set[str]:
     return found
 
 
-def _add(files: Files, name: str, prefab: Prefab) -> str:
+def _add(files: Files, name: str, prefab: Prefab, unlisted: Callable) -> str:
     """Under this name or, when something else has it, with a number."""
     number, free = 1, name[:NAME_LENGTH]
-    while files.get(file_name("prefabs", free), prefab) != prefab:
+    while (files.get(file := file_name("prefabs", free)) or unlisted(file) or prefab) != prefab:
         number += 1
         free = f"{name[:NAME_LENGTH - len(str(number))]}{number}"
     files[file_name("prefabs", free)] = prefab
