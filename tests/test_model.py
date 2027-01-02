@@ -209,7 +209,7 @@ def test_all_problems_are_found(mini):
         room["hotspots"][0]["rules"] = [{"verb": "Użyj", "item": "smok", "do": []}]
 
     edit_json(mini / ROOM, spoil)
-    edit_json(mini / "rooms/sien.json", lambda r: r.update(charset_a="brak"))
+    edit_json(mini / "rooms/sien.json", lambda r: r.update(bands=["brak"]))
     found = [(p.file, p.item) for p in find_problems(read_project(mini))]
     assert found == [(ROOM, "duch"), (ROOM, "smok"), ("rooms/sien.json", "brak")]
     with pytest.raises(ProjectError) as caught:

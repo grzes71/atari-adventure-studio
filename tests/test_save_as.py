@@ -17,7 +17,7 @@ def content(root):
 
 
 def recolor(document):
-    document.change("kolory", {ROOM: document.project.rooms["pokoj"].model_copy(update={"colors": [2, 4, 6, 8, 10]})})
+    document.change("kolory", {ROOM: document.project.rooms["pokoj"].model_copy(update={"shared_color": 10})})
 
 
 def test_the_copy_has_everything_and_the_old_folder_stays(moved, tmp_path):  # noqa: F811
@@ -30,7 +30,7 @@ def test_the_copy_has_everything_and_the_old_folder_stays(moved, tmp_path):  # n
     assert content(moved) == before
     assert files(target) == [file for file in files(moved) if file != "notatki.txt"] and not (target / "build").exists()
     assert read_yaml(target / PROJECT)["resources"] == read_yaml(moved / PROJECT)["resources"]
-    assert load_project(target).rooms["pokoj"].colors == [2, 4, 6, 8, 10] and build(target)
+    assert load_project(target).rooms["pokoj"].shared_color == 10 and build(target)
     assert document.root == target and document.project.root == target and document.changed_files() == set()
     assert not document.check_disk().conflicts and document.changed_files() == set()
 

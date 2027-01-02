@@ -216,12 +216,12 @@ def _static_warnings(project: Project, cut_off: set[str] | None = None) -> list[
     for name, room in project.rooms.items():
         file = f"rooms/{name}.json"
         if _uses_cursor_color(project, name):
-            found.append(ProjectError(file, "colors", "tło lub obiekt używa koloru 4, który jest też kolorem kursora"))
+            found.append(ProjectError(file, "shared_color", "tło lub obiekt używa koloru 4, który jest też kolorem kursora"))
         cursor = shared_color(room) & 0xFE  # the lowest bit of a colour does not count
         if any(cursor == band.colors[0] & 0xFE for band in room_bands(project, name)):
-            found.append(ProjectError(file, "colors", "kolor 4 jest taki sam jak tło, więc kursora nie widać"))
+            found.append(ProjectError(file, "shared_color", "kolor 4 jest taki sam jak tło, więc kursora nie widać"))
         if cursor == panel.back & 0xFE:
-            found.append(ProjectError(file, "colors", "kolor 4 jest taki sam jak tło panelu, więc nie widać na nim kursora"))
+            found.append(ProjectError(file, "shared_color", "kolor 4 jest taki sam jak tło panelu, więc nie widać na nim kursora"))
         if name in cut_off if cut_off is not None else len(set(areas_apart(room.walk))) > 1:
             found.append(ProjectError(file, "walk", "strefy ruchu nie łączą się ze sobą; bohater może nie dojść do celu"))
         for spot in room.hotspots:

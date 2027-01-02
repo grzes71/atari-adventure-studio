@@ -6,7 +6,7 @@ Works like draw_wieza.py. Colour 4 is not used, because it is also the colour of
 import shutil
 
 import draw_wieza
-from draw_wieza import HEIGHT, WIDTH, box, bricks, floor, planks, room, rows, sprite
+from draw_wieza import HEIGHT, WIDTH, box, bricks, floor, halves_in, planks, room, rows, sprite
 
 from adventure_studio.assets import screen_code
 
@@ -108,8 +108,8 @@ def draw_road(d):
         box(d, x, y, width, 8, 1)
         box(d, x + 4, y + 6, width - 12, 1, 0)
     box(d, 0, FLOOR, WIDTH, 32, 1)
-    for number, y in enumerate(range(96, HEIGHT, 4)):
-        box(d, 124 - number * 8, y, 12 + number * 3, 4, 2)
+    for number, y in enumerate(range(96, HEIGHT, 4)):  # colour 3 in the forest is colour 2 in the grass
+        box(d, 124 - number * 8, y, 12 + number * 3, 4, 3 if y < FLOOR else 2)
     for x, y in ((6, 118), (20, 134), (33, 125), (52, 118), (12, 126), (142, 122), (150, 134), (136, 138)):
         box(d, x, y, 1, 3, 0)
         box(d, x + 2, y + 1, 1, 2, 0)
@@ -773,21 +773,22 @@ if __name__ == "__main__":
     for folder in ("charsets", "prefabs", "sprites"):
         shutil.rmtree(GAME / folder, ignore_errors=True)
     title_screen()
-    room("droga", draw_road, {"list": (17, 7, 3, 2, draw_letter)})
-    room("most", draw_bridge, both("krata", "krata_otwarta", (23, 5, 10, 9), draw_portcullis))
-    room("dziedziniec", draw_yard, {})
-    room("stajnia", draw_stable, {"hak": (25, 4, 2, 2, draw_hook)})
-    room("kuchnia", draw_kitchen, both("drzwi", "drzwi_otwarte", (33, 8, 6, 6), draw_wooden_door))
-    room("spizarnia", draw_pantry, {"ser": (18, 5, 4, 2, draw_cheese), "swieca": (32, 5, 2, 2, draw_candle)})
-    room("sala", draw_hall, both("loch", "loch_otwarty", (34, 8, 5, 6), draw_iron_door))
-    room("biblioteka", draw_library, both("regal", "regal_otwarty", (30, 8, 8, 6), draw_bookcase))
-    room("pracownia", draw_workshop, {})
-    room("sypialnia", draw_bedroom, both("szafa", "szafa_odsunieta", (31, 6, 7, 8), draw_wardrobe))
-    room("kaplica", draw_chapel, {})
-    room("lochy", draw_dungeon, both("wrota", "wrota_otwarte", (19, 8, 8, 6), draw_treasury_door))
-    room("cela", draw_cell, {})
-    room("skarbiec", draw_treasury, {"korona": (22, 7, 4, 2, draw_crown)})
-    room("wieza", draw_tower, {})
+    room("droga", draw_road, {"list": (17, 7, 3, 2, draw_letter)},  # three bands, so that the path can be brown
+         ("niebo", 7, [144, 180, 6, 26]), ("las", 7, [146, 178, 6, 24]), ("trawa", 4, [0, 196, 24, 26]))
+    room("most", draw_bridge, both("krata", "krata_otwarta", (23, 5, 10, 9), draw_portcullis), *halves_in([144, 132, 6, 22]))
+    room("dziedziniec", draw_yard, {}, *halves_in([144, 4, 10, 38]))
+    room("stajnia", draw_stable, {"hak": (25, 4, 2, 2, draw_hook)}, *halves_in([0, 34, 38, 26]))
+    room("kuchnia", draw_kitchen, both("drzwi", "drzwi_otwarte", (33, 8, 6, 6), draw_wooden_door), *halves_in([0, 20, 4, 40]))
+    room("spizarnia", draw_pantry, {"ser": (18, 5, 4, 2, draw_cheese), "swieca": (32, 5, 2, 2, draw_candle)}, *halves_in([0, 4, 36, 26]))
+    room("sala", draw_hall, both("loch", "loch_otwarty", (34, 8, 5, 6), draw_iron_door), *halves_in([0, 4, 20, 54]))
+    room("biblioteka", draw_library, both("regal", "regal_otwarty", (30, 8, 8, 6), draw_bookcase), *halves_in([0, 18, 22, 56]))
+    room("pracownia", draw_workshop, {}, *halves_in([0, 4, 36, 202]))
+    room("sypialnia", draw_bedroom, both("szafa", "szafa_odsunieta", (31, 6, 7, 8), draw_wardrobe), *halves_in([0, 84, 20, 90]))
+    room("kaplica", draw_chapel, {}, *halves_in([0, 4, 8, 150]))
+    room("lochy", draw_dungeon, both("wrota", "wrota_otwarte", (19, 8, 8, 6), draw_treasury_door), *halves_in([0, 2, 6, 24]))
+    room("cela", draw_cell, {}, *halves_in([0, 146, 4, 152]))
+    room("skarbiec", draw_treasury, {"korona": (22, 7, 4, 2, draw_crown)}, *halves_in([0, 4, 36, 28]))
+    room("wieza", draw_tower, {}, *halves_in([144, 178, 6, 26]))
     sprite("straznik", [rows(GUARD), rows(GUARD, breathe)], 0x3A, 0x46, 50)
     sprite("kucharka", [rows(COOK), rows(COOK, breathe)], 0x3A, 0x0C, 40)
     sprite("alchemik", [rows(ALCHEMIST), rows(ALCHEMIST, breathe)], 0x3A, 0x56, 45)

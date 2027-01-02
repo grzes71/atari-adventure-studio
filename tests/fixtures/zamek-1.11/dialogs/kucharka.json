@@ -1,0 +1,22 @@
+{
+  "room": "kuchnia",
+  "start": "witaj",
+  "nodes": {
+    "witaj": {
+      "text": "Nie właź do garów! Czego?",
+      "options": [
+        {"text": "Szukam czegoś do jedzenia.", "if": [{"not_flag": "ma_klucz"}], "next": "jedzenie"},
+        {"text": "Co słychać w zamku?", "next": "plotki"},
+        {"text": "Już idę."}
+      ]
+    },
+    "jedzenie": {
+      "text": "Weź sobie ze spiżarni. Tu masz kluczyk.",
+      "options": [{"text": "Dziękuję!", "do": [{"take": "klucz"}, {"set_flag": "ma_klucz"}, {"sound": "klucz"}]}]
+    },
+    "plotki": {
+      "text": "Koza w stajni je wszystko, a najchętniej ser.",
+      "options": [{"text": "Zapamiętam.", "next": "witaj"}]
+    }
+  }
+}

@@ -1,19 +1,17 @@
 {
-  "colors": [0, 34, 38, 8, 28],
-  "charset_a": "karczma_gora",
-  "charset_b": "karczma_dol",
-  "map": [
-    {"prefab": "karczma_tlo_gora", "at": [0, 0]},
-    {"prefab": "karczma_tlo_dol", "at": [0, 9]}
-  ],
-  "objects": [
-    {"id": "lina", "at": [21, 5], "states": [{"if": [{"item_here": "lina"}], "prefab": "lina"}]}
-  ],
+  "bands": ["karczma_tlo_gora", "karczma_tlo_dol"],
+  "shared_color": 28,
+  "map": [],
+  "objects": [{"id": "lina", "at": [21, 5], "states": [{"if": [{"item_here": "lina"}], "prefab": "lina"}]}],
   "npcs": [{"actor": 1, "sprite": "karczmarz", "anim": "stoi", "at": [32, 8]}],
   "walk": [[2, 14, 37, 17]],
   "hotspots": [
     {
-      "id": "lina", "name": "Lina", "rect": [21, 5, 23, 8], "stand": [22, 14], "facing": "right",
+      "id": "lina",
+      "name": "Lina",
+      "rect": [21, 5, 23, 8],
+      "stand": [22, 14],
+      "facing": "right",
       "if": [{"item_here": "lina"}],
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Zwój liny na haku."}]},
@@ -21,7 +19,11 @@
       ]
     },
     {
-      "id": "karczmarz", "name": "Karczmarz", "rect": [30, 6, 34, 8], "stand": [30, 14], "facing": "right",
+      "id": "karczmarz",
+      "name": "Karczmarz",
+      "rect": [30, 6, 34, 8],
+      "stand": [30, 14],
+      "facing": "right",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Karczmarz wyciera ladę i ziewa."}]},
         {"verb": "Daj", "item": "lina", "do": [{"say": "Lepiej, żeby jej nie zauważył."}]},
@@ -29,18 +31,30 @@
       ]
     },
     {
-      "id": "beczka", "name": "Beczka", "rect": [21, 11, 24, 13], "stand": [20, 14], "facing": "right",
+      "id": "beczka",
+      "name": "Beczka",
+      "rect": [21, 11, 24, 13],
+      "stand": [20, 14],
+      "facing": "right",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Pachnie kapustą."}]},
         {"verb": "Popchnij", "do": [{"say": "Pełna. Ani drgnie."}]}
       ]
     },
     {
-      "id": "okno", "name": "Okno", "rect": [12, 3, 17, 6], "stand": [14, 14], "facing": "right",
+      "id": "okno",
+      "name": "Okno",
+      "rect": [12, 3, 17, 6],
+      "stand": [14, 14],
+      "facing": "right",
       "rules": [{"verb": "Patrz", "do": [{"say": "Noc. Na wieży ciemno, choć latarnia powinna świecić."}]}]
     },
     {
-      "id": "drzwi", "name": "Drzwi", "rect": [2, 6, 7, 13], "stand": [5, 14], "facing": "left",
+      "id": "drzwi",
+      "name": "Drzwi",
+      "rect": [2, 6, 7, 13],
+      "stand": [5, 14],
+      "facing": "left",
       "rules": [
         {"verb": "Patrz", "do": [{"say": "Drzwi na podwórze."}]},
         {"verb": "Idź", "do": [{"goto_room": {"room": "podworze", "at": [5, 14]}}]}

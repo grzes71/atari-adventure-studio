@@ -1,8 +1,7 @@
 {
-  "colors": [0, 34, 38, 26, 28],
-  "charset_a": "stajnia_gora",
-  "charset_b": "stajnia_dol",
-  "map": [{"prefab": "stajnia_tlo_gora", "at": [0, 0]}, {"prefab": "stajnia_tlo_dol", "at": [0, 9]}],
+  "bands": ["stajnia_tlo_gora", "stajnia_tlo_dol"],
+  "shared_color": 28,
+  "map": [],
   "objects": [
     {
       "id": "hak",

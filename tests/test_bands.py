@@ -1,17 +1,20 @@
 """The bands of a room's picture: their list, the memory and the clean borders between them."""
 
 import json
-import re
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from adventure_studio import abi, bands, builder, paths
+from adventure_studio import abi
+from adventure_studio.assets import render_map
 from adventure_studio.bands import Band, room_bands, room_charsets, shared_color
 from adventure_studio.builder import build
 from adventure_studio.emulator import SCREEN_WIDTH, Emulator
-from adventure_studio.model import load_project
+from adventure_studio.errors import ProjectError
+from adventure_studio.model import load_project, read_project
+from adventure_studio.picture import room_picture
+from adventure_studio.problems import find_problems
 from conftest import ROOM, edit_json, list_files
 
 SDMCTL = 0x22F  # 0 while a room is loaded
@@ -20,14 +23,50 @@ COLORS = (2, 18, 54, 90), (4, 116, 200, 26), (6, 150, 72, 220), (0, 40, 170, 104
 PATTERNS = 0x1B, 0x6C, 0xB1, 0xC6  # every character has all four pixels
 
 
-def test_old_rooms_are_two_bands(mini):
-    shutil.copyfile(mini / "charsets/a.fnt", mini / "charsets/b.fnt")
+def add_band(mini, name, charset, colors, height):
+    shutil.copyfile(mini / "charsets/a.fnt", mini / f"charsets/{charset}.fnt")
+    (mini / f"prefabs/{name}.json").write_text(json.dumps(
+        {"charset": charset, "colors": colors, "width": 40, "height": height, "tiles": [[height] * 40] * height}))
+
+
+def test_bands_come_from_prefabs(mini):
+    add_band(mini, "niebo", "b", [1, 2, 3, 4], 5)
+    add_band(mini, "ziemia", "c", [6, 7, 8, 9], 13)
     list_files(mini)
-    edit_json(mini / ROOM, lambda r: r.update(charset_a="a", charset_b="b", colors=[1, 2, 3, 4, 5], map=[], objects=[]))
+    edit_json(mini / ROOM, lambda r: r.update(bands=["niebo", "ziemia"], shared_color=5, map=[], objects=[]))
     project = load_project(mini)
     found = room_bands(project, "pokoj")
-    assert found == [Band(0, 9, "a", (1, 2, 3, 4)), Band(9, 9, "b", (1, 2, 3, 4))]
-    assert room_charsets(found) == ["a", "b"] and shared_color(project.rooms["pokoj"]) == 5
+    assert found == [Band(0, 5, "b", (1, 2, 3, 4)), Band(5, 13, "c", (6, 7, 8, 9))]
+    assert room_charsets(found) == ["b", "c"] and shared_color(project.rooms["pokoj"]) == 5
+    assert render_map("pokoj", project) == bytes([5] * 200 + [13] * 520)
+
+
+def test_bands_with_mistakes_are_still_drawn(mini):
+    add_band(mini, "niebo", "b", [1, 2, 3, 4], 12)
+    list_files(mini)
+    for names, ends, problem in ((["niebo"], [12], "pasy mają razem 12 wierszy, a potrzeba 18"),
+                                 (["niebo", "niebo"], [12, 18], "pasy mają razem 24 wierszy, a potrzeba 18"),
+                                 (["brak", "niebo"], [12], "nieznana nazwa: pas"),
+                                 (["niebo", "klucz"], None, "prefab nie ma kolorów, więc nie może być pasem")):
+        edit_json(mini / ROOM, lambda r: r.update(bands=names, map=[], objects=[]))
+        project = read_project(mini)
+        assert ends is None or [band.end for band in room_bands(project, "pokoj")] == ends
+        assert len(room_picture(project, "pokoj", {})) == 160 * 144 and len(render_map("pokoj", project)) == 720
+        assert problem in [one.message for one in find_problems(project)]
+
+
+def test_a_band_cannot_lie_on_another(mini):
+    edit_json(mini / ROOM, lambda r: r["map"].append({"prefab": "tlo_sien", "at": [0, 0]}))
+    problem, = find_problems(read_project(mini))
+    assert (problem.item, problem.message) == ("tlo_sien", "ten prefab ma własne kolory, więc może być tylko pasem")
+
+
+@pytest.mark.parametrize("change", [{"colors": [1, 2, 3]}, {"colors": [1, 2, 3, 4, 5]}, {"height": 1, "tiles": [[0] * 40]},
+                                    {"width": 39, "tiles": [[0] * 39] * 18}])
+def test_wrong_bands(mini, change):
+    edit_json(mini / "prefabs/tlo_sien.json", lambda p: p.update(change))
+    with pytest.raises(ProjectError):
+        load_project(mini)
 
 
 def test_memory_of_charsets():

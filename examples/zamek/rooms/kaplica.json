@@ -1,8 +1,7 @@
 {
-  "colors": [0, 4, 8, 150, 28],
-  "charset_a": "kaplica_gora",
-  "charset_b": "kaplica_dol",
-  "map": [{"prefab": "kaplica_tlo_gora", "at": [0, 0]}, {"prefab": "kaplica_tlo_dol", "at": [0, 9]}],
+  "bands": ["kaplica_tlo_gora", "kaplica_tlo_dol"],
+  "shared_color": 28,
+  "map": [],
   "walk": [[2, 14, 37, 17]],
   "hotspots": [
     {

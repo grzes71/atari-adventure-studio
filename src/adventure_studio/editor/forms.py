@@ -9,11 +9,12 @@ from PySide6.QtWidgets import (
     QFormLayout, QGridLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget,
 )
 
+from ..bands import room_bands
 from ..errors import ProjectError
-from ..model import MAX_STATES, ObjectState, Project, Room
+from ..model import BAND_COLORS, MAX_BANDS, MAX_STATES, SCREEN_ROWS, ObjectState, Project, Room
 from .images import prefab_icon
-from .layers import LAYERS, Changes, usable_prefabs
-from .widgets import BAD_FIELD, Ask, Choice, ColorButton, ConditionList, NewName, describe, line_length
+from .layers import LAYERS, Changes, add_band, move_band, remove_band, usable_prefabs
+from .widgets import BAD_FIELD, Ask, Choice, ColorButton, ConditionList, NewName, describe, follow, line_length
 
 HIDDEN = "(ukryty)"
 FACING = {"left": "w lewo", "right": "w prawo", "up": "w górę (tyłem do gracza)", "down": "w dół (przodem do gracza)"}
@@ -34,16 +35,18 @@ class PrefabList(QListWidget):
         self._shown = None
 
     def show_prefabs(self, project: Project, room: str) -> None:
-        colors, names = project.rooms[room].colors, usable_prefabs(project, room)
-        shown = [(name, project.prefabs[name], project.charsets.get(project.prefabs[name].charset), colors)
-                 for name in names]
+        names, colors = usable_prefabs(project, room), {}
+        for band in reversed(room_bands(project, room)):  # the highest one with the charset has the last word
+            colors[band.charset] = [*band.colors, project.rooms[room].shared_color]
+        shown = [(name, prefab, project.charsets.get(prefab.charset), colors[prefab.charset])
+                 for name, prefab in ((name, project.prefabs[name]) for name in names)]
         if shown == self._shown:
             return
         self._shown = shown
         current = self.current
         self.clear()
-        for name in names:
-            self.addItem(QListWidgetItem(prefab_icon(project, name, colors), name))
+        for name, _, _, used in shown:
+            self.addItem(QListWidgetItem(prefab_icon(project, name, used), name))
         if names:
             self.setCurrentRow(names.index(current) if current in names else 0)
 
@@ -432,41 +435,122 @@ class ActorForm(LayerForm):
 
 
 class RoomForm(QWidget):
-    """Colours and charsets of the room."""
+    """The bands of the room, from the top, and their colours."""
 
     edited = Signal(str, object, str)
+    refused = Signal(str)
+    opened = Signal(str)  # a band to paint
 
     def __init__(self):
         super().__init__()
+        self.project: Project | None = None
         self.room, self.content = "", None
-        layout = QFormLayout(self)
+        self.bands = QListWidget()
+        self.bands.setMaximumHeight(100)
+        self.bands.currentRowChanged.connect(self._show_band)
+        self.size_label = QLabel(wordWrap=True)
+        self.add_name = Choice()
+        self.add = self._button("Dodaj pas", self._add)
+        self.up = self._button("Wyżej", lambda: self._move(-1))
+        self.down = self._button("Niżej", lambda: self._move(1))
+        self.open = self._button("Edytuj", lambda: self.opened.emit(self.current))
+        self.remove = self._button("Usuń", self._remove)
+        buttons = QGridLayout()
+        for number, button in enumerate((self.up, self.down, self.open, self.remove)):
+            buttons.addWidget(button, number // 2, number % 2)
+        buttons.addWidget(self.add_name, 2, 0)
+        buttons.addWidget(self.add, 2, 1)
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("Pasy od góry"))
+        layout.addWidget(self.bands)
+        layout.addWidget(self.size_label)
+        layout.addLayout(buttons)
+        fields = QFormLayout()
         self.colors = []
-        for number, text in enumerate(("Tło", "Kolor 1", "Kolor 2", "Kolor 3", "Kolor 4 i kursor")):
+        for number, text in enumerate(("Tło pasa", "Kolor 1", "Kolor 2", "Kolor 3", "Kolor 4 i kursor")):
             button = ColorButton()
             button.chosen.connect(lambda color, number=number: self._set_color(number, color))
             self.colors.append(button)
-            layout.addRow(text, button)
-        self.charset_a, self.charset_b = Choice(), Choice()
-        self.charset_a.chosen.connect(lambda name: self._set("zmiana zestawu znaków", charset_a=name))
-        self.charset_b.chosen.connect(lambda name: self._set("zmiana zestawu znaków", charset_b=name))
-        layout.addRow("Znaki, góra", self.charset_a)
-        layout.addRow("Znaki, dół", self.charset_b)
+            fields.addRow(text, button)
+        layout.addLayout(fields)
+        self.shared_label = QLabel(wordWrap=True)
+        layout.addWidget(self.shared_label)
+        layout.addStretch()
+
+    @staticmethod
+    def _button(text: str, slot) -> QPushButton:
+        button = QPushButton(text)
+        button.clicked.connect(lambda: slot())
+        return button
+
+    @property
+    def current(self) -> str | None:
+        row = self.bands.currentRow()
+        return self.content.bands[row] if self.content and 0 <= row < len(self.content.bands) else None
 
     def load(self, project: Project, room: str) -> None:
-        self.room, self.content = room, project.rooms[room]
-        for button, color in zip(self.colors, self.content.colors):
+        old = follow(self.content.bands, project.rooms[room].bands, self.bands.currentRow()) \
+            if room == self.room and self.content else None
+        self.project, self.room, self.content = project, room, project.rooms[room]
+        names = self.content.bands
+        with QSignalBlocker(self.bands):
+            self.bands.clear()
+            for name in names:
+                band = project.prefabs.get(name)
+                self.bands.addItem(f"{name} — wiersze: {band.height}, {band.charset}" if band else f"{name} (brak)")
+            self.bands.setCurrentRow(min(old or 0, len(names) - 1))
+        rows = sum(project.prefabs[name].height for name in names if name in project.prefabs)
+        self.size_label.setText(f"Razem {rows} z {SCREEN_ROWS} wierszy")
+        self.size_label.setStyleSheet("" if rows == SCREEN_ROWS else BAD_FIELD)
+        known = [name for name, prefab in project.prefabs.items() if prefab.colors is not None]
+        self.add.setEnabled(bool(known) and len(names) < MAX_BANDS)
+        self.add_name.setEnabled(bool(known))
+        if known:
+            chosen = self.add_name.currentText()
+            self.add_name.show_names(known, chosen if chosen in known else known[0])
+        self._show_band()
+
+    def _show_band(self) -> None:
+        row, count = self.bands.currentRow(), len(self.content.bands)
+        band = self.project.prefabs.get(self.current)
+        colored = band is not None and band.colors is not None
+        for button, color in zip(self.colors, [*(band.colors if colored else [0] * BAND_COLORS), self.content.shared_color]):
             button.show_color(color)
-        self.charset_a.show_names(list(project.charsets), self.content.charset_a)
-        self.charset_b.show_names(list(project.charsets), self.content.charset_b)
+        for button in self.colors[:BAND_COLORS]:
+            button.setEnabled(colored)
+        self.up.setEnabled(row > 0)
+        self.down.setEnabled(row < count - 1)
+        self.remove.setEnabled(count > 1)
+        self.open.setEnabled(band is not None)
+        others = [name for name, one in self.project.rooms.items() if name != self.room and self.current in one.bands]
+        self.shared_label.setText(f"Ten pas jest też w: {', '.join(others)}. Zmiana kolorów zmieni go i tam." if others else "")
+
+    def _add(self) -> None:
+        self._change("dodanie pasa", lambda: add_band(self.project, self.room, self.add_name.currentText(),
+                                                      self.bands.currentRow() + 1))
+
+    def _remove(self) -> None:
+        self._change("usunięcie pasa", lambda: remove_band(self.project, self.room, self.bands.currentRow()))
+
+    def _move(self, step: int) -> None:
+        row = self.bands.currentRow()
+        self._change("przesunięcie pasa", lambda: move_band(self.project, self.room, row, step))
+        self.bands.setCurrentRow(row + step)
+
+    def _change(self, label: str, change: Callable[[], Changes]) -> None:
+        try:
+            self.edited.emit(label, change(), "")
+        except ProjectError as error:
+            self.refused.emit(error.message)
 
     def _set_color(self, number: int, color: int) -> None:
-        colors = list(self.content.colors)
-        colors[number] = color
-        self._set("zmiana koloru", colors=colors)
-
-    def _set(self, label: str, **fields) -> None:
-        room: Room = self.content.model_copy(update=fields)
-        self.edited.emit(label, {f"rooms/{self.room}.json": room}, "")
+        if number == BAND_COLORS:
+            room: Room = self.content.model_copy(update={"shared_color": color})
+            self.edited.emit("zmiana koloru", {f"rooms/{self.room}.json": room}, "")
+            return
+        band = self.project.prefabs[self.current]
+        colors = [color if n == number else old for n, old in enumerate(band.colors)]
+        self.edited.emit("zmiana koloru pasa", {f"prefabs/{self.current}.json": band.model_copy(update={"colors": colors})}, "")
 
 
 FORMS = (MapForm, ObjectForm, HotspotForm, WalkForm, ActorForm)

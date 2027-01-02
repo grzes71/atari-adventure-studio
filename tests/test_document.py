@@ -19,13 +19,12 @@ def document(mini):
 
 
 def recolor(document, color, room="pokoj", **options):
-    colors = [color, *document.project.rooms[room].colors[1:]]
-    changed = document.project.rooms[room].model_copy(update={"colors": colors})
+    changed = document.project.rooms[room].model_copy(update={"shared_color": color})
     document.change(f"kolor {color}", {f"rooms/{room}.json": changed}, **options)
 
 
 def color(document, room="pokoj"):
-    return document.project.rooms[room].colors[0]
+    return document.project.rooms[room].shared_color
 
 
 def on_disk(mini, file=ROOM):
@@ -40,7 +39,7 @@ def test_undo_and_redo(document):
     document.undo()
     document.undo()
     document.undo()  # nothing left
-    assert (color(document), color(document, "sien")) == (0, 0)
+    assert (color(document), color(document, "sien")) == (14, 14)
     assert document.changed_files() == set() and document.label_undo is None
     document.redo()
     document.redo()
@@ -57,7 +56,7 @@ def test_a_new_change_forgets_the_undone_ones(document):
 def test_undo_after_save_marks_the_file_changed(document, mini):
     recolor(document, 2)
     document.save()
-    assert document.changed_files() == set() and on_disk(mini)["colors"][0] == 2
+    assert document.changed_files() == set() and on_disk(mini)["shared_color"] == 2
     document.undo()
     assert document.changed_files() == {ROOM}
 
@@ -75,7 +74,7 @@ def test_changes_with_the_same_merge_key_are_one_undo_step(document):
 
 
 def test_a_change_to_the_same_content_is_not_a_step(document):
-    recolor(document, 0)
+    recolor(document, 14)
     assert document.label_undo is None
 
 
@@ -143,7 +142,7 @@ def test_bad_names_are_rejected(document, name):
 
 def test_disk_change_without_edits_is_loaded(document, mini):
     recolor(document, 2, "sien")
-    edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 6))
+    edit_json(mini / ROOM, lambda r: r.update(shared_color=6))
     (mini / "charsets/b.fnt").write_bytes(bytes(1024))
     list_files(mini)
     change = document.check_disk()
@@ -156,15 +155,15 @@ def test_disk_change_without_edits_is_loaded(document, mini):
 
 def test_disk_change_with_edits_is_a_conflict(document, mini):
     recolor(document, 2)
-    edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 6))
+    edit_json(mini / ROOM, lambda r: r.update(shared_color=6))
     conflicts = document.check_disk().conflicts
     assert list(conflicts) == [ROOM] and color(document) == 2
     document.keep_mine(conflicts)
     assert not document.check_disk().conflicts and document.changed_files() == {ROOM}
     document.save()
-    assert on_disk(mini)["colors"][0] == 2
+    assert on_disk(mini)["shared_color"] == 2
     recolor(document, 4)
-    edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 8))
+    edit_json(mini / ROOM, lambda r: r.update(shared_color=8))
     document.take_disk_version(document.check_disk().conflicts)
     assert color(document) == 8 and document.changed_files() == set()
 
@@ -173,28 +172,28 @@ def test_a_broken_file_on_disk_keeps_the_old_version(document, mini):
     good = (mini / ROOM).read_text(encoding="utf-8")
     (mini / ROOM).write_text("{", encoding="utf-8")
     document.check_disk()
-    assert color(document) == 0 and document.changed_files() == {ROOM}  # the good version is only here
+    assert color(document) == 14 and document.changed_files() == {ROOM}  # the good version is only here
     assert [problem.file for problem in document.problems()] == [ROOM]
-    (mini / ROOM).write_text(good.replace("42", "44"), encoding="utf-8")
+    (mini / ROOM).write_text(json.dumps(json.loads(good) | {"shared_color": 44}), encoding="utf-8")
     assert not document.check_disk().conflicts
-    assert document.project.rooms["pokoj"].colors[3] == 44 and document.changed_files() == set()
+    assert document.project.rooms["pokoj"].shared_color == 44 and document.changed_files() == set()
     (mini / ROOM).write_text("{", encoding="utf-8")
     document.check_disk()
     document.save()
-    assert document.problems() == [] and on_disk(mini)["colors"][3] == 44 and document.changed_files() == set()
+    assert document.problems() == [] and on_disk(mini)["shared_color"] == 44 and document.changed_files() == set()
 
 
 def test_undo_does_not_bring_back_a_version_older_than_the_disk(document, mini):
     recolor(document, 2)
     document.save()
     recolor(document, 4, "sien")
-    edit_json(mini / ROOM, lambda r: r["colors"].__setitem__(0, 8))
+    edit_json(mini / ROOM, lambda r: r.update(shared_color=8))
     document.check_disk()
     for _ in range(5):
         document.undo()
-    assert (color(document), color(document, "sien")) == (8, 0)
+    assert (color(document), color(document, "sien")) == (8, 14)
     document.save()
-    assert on_disk(mini)["colors"][0] == 8
+    assert on_disk(mini)["shared_color"] == 8
 
 
 def test_a_file_deleted_by_another_program_can_be_brought_back(document, mini):
@@ -229,7 +228,7 @@ def test_failed_save_keeps_files_marked_as_changed(document, mini, monkeypatch):
         document.save()
     assert caught.value.file == SIEN and "Brak miejsca" in caught.value.message
     assert document.changed_files() == {SIEN}
-    assert on_disk(mini, SIEN)["colors"][0] == 0
+    assert on_disk(mini, SIEN)["shared_color"] == 14
 
 
 def test_a_project_with_problems_opens(mini):

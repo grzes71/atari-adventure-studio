@@ -94,9 +94,9 @@ def moved(mini):
 def test_resources_can_be_anywhere_in_the_folder(moved, tmp_path):
     assert build(moved).xex.read_bytes() == build(shutil.copytree(FIXTURES / "mini", tmp_path / "zwykla")).xex.read_bytes()
     document = Document(moved)
-    document.change("kolory", {ROOM: document.project.rooms["pokoj"].model_copy(update={"colors": [2, 4, 6, 8, 10]})})
+    document.change("kolory", {ROOM: document.project.rooms["pokoj"].model_copy(update={"shared_color": 2})})
     document.save()
-    assert not (moved / ROOM).exists() and load_project(moved).rooms["pokoj"].colors[0] == 2
+    assert not (moved / ROOM).exists() and load_project(moved).rooms["pokoj"].shared_color == 2
     listed = read_yaml(moved / PROJECT)["resources"]
     assert listed["rooms"]["pokoj"] == "parter.json" and listed["charsets"]["a"] == "grafika/znaki/Mój zestaw.fnt"
     document.rename("rooms", "pokoj", "parter")

@@ -18,8 +18,12 @@ from PySide6.QtWidgets import (
 )
 
 from ..analysis import Analysis, summary, warnings
+from ..bands import band_at, room_bands
 from ..errors import ProjectError
-from ..model import FOLDERS, FONT, ITEMS, PROJECT, TEXTS, TITLE_MUSIC, TITLE_SCREEN, Prefab, Project, Room, file_name, parse_file
+from ..model import (
+    BAND_COLORS, FOLDERS, FONT, ITEMS, MIN_BAND_ROWS, PROJECT, SCREEN_ROWS, TEXTS, TITLE_MUSIC, TITLE_SCREEN, Prefab,
+    Project, Room, file_name, parse_file,
+)
 from ..paths import PAGE, version
 from ..preview.session import Session
 from ..preview.watcher import Watcher
@@ -34,7 +38,7 @@ from .document import Document, is_free
 from .game_view import TITLE_PAGE, GameView
 from .games import remember_game
 from .forms import FORMS, MapForm, ObjectForm, RoomForm
-from .layers import LAYERS, NEW_COLORS, cut_prefab, unique
+from .layers import LAYERS, NEW_COLORS, cut_prefab, empty_band, new_bands, unique
 from .memory import Built, count_memory, export_game
 from .prefab_editor import CharsetView, PrefabView
 from .rules_view import RulesView, places_of
@@ -84,6 +88,7 @@ class EditorWindow(QMainWindow):
             lambda title, name: self.ask_name(title, name),
             lambda title, pattern: self.ask_file(title, pattern))
         self.prefab_view.edited.connect(self.apply)
+        self.prefab_view.refused.connect(self.tell)
         self.prefab_view.hovered.connect(lambda x, y: self.place_label.setText(f"kolumna {x}, wiersz {y}"))
         self.sprite_view.act.connect(lambda change: self.attempt(change, self.document))
         self.sprite_view.refused.connect(self.tell)
@@ -164,7 +169,9 @@ class EditorWindow(QMainWindow):
         self.item_dock = self._dock("Element", self.form_stack, Qt.RightDockWidgetArea)
         self.room_form = RoomForm()
         self.room_form.edited.connect(self.apply)
-        self.room_dock = self._dock("Kolory i znaki", self.room_form, Qt.RightDockWidgetArea)
+        self.room_form.refused.connect(self.tell)
+        self.room_form.opened.connect(lambda name: self.open_element("prefabs", name))
+        self.room_dock = self._dock("Pasy i kolory", self.room_form, Qt.RightDockWidgetArea)
         self.tabifyDockWidget(self.item_dock, self.room_dock)
         self.item_dock.raise_()
 
@@ -195,11 +202,12 @@ class EditorWindow(QMainWindow):
         self.new_dialog_action = self._action("Nowy dialog…", self.new_dialog)
         self.new_sound_action = self._action("Nowy dźwięk…", self.new_sound)
         self.new_prefab_action = self._action("Nowy prefab…", self.new_prefab)
+        self.new_band_action = self._action("Nowy pas…", self.new_band)
         self.new_sprite_action = self._action("Nowy sprite…", self.new_sprite)
         self.add_charset_action = self._action("Dodaj zestaw znaków…", lambda: self.add_files("charsets"))
         self.add_sprites_action = self._action("Dodaj sprite'y z pliku…", lambda: self.add_files("sprites"))
         new = [self.new_room_action, self.new_dialog_action, self.new_sound_action, self.new_prefab_action,
-               self.new_sprite_action, self.add_charset_action, self.add_sprites_action]
+               self.new_band_action, self.new_sprite_action, self.add_charset_action, self.add_sprites_action]
         self.duplicate_action = self._action("Duplikuj…", self.duplicate)
         self.rename_action = self._action("Zmień nazwę…", self.rename, "F2")
         self.delete_action = self._action("Usuń…", self.delete)
@@ -369,7 +377,7 @@ class EditorWindow(QMainWindow):
             action.setEnabled(on_screen)
         if is_room:
             self.views.setCurrentWidget(self.room_tabs)
-            self.room_dock.setWindowTitle("Kolory i znaki")
+            self.room_dock.setWindowTitle("Pasy i kolory")
             self.room_form.load(self.document.project, name)
             self.canvas.show_room(self.document.project, name)
             if on_screen:
@@ -430,9 +438,8 @@ class EditorWindow(QMainWindow):
         self.forms[self.canvas.layer].load(self.document.project, self.canvas.room, self.canvas.selection)
 
     def _show_place(self, column: int, row: int) -> None:
-        room = self.document.project.rooms[self.canvas.room]
-        charset = room.charset_a if row < 9 else room.charset_b
-        self.place_label.setText(f"kolumna {column}, wiersz {row}    zestaw {charset}")
+        band = band_at(room_bands(self.document.project, self.canvas.room), row)
+        self.place_label.setText(f"kolumna {column}, wiersz {row}    " + (f"zestaw {band.charset}" if band else "nie ma pasa"))
 
     def _show_grid(self, shown: bool) -> None:
         self.canvas.show_grid = shown
@@ -496,11 +503,12 @@ class EditorWindow(QMainWindow):
         name = self.ask_name("Nowa lokacja", unique("lokacja", project.rooms))
         if name is None:
             return
-        like = project.rooms.get(self.canvas.room)
-        charset = next(iter(project.charsets))
-        room = Room(colors=like.colors if like else NEW_COLORS, charset_a=like.charset_a if like else charset,
-                    charset_b=like.charset_b if like else charset, map=[], walk=[NEW_WALK])
-        self.create("rooms", name, room)
+        like = self.canvas.room if self.canvas.room in project.rooms else None
+        names, bands = new_bands(project, name, like, next(iter(project.charsets)))
+        shared = project.rooms[like].shared_color if like else NEW_COLORS[BAND_COLORS]
+        room = Room(bands=names, shared_color=shared, map=[], walk=[NEW_WALK])
+        files = {file_name("prefabs", band): content for band, content in bands.items()}
+        self.create("rooms", name, room, files)
 
     def new_dialog(self) -> None:
         project = self.document.project
@@ -527,10 +535,28 @@ class EditorWindow(QMainWindow):
         name = self.ask_name("Nowy prefab", unique("prefab", project.prefabs))
         if name is not None:
             room = project.rooms.get(self.canvas.room)
-            charset = self.current[1] if self.current and self.current[0] == "charsets" else room and room.charset_a
+            charset = self.current[1] if self.current and self.current[0] == "charsets" else None
+            bands = room_bands(project, self.canvas.room) if charset is None and room else []
+            charset = charset or bands and bands[0].charset
             if charset not in project.charsets:
                 charset = next(iter(project.charsets))
             self.create("prefabs", name, Prefab(charset=charset, width=4, height=4, tiles=[[0] * 4] * 4))
+
+    def new_band(self) -> None:
+        """With the charset and colours of the band chosen in the room, and the rows that it has left."""
+        project = self.document.project
+        if not project.charsets:
+            self.tell("Najpierw dodaj zestaw znaków.")
+            return
+        name = self.ask_name("Nowy pas", unique("pas", project.prefabs))
+        if name is None:
+            return
+        bands = room_bands(project, self.canvas.room) if self.canvas.room in project.rooms else []
+        free = SCREEN_ROWS - sum(band.rows for band in bands)
+        chosen = project.prefabs.get(self.room_form.current) if bands else None
+        charset = chosen.charset if chosen else next(iter(project.charsets))
+        colors = chosen.colors if chosen and chosen.colors else NEW_COLORS[:BAND_COLORS]
+        self.create("prefabs", name, empty_band(free if free >= MIN_BAND_ROWS else SCREEN_ROWS // 2, charset, colors))
 
     def add_files(self, kind: str) -> None:
         """Copy files made in other programs into the project, byte for byte."""
@@ -571,8 +597,8 @@ class EditorWindow(QMainWindow):
             return
         self.apply(f"{label} {path.name}", {file: content})
 
-    def create(self, kind: str, name: str, content) -> bool:
-        if not self.attempt(self.document.create, kind, name, content):
+    def create(self, kind: str, name: str, content, files=None) -> bool:
+        if not self.attempt(self.document.create, kind, name, content, files):
             return False
         self.open_element(kind, name)
         return True

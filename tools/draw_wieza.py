@@ -40,23 +40,31 @@ def save(path, data):
                     .replace('","', '",\n"') + "\n", encoding="utf-8")
 
 
-def cut(name, zone, image, column, row, width, height):
+def cut(name, zone, image, column, row, width, height, colors=None):
     tiles = [[zone.tile(image, x, y) for x in range(column, column + width)] for y in range(row, row + height)]
-    save(GAME / f"prefabs/{name}.json", {"charset": zone.name, "width": width, "height": height, "tiles": tiles})
+    own = {"colors": colors} if colors else {}
+    save(GAME / f"prefabs/{name}.json", {"charset": zone.name, **own, "width": width, "height": height, "tiles": tiles})
 
 
-def room(name, draw_background, objects):
-    """objects: name -> (column, row, width, height, function drawing over the background)."""
-    top, bottom = Zone(f"{name}_gora"), Zone(f"{name}_dol")
+def halves_in(colors):
+    return ("gora", 9, colors), ("dol", 9, colors)
+
+
+def room(name, draw_background, objects, *bands):
+    """objects: name -> (column, row, width, height, function drawing over the background);
+    bands, from the top: a part of the names, rows, the background and colours 1-3."""
+    zones, start = [], 0
     background = Image.new("L", (WIDTH, HEIGHT), 0)
     draw_background(ImageDraw.Draw(background))
-    cut(f"{name}_tlo_gora", top, background, 0, 0, 40, 9)
-    cut(f"{name}_tlo_dol", bottom, background, 0, 9, 40, 9)
+    for part, rows, colors in bands:
+        zones += [Zone(f"{name}_{part}")] * rows
+        cut(f"{name}_tlo_{part}", zones[start], background, 0, start, 40, rows, colors)
+        start += rows
     for object_name, (column, row, width, height, draw_object) in objects.items():
         picture = background.copy()
         draw_object(ImageDraw.Draw(picture), column * 4, row * 8)
-        cut(object_name, top if row < 9 else bottom, picture, column, row, width, height)
-    for zone in (top, bottom):
+        cut(object_name, zones[row], picture, column, row, width, height)
+    for zone in dict.fromkeys(zones):
         path = GAME / f"charsets/{zone.name}.fnt"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"".join(zone.chars).ljust(1024, b"\0"))
@@ -323,10 +331,10 @@ def sprite(name, frames, color, color2, duration):
 
 
 if __name__ == "__main__":
-    room("karczma", draw_inn, {"lina": (21, 5, 3, 4, draw_rope)})
+    room("karczma", draw_inn, {"lina": (21, 5, 3, 4, draw_rope)}, *halves_in([0, 34, 38, 8]))
     room("podworze", draw_yard, {"wieza_zamknieta": (31, 9, 5, 5, draw_door(False)),
-                                 "wieza_otwarta": (31, 9, 5, 5, draw_door(True))})
+                                 "wieza_otwarta": (31, 9, 5, 5, draw_door(True))}, *halves_in([128, 178, 6, 36]))
     room("wieza", draw_tower, {"latarnia_zgaszona": (18, 5, 4, 4, draw_lantern(False)),
-                               "latarnia_zapalona": (18, 5, 4, 4, draw_lantern(True))})
+                               "latarnia_zapalona": (18, 5, 4, 4, draw_lantern(True))}, *halves_in([0, 4, 8, 132]))
     sprite("karczmarz", [rows(INNKEEPER), rows(INNKEEPER, nod)], 0x3A, 0x64, 45)
     sprite("kot", [rows(CAT), rows(CAT, swing)], 0x02, 0x02, 30)

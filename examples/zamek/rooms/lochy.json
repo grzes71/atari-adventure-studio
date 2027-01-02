@@ -1,8 +1,7 @@
 {
-  "colors": [0, 2, 6, 24, 28],
-  "charset_a": "lochy_gora",
-  "charset_b": "lochy_dol",
-  "map": [{"prefab": "lochy_tlo_gora", "at": [0, 0]}, {"prefab": "lochy_tlo_dol", "at": [0, 9]}],
+  "bands": ["lochy_tlo_gora", "lochy_tlo_dol"],
+  "shared_color": 28,
+  "map": [],
   "objects": [
     {
       "id": "wrota_gora",

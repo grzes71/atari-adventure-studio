@@ -1,8 +1,7 @@
 {
-  "colors": [0, 84, 20, 90, 28],
-  "charset_a": "sypialnia_gora",
-  "charset_b": "sypialnia_dol",
-  "map": [{"prefab": "sypialnia_tlo_gora", "at": [0, 0]}, {"prefab": "sypialnia_tlo_dol", "at": [0, 9]}],
+  "bands": ["sypialnia_tlo_gora", "sypialnia_tlo_dol"],
+  "shared_color": 28,
+  "map": [],
   "objects": [
     {
       "id": "szafa_gora",

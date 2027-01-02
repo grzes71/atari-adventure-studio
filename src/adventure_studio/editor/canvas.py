@@ -8,8 +8,9 @@ from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
+from ..bands import room_bands
 from ..errors import ProjectError
-from ..model import SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS, Cell, Project, Rect
+from ..model import SCREEN_COLUMNS, SCREEN_ROWS, Cell, Project, Rect
 from ..picture import ROOM_HEIGHT, ROOM_WIDTH, draw_sprite, room_picture
 from .geometry import HANDLES, clamp_cell, move, rect_from, resize
 from .images import to_image
@@ -322,8 +323,9 @@ class RoomCanvas(QWidget):
         for y in range(whole.top(), whole.bottom() + 2, side):
             painter.drawLine(whole.left(), y, whole.right(), y)
         painter.setPen(QPen(QColor(255, 255, 255, 130), 1, Qt.DashLine))
-        middle = whole.top() + ZONE_ROWS * side
-        painter.drawLine(whole.left(), middle, whole.right(), middle)
+        for band in room_bands(self.project, self.room)[1:]:
+            border = whole.top() + band.start * side
+            painter.drawLine(whole.left(), border, whole.right(), border)
 
     def _paint_item(self, painter: QPainter, item: Item, color: QColor, selected: bool) -> None:
         rect = self.frame_rect(item)

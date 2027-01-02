@@ -26,6 +26,8 @@ CHARACTERS = [
     ["3333", "2222", "2222", "2222", "2222", "2222", "2222", "0000"],  # skirting board
 ]
 
+COLORS = [0, 34, 22, 8]
+
 
 def write(file: str, data) -> None:
     path = GAME / file
@@ -49,12 +51,11 @@ def main() -> None:
     write("items.json", {})
     write("texts.json", {"defaults": {verb: "Nic z tego." for verb in verbs} | {
         "Idź": "Nie dojdę tam.", "Mów": "Nie ma z kim rozmawiać.", "Patrz": "Nic ciekawego."}, "shared": {}})
-    write("prefabs/sciana.json", {"charset": "podstawowy", "width": 40, "height": 13, "tiles": [[4] * 40] * 13})
+    write("prefabs/sciana.json", {"charset": "podstawowy", "colors": COLORS, "width": 40, "height": 13, "tiles": [[4] * 40] * 13})
     floor = [[7] * 40, *([6 if (x + 5 * row) % 10 == 9 else 5 for x in range(40)] for row in range(4))]
-    write("prefabs/podloga.json", {"charset": "podstawowy", "width": 40, "height": 5, "tiles": floor})
+    write("prefabs/podloga.json", {"charset": "podstawowy", "colors": COLORS, "width": 40, "height": 5, "tiles": floor})
     write("rooms/pokoj.json", {
-        "colors": [0, 34, 22, 8, 28], "charset_a": "podstawowy", "charset_b": "podstawowy",
-        "map": [{"prefab": "sciana", "at": [0, 0]}, {"prefab": "podloga", "at": [0, 13]}],
+        "bands": ["sciana", "podloga"], "shared_color": 28, "map": [],
         "walk": [[2, 14, 37, 17]],
     })
     game = Document(GAME)  # until now with project.json, as in version 1.4

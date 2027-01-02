@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from .model import ZONE_ROWS, Project, Room
+from .model import BAND_COLORS, SCREEN_COLUMNS, SCREEN_ROWS, Project, Room
 
 
 class Band(NamedTuple):
@@ -19,10 +19,22 @@ class Band(NamedTuple):
 
 
 def room_bands(project: Project, name: str) -> list[Band]:
-    """From the top; with mistakes in the project they may not fill the screen."""
-    room = project.rooms[name]
-    colors = tuple(room.colors[:4])
-    return [Band(0, ZONE_ROWS, room.charset_a, colors), Band(ZONE_ROWS, ZONE_ROWS, room.charset_b, colors)]
+    """From the top. Mistakes in the project do not matter: unknown bands are left out and what does not fit
+    the screen is cut off, so the bands may not fill it."""
+    found, start = [], 0
+    for prefab in map(project.prefabs.get, project.rooms[name].bands):
+        rows = min(prefab.height, SCREEN_ROWS - start) if prefab else 0
+        if rows:
+            found.append(Band(start, rows, prefab.charset, tuple(prefab.colors or [0] * BAND_COLORS)))
+            start += rows
+    return found
+
+
+def band_rows(project: Project, name: str) -> list[tuple[str, list[int]]]:
+    """The characters of the bands: for every row its charset and tiles."""
+    known = [prefab for prefab in map(project.prefabs.get, project.rooms[name].bands) if prefab]
+    rows = [(prefab.charset, line + [0] * (SCREEN_COLUMNS - prefab.width)) for prefab in known for line in prefab.tiles]
+    return rows[:SCREEN_ROWS]
 
 
 def band_at(bands: list[Band], row: int) -> Band | None:
@@ -36,4 +48,4 @@ def room_charsets(bands: list[Band]) -> list[str]:
 
 def shared_color(room: Room) -> int:
     """Colour 4, which is also the cursor's."""
-    return room.colors[4]
+    return room.shared_color

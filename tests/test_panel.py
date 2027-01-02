@@ -348,7 +348,7 @@ def test_colours_of_the_panel(mini, pal):
         player.wait_idle()
         pixels = player.emu.step(0, 0, False).pixels
         panel = [set(pixels[y * 384 + 32 : y * 384 + 352]) for y in range(24 + 144 + 1, 24 + 192)]
-        assert set.union(*panel) - {0x3E} <= {0x34, *player.project.rooms["pokoj"].colors}
+        assert set.union(*panel) - {0x3E} <= {0x34, *player.project.prefabs["tlo_pokoj"].colors, player.project.rooms["pokoj"].shared_color}
         assert 0x34 in panel[0] and 0x3E in set.union(*panel)
 
 

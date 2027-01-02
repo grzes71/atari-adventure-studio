@@ -11,10 +11,11 @@ from pydantic import BaseModel
 
 from ..errors import ProjectError
 from ..model import (
-    MAX_HOTSPOTS, MAX_OBJECTS, MAX_WALK_AREAS, PROJECT, SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS,
+    BAND_COLORS, MAX_BANDS, MAX_HOTSPOTS, MAX_OBJECTS, MAX_WALK_AREAS, PROJECT, SCREEN_COLUMNS, SCREEN_ROWS,
     Cell, Config, Hotspot, Npc, ObjectState, PlacedPrefab, Prefab, Project, Rect, Room, RoomObject,
 )
 from ..assets import object_rect, render_map
+from ..bands import band_at, room_bands
 from ..picture import SPRITE_WIDTH, TILE_HEIGHT, TILE_WIDTH, sprite_place
 from .geometry import clamp_cell, nearest_cell
 
@@ -91,24 +92,34 @@ class Layer:
         return self.update(project, room, [*content, new])
 
 
-def zone_rows(room: Room, charset: str | None) -> tuple[int, int]:
-    """The first row and the end of the zone where this charset is used."""
-    if charset == room.charset_a != room.charset_b:
-        return 0, ZONE_ROWS
-    if charset == room.charset_b != room.charset_a:
-        return ZONE_ROWS, SCREEN_ROWS
-    return 0, SCREEN_ROWS
+def band_spans(project: Project, room: str, charset: str | None) -> list[tuple[int, int]]:
+    """The first row and the end of every part of the picture where this charset is used."""
+    found: list[tuple[int, int]] = []
+    for band in room_bands(project, room):
+        if band.charset == charset:
+            if found and found[-1][1] == band.start:
+                found[-1] = found[-1][0], band.end
+            else:
+                found.append((band.start, band.end))
+    return found
+
+
+def _fitting(project: Project, room: str, prefab: Prefab) -> list[tuple[int, int]]:
+    return [(start, end) for start, end in band_spans(project, room, prefab.charset) if end - start >= prefab.height]
 
 
 def usable_prefabs(project: Project, room: str) -> list[str]:
-    charsets = project.rooms[room].charset_a, project.rooms[room].charset_b
-    return [name for name, prefab in project.prefabs.items() if prefab.charset in charsets]
+    return [name for name, prefab in project.prefabs.items() if prefab.colors is None and _fitting(project, room, prefab)]
 
 
 def _place_prefab(project: Project, room: str, prefab: str | None, cell: Cell) -> Cell:
+    """The cell, or the nearest one where the prefab lies on bands with its charset."""
     found = project.prefabs.get(prefab)
-    width, height = (found.width, found.height) if found else (1, 1)
-    return clamp_cell(cell, width, height, zone_rows(project.rooms[room], found and found.charset))
+    if found is None:
+        return clamp_cell(cell)
+    places = [clamp_cell(cell, found.width, found.height, span)
+              for span in _fitting(project, room, found) or [(0, SCREEN_ROWS)]]
+    return min(places, key=lambda place: abs(place[1] - cell[1]))
 
 
 class MapLayer(Layer):
@@ -276,13 +287,77 @@ LAYERS: dict[str, Layer] = {
 }
 
 
+def _band_file(room: str) -> str:
+    return f"rooms/{room}.json"
+
+
+def add_band(project: Project, room: str, prefab: str, index: int) -> Changes:
+    content = project.rooms[room]
+    if len(content.bands) >= MAX_BANDS:
+        raise ProjectError(_band_file(room), "bands", f"więcej się nie zmieści; limit to {MAX_BANDS}")
+    bands = [*content.bands[:index], prefab, *content.bands[index:]]
+    return {_band_file(room): content.model_copy(update={"bands": bands})}
+
+
+def remove_band(project: Project, room: str, index: int) -> Changes:
+    """What lies on the band stays where it is."""
+    content = project.rooms[room]
+    if len(content.bands) == 1:
+        raise ProjectError(_band_file(room), "bands", "lokacja musi mieć co najmniej jeden pas")
+    return {_band_file(room): content.model_copy(update={"bands": content.bands[:index] + content.bands[index + 1 :]})}
+
+
+def move_band(project: Project, room: str, index: int, step: int) -> Changes:
+    """Change places with the band above (-1) or below (1); what lies on one of them goes with it."""
+    content = project.rooms[room]
+    if not 0 <= index + step < len(content.bands):
+        return {}
+    upper = min(index, index + step)
+    heights = [project.prefabs[name].height if name in project.prefabs else 0 for name in content.bands]
+    start = sum(heights[:upper])
+    middle = start + heights[upper]
+    end = middle + heights[upper + 1]
+    bands = list(content.bands)
+    bands[upper : upper + 2] = bands[upper + 1], bands[upper]
+
+    def moved(layer: str) -> list:
+        result = []
+        for item, one in zip(LAYERS[layer].items(project, room), LAYERS[layer].content(project, room)):
+            top, bottom = item.rect[1], item.rect[3] + 1
+            shift = end - middle if start <= top and bottom <= middle else start - middle if middle <= top and bottom <= end else 0
+            result.append(one.model_copy(update={"at": (one.at[0], top + shift)}) if shift else one)
+        return result
+
+    changes = {"bands": bands, "map": moved("map")}
+    if content.objects:
+        changes["objects"] = moved("objects")
+    return {_band_file(room): content.model_copy(update=changes)}
+
+
+def new_bands(project: Project, name: str, like: str | None, charset: str) -> tuple[list[str], dict[str, Prefab]]:
+    """Empty bands for a new room with the sizes, charsets and colours of another one: their names and contents."""
+    shapes = [(band.rows, band.charset, list(band.colors)) for band in room_bands(project, like)] if like else []
+    if sum(rows for rows, _, _ in shapes) != SCREEN_ROWS:
+        shapes = [(SCREEN_ROWS, charset, NEW_COLORS[:BAND_COLORS])]
+    bands: dict[str, Prefab] = {}
+    for number, (rows, used, colors) in enumerate(shapes, start=1):
+        base = f"{name[:30]}_tlo" if len(shapes) == 1 else f"{name[:30]}_pas{number}"
+        bands[unique(base, [*project.prefabs, *bands])] = empty_band(rows, used, colors)
+    return list(bands), bands
+
+
+def empty_band(rows: int, charset: str, colors: list[int]) -> Prefab:
+    tiles = [[0] * SCREEN_COLUMNS for _ in range(rows)]
+    return Prefab(charset=charset, colors=colors, width=SCREEN_COLUMNS, height=rows, tiles=tiles)
+
+
 def cut_prefab(project: Project, room: str, rect: Rect) -> Prefab:
     """A prefab with this part of the room's background."""
-    content = project.rooms[room]
     x1, y1, x2, y2 = rect
-    if content.charset_a != content.charset_b and y1 < ZONE_ROWS <= y2:
-        raise ProjectError(f"rooms/{room}.json", "map", "fragment musi leżeć w jednej połowie ekranu")
+    bands = room_bands(project, room)
+    charsets = {band and band.charset for band in (band_at(bands, y) for y in range(y1, y2 + 1))}
+    if len(charsets) != 1 or None in charsets:
+        raise ProjectError(f"rooms/{room}.json", "map", "fragment musi leżeć na pasach z tym samym zestawem znaków")
     tiles = render_map(room, project)
     rows = [list(tiles[y * SCREEN_COLUMNS + x1 : y * SCREEN_COLUMNS + x2 + 1]) for y in range(y1, y2 + 1)]
-    charset = content.charset_a if y1 < ZONE_ROWS else content.charset_b
-    return Prefab(charset=charset, width=x2 - x1 + 1, height=y2 - y1 + 1, tiles=rows)
+    return Prefab(charset=charsets.pop(), width=x2 - x1 + 1, height=y2 - y1 + 1, tiles=rows)

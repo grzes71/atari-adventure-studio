@@ -20,7 +20,8 @@ from .sprites import Animation, parse_sprites
 
 __all__ = ["Project", "ProjectError", "load_project"]
 
-SCREEN_COLUMNS, SCREEN_ROWS, ZONE_ROWS = 40, 18, 9
+SCREEN_COLUMNS, SCREEN_ROWS = 40, 18
+MAX_BANDS, MIN_BAND_ROWS, BAND_COLORS = abi.MAX_BANDS, 2, 4
 MAX_ITEMS = 64
 MAX_WALK_AREAS = 8
 MAX_FLAGS, MAX_VARS = 256, 64
@@ -177,9 +178,8 @@ class Npc(Strict):
 
 
 class Room(Strict):
-    colors: Annotated[list[Byte], Field(min_length=5, max_length=5)]
-    charset_a: str
-    charset_b: str
+    bands: Annotated[list[str], Field(min_length=1, max_length=MAX_BANDS)]  # prefabs with colours, from the top
+    shared_color: Byte  # colour 4, in every band the same, because the cursor has it too
     map: list[PlacedPrefab]
     objects: Annotated[list[RoomObject], Field(max_length=MAX_OBJECTS)] = []
     npcs: Annotated[list[Npc], Field(max_length=2)] = []
@@ -187,6 +187,16 @@ class Room(Strict):
     hotspots: Annotated[list[Hotspot], Field(max_length=MAX_HOTSPOTS)] = []
     on_enter: list[Action] = []
     on_exit: list[Action] = []
+
+
+class OldRoom(Room):
+    """As saved up to version 1.11: two halves with the same colours. Only read; see upgrade.py."""
+
+    bands: None = Field(default=None, exclude=True)
+    shared_color: None = Field(default=None, exclude=True)
+    colors: Annotated[list[Byte], Field(min_length=5, max_length=5)]
+    charset_a: str
+    charset_b: str
 
 
 class DialogOption(Strict):
@@ -249,7 +259,10 @@ class Texts(Strict):
 
 
 class Prefab(Strict):
+    """Without colours it takes them from the band it lies on."""
+
     charset: str
+    colors: Annotated[list[Byte], Field(min_length=BAND_COLORS, max_length=BAND_COLORS)] | None = None  # of a band
     width: Annotated[int, Field(ge=1, le=SCREEN_COLUMNS)]
     height: Annotated[int, Field(ge=1, le=SCREEN_ROWS)]
     tiles: list[list[Byte]]
@@ -258,6 +271,8 @@ class Prefab(Strict):
     def _shape(self):
         if len(self.tiles) != self.height or any(len(row) != self.width for row in self.tiles):
             raise ValueError(f"tiles musi mieć {self.height} wierszy po {self.width} kafli")
+        if self.colors is not None and (self.width != SCREEN_COLUMNS or self.height < MIN_BAND_ROWS):
+            raise ValueError(f"pas musi mieć {SCREEN_COLUMNS} znaków szerokości i co najmniej {MIN_BAND_ROWS} wiersze")
         return self
 
 
@@ -511,7 +526,9 @@ def read_file(root: Path, file: str, path: str) -> BaseModel | bytes:
 def parse_file(file: str, data: bytes) -> BaseModel | bytes:
     folder, _, name = file.partition("/")
     if folder in FOLDER_MODELS:
-        return _check(FOLDER_MODELS[folder], _read_json(data, file), file)
+        raw = _read_json(data, file)
+        old = folder == "rooms" and isinstance(raw, dict) and "charset_a" in raw
+        return _check(OldRoom if old else FOLDER_MODELS[folder], raw, file)
     if file == TITLE_SCREEN:
         return _check(TitleScreen, _read_json(data, file), file)
     if folder == "sprites":
@@ -574,8 +591,10 @@ def assemble(root: Path, files: Files) -> Project:
 
 
 def read_files(root: Path) -> Files:
+    from .upgrade import upgrade  # it needs this module
+
     layout = Layout(root)
-    return {file: layout.read(file) for file in layout.files}
+    return upgrade({file: layout.read(file) for file in layout.files})
 
 
 def read_project(root: Path) -> Project:
@@ -722,18 +741,30 @@ class _Checker:
         self.known(anim, self.p.sprites[sprite], f"animacja w {sprite}")
         return self.p.sprites[sprite][anim]
 
+    def placed(self, prefab: str) -> None:
+        """One that lies on a band."""
+        self.known(prefab, self.p.prefabs, "prefab")
+        if self.p.prefabs[prefab].colors is not None:
+            self.fail(prefab, "ten prefab ma własne kolory, więc może być tylko pasem")
+
     def room(self, name: str, room: Room) -> None:
         p = self.p
-        for charset in (room.charset_a, room.charset_b):
+        for band in dict.fromkeys(room.bands):
             with self.element():
-                self.known(charset, p.charsets, "zestaw znaków")
+                self.known(band, p.prefabs, "pas")
+                if p.prefabs[band].colors is None:
+                    self.fail(band, "prefab nie ma kolorów, więc nie może być pasem")
+        with self.element():
+            rows = sum(p.prefabs[band].height for band in room.bands if band in p.prefabs)
+            if rows != SCREEN_ROWS and all(band in p.prefabs for band in room.bands):
+                self.fail("bands", f"pasy mają razem {rows} wierszy, a potrzeba {SCREEN_ROWS}")
         for area in room.walk:
             with self.element():
                 if area[0] > area[2] or area[1] > area[3]:
                     self.fail("walk", f"odwrócony prostokąt {list(area)}")
         for placed in room.map:
             with self.element():
-                self.known(placed.prefab, p.prefabs, "prefab")
+                self.placed(placed.prefab)
         for obj in room.objects:
             with self.element():
                 states = len(obj.states) + bool(obj.states[-1].conditions)  # the builder may add a hidden one
@@ -742,7 +773,7 @@ class _Checker:
                 for state in obj.states:
                     self.conditions(state.conditions)
                     if state.prefab is not None:
-                        self.known(state.prefab, p.prefabs, "prefab")
+                        self.placed(state.prefab)
         with self.element():
             if len({npc.actor for npc in room.npcs}) != len(room.npcs):
                 self.fail("npcs", "dwie postacie mają ten sam numer actor")

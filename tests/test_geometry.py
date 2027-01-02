@@ -2,7 +2,7 @@ import pytest
 
 from adventure_studio.editor.document import Document
 from adventure_studio.editor.geometry import clamp_cell, move, nearest_cell, rect_from, resize
-from adventure_studio.editor.layers import LAYERS, cut_prefab, unique, usable_prefabs
+from adventure_studio.editor.layers import LAYERS, cut_prefab, empty_band, unique, usable_prefabs
 from adventure_studio.errors import ProjectError
 from adventure_studio.model import Prefab
 
@@ -46,11 +46,13 @@ def document(mini):
     room = document.project.rooms["pokoj"]
     document.create("charsets", "b", bytes(1024))
     document.create("prefabs", "okno", Prefab(charset="b", width=2, height=3, tiles=[[1, 2]] * 3))
-    document.change("dwa zestawy", {"rooms/pokoj.json": room.model_copy(update={"charset_b": "b", "map": [], "objects": []})})
+    for name, charset in (("gora", "a"), ("dol", "b")):
+        document.create("prefabs", name, empty_band(9, charset, [0, 2, 4, 6]))
+    document.change("dwa pasy", {"rooms/pokoj.json": room.model_copy(update={"bands": ["gora", "dol"], "map": [], "objects": []})})
     return document
 
 
-def test_a_prefab_stays_in_the_zone_of_its_charset(document):
+def test_a_prefab_stays_on_the_bands_of_its_charset(document):
     layer = LAYERS["map"]
     document.change("x", layer.add(document.project, "pokoj", "okno", (5, 0)))
     assert document.project.rooms["pokoj"].map[0].at == (5, 9)
@@ -64,7 +66,7 @@ def test_only_prefabs_of_the_room_are_usable(document):
     assert "okno" not in usable_prefabs(document.project, "sien")
 
 
-def test_a_cut_prefab_must_lie_in_one_zone(document):
+def test_a_cut_prefab_must_lie_on_one_charset(document):
     with pytest.raises(ProjectError):
         cut_prefab(document.project, "pokoj", (0, 8, 3, 9))
     assert cut_prefab(document.project, "pokoj", (0, 9, 3, 9)).charset == "b"

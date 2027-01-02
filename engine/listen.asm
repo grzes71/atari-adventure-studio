@@ -26,7 +26,8 @@ LISTEN_READY dta 0
 SOUND_LO dta l(LISTEN_SOUND)
 SOUND_HI dta h(LISTEN_SOUND)
 
-tick    rts                     ; only the game needs it
+tick                            ; only the game needs these two
+first_band rts
 
         icl 'sound.asm'
         run start

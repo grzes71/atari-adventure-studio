@@ -6,7 +6,7 @@ pixel, which is twice as wide as high.
 
 from __future__ import annotations
 
-from .bands import band_at, room_bands, shared_color
+from .bands import band_at, band_rows, room_bands, shared_color
 from .model import SCREEN_COLUMNS, SCREEN_ROWS, Cell, Prefab, Project
 from .sprites import Animation
 
@@ -64,7 +64,9 @@ def room_picture(project: Project, name: str, states: dict[str, int]) -> bytes:
     room, empty = project.rooms[name], bytes(1024)
     bands = room_bands(project, name)
     zones = [band_at(bands, row) for row in range(SCREEN_ROWS)]
-    rows = [[(0, project.charsets.get(band.charset, empty) if band else empty)] * SCREEN_COLUMNS for band in zones]
+    rows = [[(tile, project.charsets.get(charset, empty)) for tile in line]
+            for charset, line in band_rows(project, name)]
+    rows += [[(0, empty)] * SCREEN_COLUMNS for _ in range(SCREEN_ROWS - len(rows))]
     placed = [(one.prefab, one.at) for one in room.map]
     for obj in room.objects:
         number = states.get(obj.id, len(obj.states) - 1)

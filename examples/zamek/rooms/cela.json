@@ -1,8 +1,7 @@
 {
-  "colors": [0, 146, 4, 152, 28],
-  "charset_a": "cela_gora",
-  "charset_b": "cela_dol",
-  "map": [{"prefab": "cela_tlo_gora", "at": [0, 0]}, {"prefab": "cela_tlo_dol", "at": [0, 9]}],
+  "bands": ["cela_tlo_gora", "cela_tlo_dol"],
+  "shared_color": 28,
+  "map": [],
   "npcs": [{"actor": 1, "sprite": "duch", "anim": "stoi", "at": [22, 13]}],
   "walk": [[2, 14, 37, 17]],
   "hotspots": [

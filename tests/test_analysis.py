@@ -17,7 +17,7 @@ from test_game_rules import HALL, make_move, questions, settle
 
 WIEZA = Path(__file__).parents[1] / "examples/wieza"
 YARD = "rooms/podworze.json"
-CURSOR_COLOR = [(f"rooms/{name}.json", "colors") for name in ("karczma", "podworze", "wieza")]  # it is on purpose
+CURSOR_COLOR = [(f"rooms/{name}.json", "shared_color") for name in ("karczma", "podworze", "wieza")]  # it is on purpose
 END = {"end_game": "Koniec."}
 
 
@@ -150,7 +150,7 @@ def test_cursor_colour_in_the_background(good):
     glyphs = bytearray((good / "charsets/a.fnt").read_bytes())
     glyphs[8:16] = b"\x03" * 8
     (good / "charsets/a.fnt").write_bytes(glyphs)
-    assert found(good) == {(ROOM, "colors"), (HALL, "colors")}
+    assert found(good) == {(ROOM, "shared_color"), (HALL, "shared_color")}
 
 
 def test_unused_item(good):
@@ -255,13 +255,13 @@ def test_cursor_colour_in_an_object(good):
     list_files(good)
     edit_json(good / HALL, lambda r: r.update(objects=[
         {"id": "lampa", "at": [20, 2], "states": [{"prefab": "lampa", "if": [{"flag": "otwarte"}]}]}]))
-    assert found(good) == {(HALL, "colors")}
+    assert found(good) == {(HALL, "shared_color")}
 
 
 def test_cursor_in_the_colour_of_the_background(good):
-    edit_json(good / HALL, lambda r: r["colors"].__setitem__(4, r["colors"][0] | 1))  # the lowest bit does not count
+    edit_json(good / HALL, lambda r: r.update(shared_color=1))  # the lowest bit does not count
     problem, = warnings(load_project(good), None)
-    assert (problem.file, problem.item) == (HALL, "colors") and "nie widać" in problem.message
+    assert (problem.file, problem.item) == (HALL, "shared_color") and "nie widać" in problem.message
 
 
 def test_a_node_with_too_many_answers_at_once(good):
@@ -281,7 +281,7 @@ def test_colours_of_the_panel(good):
     problem, = warnings(load_project(good), None)
     assert (problem.file, problem.item) == ("project.yaml", "panel") and "liter" in problem.message
     edit_json(good / "project.yaml", lambda c: c.update(panel={"back": 0x0F, "text": 2}))  # as the cursor, 14
-    assert [(p.file, p.item) for p in warnings(load_project(good), None)] == [(ROOM, "colors"), (HALL, "colors")]
+    assert [(p.file, p.item) for p in warnings(load_project(good), None)] == [(ROOM, "shared_color"), (HALL, "shared_color")]
 
 
 def test_a_place_behind_a_river(good):

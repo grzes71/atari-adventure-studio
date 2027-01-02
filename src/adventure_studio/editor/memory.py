@@ -9,7 +9,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QLabel, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout
 
 from ..builder import DoesNotFit, MemoryReport, build, measure
-from ..model import Project
+from ..model import Project, reference_problems
 from ..writer import save_file
 from .page import Page
 
@@ -22,6 +22,8 @@ class Built(NamedTuple):
 
 def count_memory(project: Project) -> Built:
     """Of the game as it is in the editor, saved or not."""
+    if problems := reference_problems(project):  # a missing file would show up as something else
+        return Built(None, str(problems[0]))
     try:
         return Built(measure(project))
     except DoesNotFit as error:
